@@ -34,7 +34,7 @@
               ],
               "type": "string"
             },
-            "return_screenshot": {"default": false, "description": "Attach full-screen JPEG after sent action (Android 11+). Never repeat action on screenshot_error.", "type": "boolean"}, "max_nodes": {
+            "max_nodes": {
               "default": 120,
               "maximum": 300,
               "minimum": 10,
@@ -44,7 +44,12 @@
               "default": true,
               "type": "boolean"
             },
-            "settle": {
+            "return_screenshot": {
+            "default": false,
+            "description": "Attach full-screen JPEG after sent action (Android 11+). Never repeat action on screenshot_error.",
+            "type": "boolean"
+          },
+          "settle": {
               "description": "Default normal when returning a tree. Explicit settle also waits without a tree.",
               "enum": [
                 "normal",
