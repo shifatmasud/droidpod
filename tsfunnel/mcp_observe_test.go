@@ -9,7 +9,7 @@ import (
 
 func TestTreeWithScreenshotObserve(t *testing.T) {
 	tree := json.RawMessage(`{"tree":"hello"}`)
-	shot := json.RawMessage(`{"jpeg_base64":"aGk=","width":10,"height":20}`)
+	shot := json.RawMessage(`{"base64":"aGk=","width":10,"height":20}`)
 	out := treeWithScreenshot(1, tree, shot, nil)
 	content := out["result"].(map[string]any)["content"].([]map[string]any)
 	if len(content) != 3 || content[0]["type"] != "image" {
