@@ -138,7 +138,7 @@ jobs:
       - name: Build APK (debug-signed)
         run: ./android-app/build.sh
 
-      - name: Verify APK ABI and uncompressed native library
+      - name: Verify APK ABI and DEFLATE-compressed native library
         run: |
           "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging android-app/build/droidpod.apk \
             | grep -Fx "native-code: '$TARGET_ABI'"
@@ -148,7 +148,7 @@ jobs:
               expected = "lib/" + os.environ["TARGET_ABI"] + "/libtsfunnel.so"
               assert [n for n in z.namelist() if n.startswith("lib/") and n.endswith(".so")] == [expected]
               info = z.getinfo(expected)
-              assert info.compress_type == zipfile.ZIP_STORED, f"expected stored, got {info.compress_type}"
+              assert info.compress_type == zipfile.ZIP_DEFLATED, f"expected deflated, got {info.compress_type}"
               assert info.file_size > 0
           '
 

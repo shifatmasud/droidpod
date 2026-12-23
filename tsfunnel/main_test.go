@@ -1063,3 +1063,30 @@ func TestClassifyStartError(t *testing.T) {
 		}
 	}
 }
+
+func TestUpWithRetryRecoversWithBackoff(t *testing.T) {
+	attempts := 0
+	var codes []string
+	var sleeps []time.Duration
+	res, err := upWithRetry(func() (upResult, error) {
+		attempts++
+		if attempts < 4 {
+			return upResult{}, errors.New("dial tcp: lookup controlplane.tailscale.com: no such host")
+		}
+		return upResult{dnsName: "droidpod.example.ts.net"}, nil
+	}, func(code string, delay time.Duration) {
+		codes = append(codes, code)
+	}, func(d time.Duration) { sleeps = append(sleeps, d) })
+	if err != nil || res.dnsName != "droidpod.example.ts.net" || attempts != 4 {
+		t.Fatalf("res=%+v err=%v attempts=%d", res, err, attempts)
+	}
+	wantSleeps := []time.Duration{3 * time.Second, 6 * time.Second, 12 * time.Second}
+	if len(sleeps) != len(wantSleeps) {
+		t.Fatalf("sleeps=%v want %v", sleeps, wantSleeps)
+	}
+	for i := range wantSleeps {
+		if sleeps[i] != wantSleeps[i] || codes[i] != "dns_failed" {
+			t.Fatalf("sleep[%d]=%v code=%q", i, sleeps[i], codes[i])
+		}
+	}
+}

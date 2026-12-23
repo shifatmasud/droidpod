@@ -17,6 +17,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Rect;
@@ -62,6 +63,13 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -78,31 +86,50 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 public class MainActivity extends Activity {
-    // Palette tokens shared with tsfunnel/authorize.go (Canon utility standard).
-    private static final int BG = 0xFF141619;
-    private static final int SURFACE = 0xFF1C2026;
-    private static final int SURFACE_ALT = 0xFF1E2227;
-    private static final int STROKE = 0xFF2A3038;
-    private static final int BUTTON = 0xFF262C34;
-    private static final int BUTTON_STROKE = 0xFF353D47;
-    private static final int TEXT = 0xFFF1F3F5;
-    private static final int TEXT_DIM = 0xFF9AA4B0;
-    private static final int HINT = 0xFF8B96A3;
+    // Shade-DS palette, exact tokens from ui/src/theme.ts (ShadeTheme).
+    // Resolved in onCreate before any view is built; the header theme
+    // toggle persists an explicit choice and recreates the activity, so
+    // the native screen and the /owner PodShell draw the same UI.
+    private ShadeTheme shade;
+    private boolean darkMode;
+    private int BG, SURFACE, SURFACE_ALT, STROKE, BUTTON, BUTTON_STROKE;
+    private int TEXT, TEXT_DIM, HINT, ACCENT, ACCENT_INK;
+    private int GREEN, GREEN_TEXT, GREEN_PRIMARY, GREEN_SURFACE, GREEN_STROKE;
+    private int AMBER, AMBER_TEXT, AMBER_SURFACE, AMBER_STROKE;
+    private int BLUE, RED, RED_SURFACE, GRAY;
 
-    private static final int GREEN = 0xFF3FB950;
-    private static final int GREEN_TEXT = 0xFF56D364;
-    private static final int GREEN_PRIMARY = 0xFF1F7A31;
-    private static final int GREEN_SURFACE = 0xFF16281E;
-    private static final int GREEN_STROKE = 0xFF274835;
-
-    private static final int AMBER = 0xFFD29922;
-    private static final int AMBER_TEXT = 0xFFF0B072;
-    private static final int AMBER_SURFACE = 0xFF292014;
-    private static final int AMBER_STROKE = 0xFF543D1D;
-
-    private static final int BLUE = 0xFF6CB6FF;
-    private static final int RED = 0xFFF87171;
-    private static final int GRAY = 0xFF8B949E;
+    private void resolveShade() {
+        String pref = getSharedPreferences(Prefs.PREFS, MODE_PRIVATE)
+                .getString(Prefs.KEY_THEME_MODE, "system");
+        boolean systemDark = (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        darkMode = "dark".equals(pref) || (!"light".equals(pref) && systemDark);
+        shade = ShadeTheme.of(darkMode);
+        BG = shade.surface1;
+        SURFACE = shade.surface2;
+        SURFACE_ALT = shade.surface3;
+        STROKE = shade.border();
+        BUTTON = shade.surface2;
+        BUTTON_STROKE = shade.border();
+        TEXT = shade.content1;
+        TEXT_DIM = shade.content2;
+        HINT = shade.content3;
+        ACCENT = shade.accentSurface;
+        ACCENT_INK = shade.accentContent;
+        GREEN = shade.successContent;
+        GREEN_TEXT = shade.successContent;
+        GREEN_PRIMARY = shade.accentSurface;
+        GREEN_SURFACE = shade.successSurface;
+        GREEN_STROKE = ShadeTheme.bannerBorder(shade.successContent);
+        AMBER = shade.warningContent;
+        AMBER_TEXT = shade.warningContent;
+        AMBER_SURFACE = shade.warningSurface;
+        AMBER_STROKE = ShadeTheme.bannerBorder(shade.warningContent);
+        BLUE = shade.focusContent;
+        RED = shade.errorContent;
+        RED_SURFACE = shade.errorSurface;
+        GRAY = shade.content3;
+    }
 
     /** Caps content width on tablets and landscape screens so cards and labels stay balanced. */
     private static final int MAX_CONTENT_DP = 600;
@@ -234,6 +261,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        resolveShade();
         getWindow().setBackgroundDrawable(new ColorDrawable(BG));
         // The recents thumbnail would show the pairing code to anything that
         // can capture the screen while the app switcher is open.
@@ -303,10 +331,14 @@ public class MainActivity extends Activity {
         contentColumn.addView(settingsContainer, topMargin(18));
 
         if (Build.VERSION.SDK_INT >= 33) {
-            backCallback = () -> selectTab(TAB_HOME);
+            backCallback = this::handleBack;
         }
 
-        setContentView(scroll);
+        // Hybrid shell: exact owner Shade-DS UI in a WebView, native only
+        // for privileged Android parts. The native view tree stays as the
+        // fallback (and stays reachable from the shell) so no phone-only
+        // feature is lost when the WebView or bundled assets fail.
+        if (!showHybridShell()) setContentView(scroll);
         handleIncomingIntent(getIntent());
         BridgeService.ensureStarted(this);
         updateUi();
@@ -332,6 +364,7 @@ public class MainActivity extends Activity {
         if (diagnosticsDialog != null) diagnosticsDialog.dismiss();
         if (guardAppsDialog != null) guardAppsDialog.dismiss();
         if (updatePermissionDialog != null) updatePermissionDialog.dismiss();
+        if (hybridView != null) hybridView.destroy();
         super.onDestroy();
         syncBackCallback(false);
     }
@@ -351,11 +384,25 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (activeTab == TAB_SETTINGS) {
+        if (!handleBack()) super.onBackPressed();
+    }
+
+    /** Back from native Settings goes Home; back from the native screen
+     *  returns to the hybrid shell. False: let Android close the app. */
+    private boolean handleBack() {
+        if (showingNative && activeTab == TAB_SETTINGS) {
             selectTab(TAB_HOME);
-            return;
+            return true;
         }
-        super.onBackPressed();
+        if (showingNative && hybridView != null) {
+            showHybridView();
+            return true;
+        }
+        return false;
+    }
+
+    private void syncBack() {
+        syncBackCallback(showingNative && (activeTab == TAB_SETTINGS || hybridView != null));
     }
 
     // ---- Top bar ----------------------------------------------------------
@@ -376,6 +423,33 @@ public class MainActivity extends Activity {
 
         TextView title = text(getString(R.string.app_name), 20, TEXT, true);
         bar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        // PodShell theme toggle: secondary Button, Height.S square, sun/moon.
+        Button themeBtn = new Button(this);
+        themeBtn.setText(darkMode ? "\u2600" : "\u263E");
+        themeBtn.setAllCaps(false);
+        themeBtn.setTextSize(20);
+        themeBtn.setTextColor(TEXT);
+        themeBtn.setContentDescription(darkMode ? "Switch to light theme" : "Switch to dark theme");
+        themeBtn.setMinWidth(0);
+        themeBtn.setMinimumWidth(0);
+        themeBtn.setMinHeight(dp(ShadeTheme.HEIGHT_S));
+        themeBtn.setMinimumHeight(dp(ShadeTheme.HEIGHT_S));
+        themeBtn.setPadding(0, 0, 0, 0);
+        themeBtn.setStateListAnimator(null);
+        GradientDrawable tbg = new GradientDrawable();
+        tbg.setCornerRadius(dp(ShadeTheme.RADIUS_FULL));
+        tbg.setColor(SURFACE);
+        GradientDrawable tmask = new GradientDrawable();
+        tmask.setCornerRadius(dp(ShadeTheme.RADIUS_FULL));
+        tmask.setColor(Color.WHITE);
+        themeBtn.setBackground(new RippleDrawable(
+                ColorStateList.valueOf(ShadeTheme.withAlpha(TEXT, 0.12f)), tbg, tmask));
+        themeBtn.setOnClickListener(v -> setThemeMode(darkMode ? "light" : "dark"));
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                dp(ShadeTheme.HEIGHT_S), dp(ShadeTheme.HEIGHT_S));
+        tlp.rightMargin = dp(ShadeTheme.SPACE_S);
+        bar.addView(themeBtn, tlp);
 
         LinearLayout seg = new LinearLayout(this);
         seg.setOrientation(LinearLayout.HORIZONTAL);
@@ -413,7 +487,7 @@ public class MainActivity extends Activity {
     private void selectTab(int tab) {
         if (activeTab == tab) return;
         activeTab = tab;
-        syncBackCallback(activeTab == TAB_SETTINGS);
+        syncBack();
         scroll.scrollTo(0, 0);
         updateUi();
     }
@@ -1326,7 +1400,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private static int textOf(MainUi.Tone tone) {
+    private int textOf(MainUi.Tone tone) {
         switch (tone) {
             case GREEN:
                 return GREEN_TEXT;
@@ -1339,7 +1413,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private static int surfaceOf(MainUi.Tone tone) {
+    private int surfaceOf(MainUi.Tone tone) {
         switch (tone) {
             case GREEN:
                 return GREEN_SURFACE;
@@ -1350,7 +1424,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private static int strokeOf(MainUi.Tone tone) {
+    private int strokeOf(MainUi.Tone tone) {
         switch (tone) {
             case GREEN:
                 return GREEN_STROKE;
@@ -2805,7 +2879,7 @@ public class MainActivity extends Activity {
                 if (state == DONE) {
                     ibg.setColor(GREEN_PRIMARY);
                     icon.setText("✓");
-                    icon.setTextColor(Color.WHITE);
+                    icon.setTextColor(ACCENT_INK);
                     titleView.setTextColor(TEXT_DIM);
                 } else if (showDetail) {
                     ibg.setColor(Color.TRANSPARENT);
@@ -2814,7 +2888,7 @@ public class MainActivity extends Activity {
                     titleView.setTextColor(TEXT);
                 } else {
                     ibg.setColor(Color.TRANSPARENT);
-                    ibg.setStroke(dp(1.5f), 0xFF484F58);
+                    ibg.setStroke(dp(1.5f), GRAY);
                     icon.setText("");
                     titleView.setTextColor(TEXT_DIM);
                 }
@@ -2883,9 +2957,9 @@ public class MainActivity extends Activity {
         tab.setTag(active);
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(7));
-        bg.setColor(active ? 0xFF2D333B : Color.TRANSPARENT);
+        bg.setColor(active ? ACCENT : Color.TRANSPARENT);
         tab.setBackground(bg);
-        tab.setTextColor(active ? Color.WHITE : TEXT_DIM);
+        tab.setTextColor(active ? ACCENT_INK : TEXT_DIM);
     }
 
     private TextView modeSegment(String label) {
@@ -2907,7 +2981,7 @@ public class MainActivity extends Activity {
         bg.setCornerRadius(dp(7));
         bg.setColor(active ? GREEN_PRIMARY : Color.TRANSPARENT);
         seg.setBackground(bg);
-        seg.setTextColor(active ? Color.WHITE : TEXT_DIM);
+        seg.setTextColor(active ? ACCENT_INK : TEXT_DIM);
     }
 
     private TextView inlineAction(String label, int color, boolean trailing) {
@@ -3033,7 +3107,7 @@ public class MainActivity extends Activity {
     }
 
     /** Shows a question whose yes takes something away; that button is red. */
-    private static AlertDialog askDanger(AlertDialog.Builder question) {
+    private AlertDialog askDanger(AlertDialog.Builder question) {
         AlertDialog dialog = question.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(RED);
         return dialog;
@@ -3052,13 +3126,14 @@ public class MainActivity extends Activity {
         b.setTag(primary);
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(9));
-        bg.setColor(primary ? GREEN_PRIMARY : BUTTON);
+        bg.setColor(primary ? ACCENT : BUTTON);
         if (!primary) bg.setStroke(dp(1), BUTTON_STROKE);
         GradientDrawable mask = new GradientDrawable();
         mask.setCornerRadius(dp(9));
         mask.setColor(Color.WHITE);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), bg, mask));
-        b.setTextColor(primary ? Color.WHITE : TEXT);
+        b.setBackground(new RippleDrawable(
+                ColorStateList.valueOf(ShadeTheme.withAlpha(primary ? ACCENT_INK : TEXT, 0.12f)), bg, mask));
+        b.setTextColor(primary ? ACCENT_INK : TEXT);
     }
 
     private LinearLayout buttonRow(Button first, Button second) {
@@ -3097,6 +3172,216 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(dps);
         return lp;
+    }
+
+
+    // ---- Hybrid shell: owner UI in WebView, native privileged bridge ----
+
+    private WebView hybridView;
+    private boolean showingNative = true;
+
+    /** Persists the theme choice and rebuilds so native and shell agree. */
+    private void setThemeMode(String mode) {
+        getSharedPreferences(Prefs.PREFS, MODE_PRIVATE).edit()
+                .putString(Prefs.KEY_THEME_MODE, mode).apply();
+        recreate();
+    }
+
+    private void showNativeView() {
+        showingNative = true;
+        setContentView(scroll);
+        syncBack();
+        updateUi();
+    }
+
+    private void showHybridView() {
+        showingNative = false;
+        setContentView(hybridView);
+        syncBack();
+    }
+
+    private boolean showHybridShell() {
+        try {
+            // No bundled owner UI (e.g. a build without assets): the native
+            // screen is the whole app, exactly as before the hybrid shell.
+            try (java.io.InputStream probe = getAssets().open("ownerui/index.html")) {
+                if (probe.read() < 0) return false;
+            }
+            hybridView = new WebView(this);
+            hybridView.setBackgroundColor(BG);
+            hybridView.getSettings().setJavaScriptEnabled(true);
+            hybridView.getSettings().setDomStorageEnabled(true);
+            // The shell only ever loads the bundled assets below; nothing
+            // remote, and no file/content access for the page to reach.
+            hybridView.getSettings().setAllowFileAccess(false);
+            hybridView.getSettings().setAllowContentAccess(false);
+            hybridView.addJavascriptInterface(new NativeBridge(), "DroidPodNative");
+            hybridView.setWebViewClient(new WebViewClient() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                    String path = req.getUrl().getPath();
+                    if (path == null || !path.startsWith("/owner/")) return null;
+                    String asset = "ownerui" + path.substring("/owner".length());
+                    if (asset.endsWith("/")) asset += "index.html";
+                    try {
+                        String mime = asset.endsWith(".js") ? "text/javascript"
+                                : asset.endsWith(".css") ? "text/css"
+                                : asset.endsWith(".png") ? "image/png"
+                                : asset.endsWith(".svg") ? "image/svg+xml"
+                                : asset.endsWith(".ico") ? "image/x-icon" : "text/html";
+                        return new WebResourceResponse(mime, "utf-8",
+                                getAssets().open(asset));
+                    } catch (Exception e) {
+                        return null;
+                    }
+                }
+
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                    // Stay on the bundled shell; external links are not
+                    // followed inside the privileged WebView.
+                    return !"droidpod.local".equals(req.getUrl().getHost());
+                }
+
+                @Override
+                public void onReceivedError(WebView view, WebResourceRequest req,
+                                            android.webkit.WebResourceError error) {
+                    if (req.isForMainFrame()) {
+                        runOnUiThread(MainActivity.this::showNativeView);
+                    }
+                }
+            });
+            hybridView.loadUrl("https://droidpod.local/owner/");
+            showingNative = false;
+            setContentView(hybridView);
+            return true;
+        } catch (Exception e) {
+            hybridView = null;
+            return false;
+        }
+    }
+
+    /** Privileged bridge for the owner UI. Same state/action shape as
+     *  /owner/api/*, so App.tsx needs no native-specific rendering.
+     *  Only the bundled shell page can reach it: the WebView loads no
+     *  remote content and navigation away is refused above. */
+    public final class NativeBridge {
+        @JavascriptInterface
+        public String state() {
+            try {
+                BridgeState st = BridgeState.get();
+                JSONObject control = new JSONObject();
+                JSONArray clients = new JSONArray();
+                for (BridgeState.ConnectedClient c : st.connectedClients) {
+                    clients.put(new JSONObject()
+                            .put("client_id", c.clientId)
+                            .put("client_name", c.clientName)
+                            .put("created_at", c.createdAt));
+                }
+                control.put("clients", clients);
+                control.put("paused", Prefs.isPaused(MainActivity.this));
+                control.put("pairing", new JSONObject()
+                        .put("locked_for_ms", ControlClient.pairingLockRemainingMs()));
+                control.put("script_policy", st.scriptPolicy.isEmpty() ? "saved_only" : st.scriptPolicy);
+                control.put("effective_script_policy",
+                        st.effectiveScriptPolicy.isEmpty() ? control.getString("script_policy")
+                                : st.effectiveScriptPolicy);
+                return new JSONObject()
+                        .put("ok", true)
+                        .put("csrf", "native")
+                        .put("mcp_url", st.mcpUrl)
+                        .put("control", control)
+                        .put("phone", OwnerControl.state(MainActivity.this))
+                        .put("theme_mode", darkMode ? "dark" : "light")
+                        .put("version", appVersionName())
+                        .toString();
+            } catch (Exception e) {
+                return "{\"ok\":false,\"error\":\"state_unavailable\"}";
+            }
+        }
+
+        @JavascriptInterface
+        public String action(String json) {
+            try {
+                JSONObject body = new JSONObject(json);
+                String action = body.optString("action");
+                switch (action) {
+                    case "open_native":
+                        // Phone-only features (updates, guard apps, activity,
+                        // diagnostics, black screen, scripts) live on the
+                        // native screen; the shell must never hide them.
+                        runOnUiThread(MainActivity.this::showNativeView);
+                        break;
+                    case "set_theme_mode": {
+                        String mode = body.optString("mode");
+                        if ("dark".equals(mode) || "light".equals(mode)) {
+                            runOnUiThread(() -> setThemeMode(mode));
+                        }
+                        break;
+                    }
+                    case "revoke":
+                        new Thread(() -> {
+                            try { ControlClient.revokeClient(MainActivity.this, body.optString("client_id")); }
+                            catch (Exception ignored) {}
+                            ControlClient.pollControl(MainActivity.this);
+                        }, "droidpod-bridge-revoke").start();
+                        break;
+                    case "revoke_all":
+                        new Thread(() -> {
+                            try { ControlClient.revokeAll(MainActivity.this); }
+                            catch (Exception ignored) {}
+                            ControlClient.pollControl(MainActivity.this);
+                        }, "droidpod-bridge-revoke-all").start();
+                        break;
+                    case "pairing_unlock":
+                        new Thread(() -> {
+                            try { ControlClient.unlockPairing(); } catch (Exception ignored) {}
+                            ControlClient.pollControl(MainActivity.this);
+                        }, "droidpod-bridge-unlock").start();
+                        break;
+                    case "set_script_policy":
+                        new Thread(() -> {
+                            try { ControlClient.setScriptPolicy(body.optString("script_policy"), false); }
+                            catch (Exception ignored) {}
+                            ControlClient.pollControl(MainActivity.this);
+                        }, "droidpod-bridge-policy").start();
+                        break;
+                    case "request_notifications":
+                        runOnUiThread(MainActivity.this::requestNotifications);
+                        break;
+                    case "open_notification_access":
+                        runOnUiThread(() -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), null));
+                        break;
+                    case "request_battery":
+                        runOnUiThread(MainActivity.this::requestBatteryExemption);
+                        break;
+                    case "enable_screenshots":
+                        runOnUiThread(MainActivity.this::requestLegacyScreenshotConsent);
+                        break;
+                    default:
+                        OwnerControl.action(MainActivity.this, body);
+                        break;
+                }
+                return "{\"ok\":true}";
+            } catch (Exception e) {
+                return "{\"ok\":false,\"error\":\"action_failed\"}";
+            }
+        }
+
+        @JavascriptInterface
+        public void copy(String text) {
+            runOnUiThread(() -> MainActivity.this.copy("DroidPod", text, false));
+        }
+
+        @JavascriptInterface
+        public void share(String text) {
+            runOnUiThread(() -> {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(send, getString(R.string.mcp_url_share_title)));
+            });
+        }
     }
 
     private int dp(float v) {

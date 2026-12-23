@@ -6,241 +6,242 @@ ScrollView
     LinearLayout
       LinearLayout
         Image
-        Text "DroidPod" color=#FFF1F3F5 size=20
-        LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
-          Text "Home" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
-          Text "Settings" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
+        Text "DroidPod" color=#FF111111 size=20
+        Button "☾" color=#FF111111 size=20 desc="Switch to dark theme" bg=#FFF5F5F5 tappable
+        LinearLayout bg=#FFEEEEEE stroke=#1A111111/1 pad=3,3,3,3
+          Text "Home" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=14,8,14,8 tappable
+          Text "Settings" color=#FF555555 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
       LinearLayout top=18
         LinearLayout
-          Text "Finish setup" color=#FFF1F3F5 size=18
-          Text "0 of 5 ready" color=#FF9AA4B0 size=13
-        Text "Complete these steps once to turn this phone into a standalone MCP server." color=#FF9AA4B0 size=13 top=4
-        LinearLayout bg=#FF1C2026 stroke=#FF353D47/1 pad=16,14,16,16 top=10
+          Text "Finish setup" color=#FF111111 size=18
+          Text "0 of 5 ready" color=#FF555555 size=13
+        Text "Complete these steps once to turn this phone into a standalone MCP server." color=#FF555555 size=13 top=4
+        LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
           LinearLayout tappable
-            Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
-            Text "Notifications" color=#FFF1F3F5 size=14
-          Text "Shows the persistent status notification that keeps the server alive." color=#FF9AA4B0 size=13 top=8
-          Button "Allow Notifications" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
+            Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
+            Text "Notifications" color=#FF111111 size=14
+          Text "Shows the persistent status notification that keeps the server alive." color=#FF555555 size=13 top=8
+          Button "Allow Notifications" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
           LinearLayout tappable
-            Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF484F58/2
-            Text "Accessibility service" color=#FF9AA4B0 size=14
+            Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF888888/2
+            Text "Accessibility service" color=#FF555555 size=14
         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
           LinearLayout tappable
-            Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF484F58/2
-            Text "Notification access" color=#FF9AA4B0 size=14
+            Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF888888/2
+            Text "Notification access" color=#FF555555 size=14
         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
           LinearLayout tappable
-            Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF484F58/2
-            Text "Battery optimization" color=#FF9AA4B0 size=14
+            Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF888888/2
+            Text "Battery optimization" color=#FF555555 size=14
         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
           LinearLayout tappable
-            Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF484F58/2
-            Text "Tailscale & Funnel" color=#FF9AA4B0 size=14
-        Text "Want private tailnet-only access instead of Public Funnel? Switch mode in Settings →" color=#FF6CB6FF size=12 pad=16,12,16,12 top=6 tappable
+            Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF888888/2
+            Text "Tailscale & Funnel" color=#FF555555 size=14
+        Text "Want private tailnet-only access instead of Public Funnel? Switch mode in Settings →" color=#FF1565C0 size=12 pad=16,12,16,12 top=6 tappable
 > tap "Allow Notifications"
   opens: android.content.pm.action.REQUEST_PERMISSIONS android.content.pm.extra.REQUEST_PERMISSIONS_DEVICE_ID=0 android.content.pm.extra.REQUEST_PERMISSIONS_NAMES=[android.permission.POST_NOTIFICATIONS]
   asks for permission: android.permission.POST_NOTIFICATIONS
 > android: notifications allowed, accessibility service off, notification access off, battery optimized
 == notifications allowed (changes)
-            Text "Finish setup" color=#FFF1F3F5 size=18
--           Text "0 of 5 ready" color=#FF9AA4B0 size=13
-+           Text "1 of 5 ready" color=#FF9AA4B0 size=13
+            Text "Finish setup" color=#FF111111 size=18
+-           Text "0 of 5 ready" color=#FF555555 size=13
++           Text "1 of 5 ready" color=#FF555555 size=13
   ...
-          Text "Complete these steps once to turn this phone into a standalone MCP server." color=#FF9AA4B0 size=13 top=4
-+         LinearLayout bg=#FF292014 stroke=#FF543D1D/1 pad=14,12,14,14 top=14
-+           Text "Allow restricted settings first (Android 13+)" color=#FFF0B072 size=14
-+           Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FFF1F3F5 size=12 top=4
-+           Button "Open App Info" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
+          Text "Complete these steps once to turn this phone into a standalone MCP server." color=#FF555555 size=13 top=4
++         LinearLayout bg=#FFFFF8E1 stroke=#59E67C00/1 pad=14,12,14,14 top=14
++           Text "Allow restricted settings first (Android 13+)" color=#FFE67C00 size=14
++           Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FF111111 size=12 top=4
++           Button "Open App Info" color=#FF111111 size=13 plain bg=#FFF5F5F5 stroke=#1A111111/1 pad=14,0,14,0 top=10 tappable
 +         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +           LinearLayout tappable
-+             Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+             Text "Notifications" color=#FF9AA4B0 size=14
++             Text "✓" color=#FFF0F0F0 size=11 bg=#FF0F0F0F
++             Text "Notifications" color=#FF555555 size=14
   ...
-              Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
--             Text "Notifications" color=#FFF1F3F5 size=14
--           Text "Shows the persistent status notification that keeps the server alive." color=#FF9AA4B0 size=13 top=8
--           Button "Allow Notifications" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
+              Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
+-             Text "Notifications" color=#FF111111 size=14
+-           Text "Shows the persistent status notification that keeps the server alive." color=#FF555555 size=13 top=8
+-           Button "Allow Notifications" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
 -         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -           LinearLayout tappable
--             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF484F58/2
--             Text "Accessibility service" color=#FF9AA4B0 size=14
-+             Text "Accessibility service" color=#FFF1F3F5 size=14
-+           Text "Lets connected agents read the screen and perform taps. Turn on DroidPod Accessibility." color=#FF9AA4B0 size=13 top=8
-+           Button "Open Accessibility Settings" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
+-             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF888888/2
+-             Text "Accessibility service" color=#FF555555 size=14
++             Text "Accessibility service" color=#FF111111 size=14
++           Text "Lets connected agents read the screen and perform taps. Turn on DroidPod Accessibility." color=#FF555555 size=13 top=8
++           Button "Open Accessibility Settings" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
 > tap "Open Accessibility Settings"
   opens: android.settings.ACCESSIBILITY_SETTINGS
 > tap "Open App Info"
   opens: android.settings.APPLICATION_DETAILS_SETTINGS package:me.hyunseob.droidpod
 > tap "Battery optimization"
 == the user opens step 4 early (changes)
-          Text "Complete these steps once to turn this phone into a standalone MCP server." color=#FF9AA4B0 size=13 top=4
--         LinearLayout bg=#FF292014 stroke=#FF543D1D/1 pad=14,12,14,14 top=14
--           Text "Allow restricted settings first (Android 13+)" color=#FFF0B072 size=14
--           Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FFF1F3F5 size=12 top=4
--           Button "Open App Info" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
+          Text "Complete these steps once to turn this phone into a standalone MCP server." color=#FF555555 size=13 top=4
+-         LinearLayout bg=#FFFFF8E1 stroke=#59E67C00/1 pad=14,12,14,14 top=14
+-           Text "Allow restricted settings first (Android 13+)" color=#FFE67C00 size=14
+-           Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FF111111 size=12 top=4
+-           Button "Open App Info" color=#FF111111 size=13 plain bg=#FFF5F5F5 stroke=#1A111111/1 pad=14,0,14,0 top=10 tappable
   ...
-              Text "Notifications" color=#FF9AA4B0 size=14
--         LinearLayout bg=#FF1C2026 stroke=#FF353D47/1 pad=16,14,16,16 top=10
+              Text "Notifications" color=#FF555555 size=14
+-         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
 -           LinearLayout tappable
--             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
--             Text "Accessibility service" color=#FFF1F3F5 size=14
--           Text "Lets connected agents read the screen and perform taps. Turn on DroidPod Accessibility." color=#FF9AA4B0 size=13 top=8
--           Button "Open Accessibility Settings" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
+-             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
+-             Text "Accessibility service" color=#FF111111 size=14
+-           Text "Lets connected agents read the screen and perform taps. Turn on DroidPod Accessibility." color=#FF555555 size=13 top=8
+-           Button "Open Accessibility Settings" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
   ...
-              Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF484F58/2
--             Text "Notification access" color=#FF9AA4B0 size=14
-+             Text "Accessibility service" color=#FF9AA4B0 size=14
+              Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF888888/2
+-             Text "Notification access" color=#FF555555 size=14
++             Text "Accessibility service" color=#FF555555 size=14
   ...
-              Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF484F58/2
--             Text "Battery optimization" color=#FF9AA4B0 size=14
-+             Text "Notification access" color=#FF9AA4B0 size=14
-+         LinearLayout bg=#FF1C2026 stroke=#FF353D47/1 pad=16,14,16,16 top=10
+              Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF888888/2
+-             Text "Battery optimization" color=#FF555555 size=14
++             Text "Notification access" color=#FF555555 size=14
++         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
 +           LinearLayout tappable
-+             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
-+             Text "Battery optimization" color=#FFF1F3F5 size=14
-+           Text "Prevents Android from freezing the server while the device sits idle." color=#FF9AA4B0 size=13 top=8
-+           Button "Allow Background Use" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
++             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
++             Text "Battery optimization" color=#FF111111 size=14
++           Text "Prevents Android from freezing the server while the device sits idle." color=#FF555555 size=13 top=8
++           Button "Allow Background Use" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
 > tap "Battery optimization"
 == and closes it again (changes)
-          Text "Complete these steps once to turn this phone into a standalone MCP server." color=#FF9AA4B0 size=13 top=4
-+         LinearLayout bg=#FF292014 stroke=#FF543D1D/1 pad=14,12,14,14 top=14
-+           Text "Allow restricted settings first (Android 13+)" color=#FFF0B072 size=14
-+           Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FFF1F3F5 size=12 top=4
-+           Button "Open App Info" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
+          Text "Complete these steps once to turn this phone into a standalone MCP server." color=#FF555555 size=13 top=4
++         LinearLayout bg=#FFFFF8E1 stroke=#59E67C00/1 pad=14,12,14,14 top=14
++           Text "Allow restricted settings first (Android 13+)" color=#FFE67C00 size=14
++           Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FF111111 size=12 top=4
++           Button "Open App Info" color=#FF111111 size=13 plain bg=#FFF5F5F5 stroke=#1A111111/1 pad=14,0,14,0 top=10 tappable
   ...
-              Text "Notifications" color=#FF9AA4B0 size=14
+              Text "Notifications" color=#FF555555 size=14
 -         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
-+         LinearLayout bg=#FF1C2026 stroke=#FF353D47/1 pad=16,14,16,16 top=10
++         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
   ...
             LinearLayout tappable
--             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF484F58/2
--             Text "Accessibility service" color=#FF9AA4B0 size=14
-+             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
-+             Text "Accessibility service" color=#FFF1F3F5 size=14
-+           Text "Lets connected agents read the screen and perform taps. Turn on DroidPod Accessibility." color=#FF9AA4B0 size=13 top=8
-+           Button "Open Accessibility Settings" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
+-             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF888888/2
+-             Text "Accessibility service" color=#FF555555 size=14
++             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
++             Text "Accessibility service" color=#FF111111 size=14
++           Text "Lets connected agents read the screen and perform taps. Turn on DroidPod Accessibility." color=#FF555555 size=13 top=8
++           Button "Open Accessibility Settings" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
   ...
-              Text "Notification access" color=#FF9AA4B0 size=14
--         LinearLayout bg=#FF1C2026 stroke=#FF353D47/1 pad=16,14,16,16 top=10
+              Text "Notification access" color=#FF555555 size=14
+-         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
 +         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
   ...
             LinearLayout tappable
--             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
--             Text "Battery optimization" color=#FFF1F3F5 size=14
--           Text "Prevents Android from freezing the server while the device sits idle." color=#FF9AA4B0 size=13 top=8
--           Button "Allow Background Use" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
-+             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF484F58/2
-+             Text "Battery optimization" color=#FF9AA4B0 size=14
+-             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
+-             Text "Battery optimization" color=#FF111111 size=14
+-           Text "Prevents Android from freezing the server while the device sits idle." color=#FF555555 size=13 top=8
+-           Button "Allow Background Use" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
++             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF888888/2
++             Text "Battery optimization" color=#FF555555 size=14
 > tap "Notifications"
 == a finished step does not open (changes)
 (nothing changed)
 > android: notifications allowed, accessibility service on, notification access off, battery optimized
 == accessibility service on (changes)
-            Text "Finish setup" color=#FFF1F3F5 size=18
--           Text "1 of 5 ready" color=#FF9AA4B0 size=13
-+           Text "2 of 5 ready" color=#FF9AA4B0 size=13
+            Text "Finish setup" color=#FF111111 size=18
+-           Text "1 of 5 ready" color=#FF555555 size=13
++           Text "2 of 5 ready" color=#FF555555 size=13
   ...
-              Text "Notifications" color=#FF9AA4B0 size=14
+              Text "Notifications" color=#FF555555 size=14
 +         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +           LinearLayout tappable
-+             Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+             Text "Accessibility service" color=#FF9AA4B0 size=14
++             Text "✓" color=#FFF0F0F0 size=11 bg=#FF0F0F0F
++             Text "Accessibility service" color=#FF555555 size=14
   ...
-              Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
--             Text "Accessibility service" color=#FFF1F3F5 size=14
--           Text "Lets connected agents read the screen and perform taps. Turn on DroidPod Accessibility." color=#FF9AA4B0 size=13 top=8
--           Button "Open Accessibility Settings" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
+              Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
+-             Text "Accessibility service" color=#FF111111 size=14
+-           Text "Lets connected agents read the screen and perform taps. Turn on DroidPod Accessibility." color=#FF555555 size=13 top=8
+-           Button "Open Accessibility Settings" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
 -         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -           LinearLayout tappable
--             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF484F58/2
--             Text "Notification access" color=#FF9AA4B0 size=14
-+             Text "Notification access" color=#FFF1F3F5 size=14
-+           Text "Lets agents read incoming notifications and send inline replies. Turn on DroidPod Notifications." color=#FF9AA4B0 size=13 top=8
-+           Button "Open Notification Access" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
+-             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF888888/2
+-             Text "Notification access" color=#FF555555 size=14
++             Text "Notification access" color=#FF111111 size=14
++           Text "Lets agents read incoming notifications and send inline replies. Turn on DroidPod Notifications." color=#FF555555 size=13 top=8
++           Button "Open Notification Access" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
 > tap "Open Notification Access"
   opens: android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
 > android: notification access on, but the listener is not connected
 == notification access is on but not connected yet (changes)
-          Text "Complete these steps once to turn this phone into a standalone MCP server." color=#FF9AA4B0 size=13 top=4
--         LinearLayout bg=#FF292014 stroke=#FF543D1D/1 pad=14,12,14,14 top=14
--           Text "Allow restricted settings first (Android 13+)" color=#FFF0B072 size=14
--           Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FFF1F3F5 size=12 top=4
--           Button "Open App Info" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
+          Text "Complete these steps once to turn this phone into a standalone MCP server." color=#FF555555 size=13 top=4
+-         LinearLayout bg=#FFFFF8E1 stroke=#59E67C00/1 pad=14,12,14,14 top=14
+-           Text "Allow restricted settings first (Android 13+)" color=#FFE67C00 size=14
+-           Text "Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return." color=#FF111111 size=12 top=4
+-           Button "Open App Info" color=#FF111111 size=13 plain bg=#FFF5F5F5 stroke=#1A111111/1 pad=14,0,14,0 top=10 tappable
   ...
-              Text "Notification access" color=#FFF1F3F5 size=14
--           Text "Lets agents read incoming notifications and send inline replies. Turn on DroidPod Notifications." color=#FF9AA4B0 size=13 top=8
-+           Text "Notification access is on, but Android has not connected DroidPod yet. If this stays, turn DroidPod Notifications off and on again." color=#FF9AA4B0 size=13 top=8
+              Text "Notification access" color=#FF111111 size=14
+-           Text "Lets agents read incoming notifications and send inline replies. Turn on DroidPod Notifications." color=#FF555555 size=13 top=8
++           Text "Notification access is on, but Android has not connected DroidPod yet. If this stays, turn DroidPod Notifications off and on again." color=#FF555555 size=13 top=8
 > android: notifications allowed, accessibility service on, notification access on, battery optimized
 == notification access on (changes)
-            Text "Finish setup" color=#FFF1F3F5 size=18
--           Text "2 of 5 ready" color=#FF9AA4B0 size=13
-+           Text "3 of 5 ready" color=#FF9AA4B0 size=13
+            Text "Finish setup" color=#FF111111 size=18
+-           Text "2 of 5 ready" color=#FF555555 size=13
++           Text "3 of 5 ready" color=#FF555555 size=13
   ...
-              Text "Accessibility service" color=#FF9AA4B0 size=14
+              Text "Accessibility service" color=#FF555555 size=14
 +         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +           LinearLayout tappable
-+             Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+             Text "Notification access" color=#FF9AA4B0 size=14
++             Text "✓" color=#FFF0F0F0 size=11 bg=#FF0F0F0F
++             Text "Notification access" color=#FF555555 size=14
   ...
-              Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
--             Text "Notification access" color=#FFF1F3F5 size=14
--           Text "Notification access is on, but Android has not connected DroidPod yet. If this stays, turn DroidPod Notifications off and on again." color=#FF9AA4B0 size=13 top=8
--           Button "Open Notification Access" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
+              Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
+-             Text "Notification access" color=#FF111111 size=14
+-           Text "Notification access is on, but Android has not connected DroidPod yet. If this stays, turn DroidPod Notifications off and on again." color=#FF555555 size=13 top=8
+-           Button "Open Notification Access" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
 -         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -           LinearLayout tappable
--             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF484F58/2
--             Text "Battery optimization" color=#FF9AA4B0 size=14
-+             Text "Battery optimization" color=#FFF1F3F5 size=14
-+           Text "Prevents Android from freezing the server while the device sits idle." color=#FF9AA4B0 size=13 top=8
-+           Button "Allow Background Use" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
+-             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF888888/2
+-             Text "Battery optimization" color=#FF555555 size=14
++             Text "Battery optimization" color=#FF111111 size=14
++           Text "Prevents Android from freezing the server while the device sits idle." color=#FF555555 size=13 top=8
++           Button "Allow Background Use" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
 > tap "Allow Background Use"
   opens: android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS package:me.hyunseob.droidpod
 > android: notifications allowed, accessibility service on, notification access on, battery unrestricted
 == battery unrestricted: only Tailscale is left (changes)
-            Text "Finish setup" color=#FFF1F3F5 size=18
--           Text "3 of 5 ready" color=#FF9AA4B0 size=13
-+           Text "4 of 5 ready" color=#FF9AA4B0 size=13
+            Text "Finish setup" color=#FF111111 size=18
+-           Text "3 of 5 ready" color=#FF555555 size=13
++           Text "4 of 5 ready" color=#FF555555 size=13
   ...
-              Text "Notification access" color=#FF9AA4B0 size=14
--         LinearLayout bg=#FF1C2026 stroke=#FF353D47/1 pad=16,14,16,16 top=10
+              Text "Notification access" color=#FF555555 size=14
+-         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
 -           LinearLayout tappable
--             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
--             Text "Battery optimization" color=#FFF1F3F5 size=14
--           Text "Prevents Android from freezing the server while the device sits idle." color=#FF9AA4B0 size=13 top=8
--           Button "Allow Background Use" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
+-             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
+-             Text "Battery optimization" color=#FF111111 size=14
+-           Text "Prevents Android from freezing the server while the device sits idle." color=#FF555555 size=13 top=8
+-           Button "Allow Background Use" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
   ...
             LinearLayout tappable
--             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF484F58/2
--             Text "Tailscale & Funnel" color=#FF9AA4B0 size=14
-+             Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+             Text "Battery optimization" color=#FF9AA4B0 size=14
-+         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=16,14,16,16 top=10
+-             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF888888/2
+-             Text "Tailscale & Funnel" color=#FF555555 size=14
++             Text "✓" color=#FFF0F0F0 size=11 bg=#FF0F0F0F
++             Text "Battery optimization" color=#FF555555 size=14
++         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
 +           LinearLayout tappable
-+             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF56D364/2
-+             Text "Tailscale & Funnel" color=#FFF1F3F5 size=14
++             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
++             Text "Tailscale & Funnel" color=#FF111111 size=14
 +           LinearLayout top=10
 +             LinearLayout
-+               Spinner tint=#FF56D364
-+               Text "Connecting to Tailscale…" color=#FF9AA4B0 size=13
++               Spinner tint=#FF1E8E3E
++               Text "Connecting to Tailscale…" color=#FF555555 size=13
 > state: tsfunnel has a sign-in link
   state authUrl: "" -> "https://login.tailscale.com/a/1a2b3c4d"
 == sign-in needed (changes)
-              Text "Battery optimization" color=#FF9AA4B0 size=14
--         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=16,14,16,16 top=10
-+         LinearLayout bg=#FF1C2026 stroke=#FF353D47/1 pad=16,14,16,16 top=10
+              Text "Battery optimization" color=#FF555555 size=14
+-         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
++         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
   ...
             LinearLayout tappable
--             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF56D364/2
-+             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
+-             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
++             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
   ...
-              Text "Tailscale & Funnel" color=#FFF1F3F5 size=14
+              Text "Tailscale & Funnel" color=#FF111111 size=14
 -           LinearLayout top=10
 -             LinearLayout
--               Spinner tint=#FF56D364
--               Text "Connecting to Tailscale…" color=#FF9AA4B0 size=13
-+           Text "Sign in to add this device to your Tailscale tailnet. If sign-in fails (such as an IPv6 address error), check the admin console or reset the Tailscale node in Settings." color=#FF9AA4B0 size=13 top=8
-+           Button "Open Tailscale Login" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
+-               Spinner tint=#FF1E8E3E
+-               Text "Connecting to Tailscale…" color=#FF555555 size=13
++           Text "Sign in to add this device to your Tailscale tailnet. If sign-in fails (such as an IPv6 address error), check the admin console or reset the Tailscale node in Settings." color=#FF555555 size=13 top=8
++           Button "Open Tailscale Login" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
 > tap "Open Tailscale Login"
   opens: android.intent.action.VIEW https://login.tailscale.com/a/1a2b3c4d
 > state: a sign-in link that is not on tailscale.com
@@ -254,65 +255,65 @@ ScrollView
   state authUrl: "https://tailscale.com.example.org/a/1" -> ""
   state lastStatus: "Starting…" -> "Joined the tailnet. Opening Funnel…"
 == opening Funnel (changes)
-              Text "Battery optimization" color=#FF9AA4B0 size=14
--         LinearLayout bg=#FF1C2026 stroke=#FF353D47/1 pad=16,14,16,16 top=10
-+         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=16,14,16,16 top=10
+              Text "Battery optimization" color=#FF555555 size=14
+-         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
++         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
   ...
             LinearLayout tappable
--             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
-+             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF56D364/2
+-             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
++             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
   ...
-              Text "Tailscale & Funnel" color=#FFF1F3F5 size=14
--           Text "Sign in to add this device to your Tailscale tailnet. If sign-in fails (such as an IPv6 address error), check the admin console or reset the Tailscale node in Settings." color=#FF9AA4B0 size=13 top=8
--           Button "Open Tailscale Login" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
+              Text "Tailscale & Funnel" color=#FF111111 size=14
+-           Text "Sign in to add this device to your Tailscale tailnet. If sign-in fails (such as an IPv6 address error), check the admin console or reset the Tailscale node in Settings." color=#FF555555 size=13 top=8
+-           Button "Open Tailscale Login" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
 +           LinearLayout top=10
 +             LinearLayout
-+               Text "✓" color=#FF56D364 size=12
-+               Text "Tailscale connected" color=#FFF1F3F5 size=13
++               Text "✓" color=#FF1E8E3E size=12
++               Text "Tailscale connected" color=#FF111111 size=13
 +             LinearLayout top=6
-+               Spinner tint=#FF56D364
-+               Text "Opening Tailscale Funnel…" color=#FF9AA4B0 size=13
++               Spinner tint=#FF1E8E3E
++               Text "Opening Tailscale Funnel…" color=#FF555555 size=13
 > state: a certificate is being issued
   state certProvisioning: false -> true
   state certProvisioningSince: 0 -> now
 == issuing the certificate (changes)
-                Spinner tint=#FF56D364
--               Text "Opening Tailscale Funnel…" color=#FF9AA4B0 size=13
-+               Text "Issuing HTTPS certificate via Let's Encrypt (usually 20–45s)…" color=#FF9AA4B0 size=13
+                Spinner tint=#FF1E8E3E
+-               Text "Opening Tailscale Funnel…" color=#FF555555 size=13
++               Text "Issuing HTTPS certificate via Let's Encrypt (usually 20–45s)…" color=#FF555555 size=13
 > time: 30 seconds later
 == 30 seconds in (changes)
-                Spinner tint=#FF56D364
--               Text "Issuing HTTPS certificate via Let's Encrypt (usually 20–45s)…" color=#FF9AA4B0 size=13
-+               Text "Issuing HTTPS certificate via Let's Encrypt (usually 20–45s · 30s)" color=#FF9AA4B0 size=13
+                Spinner tint=#FF1E8E3E
+-               Text "Issuing HTTPS certificate via Let's Encrypt (usually 20–45s)…" color=#FF555555 size=13
++               Text "Issuing HTTPS certificate via Let's Encrypt (usually 20–45s · 30s)" color=#FF555555 size=13
 > time: 45 seconds later
 == 75 seconds in (changes)
-                Spinner tint=#FF56D364
--               Text "Issuing HTTPS certificate via Let's Encrypt (usually 20–45s · 30s)" color=#FF9AA4B0 size=13
-+               Text "Issuing HTTPS certificate via Let's Encrypt (still working · 75s)" color=#FF9AA4B0 size=13
+                Spinner tint=#FF1E8E3E
+-               Text "Issuing HTTPS certificate via Let's Encrypt (usually 20–45s · 30s)" color=#FF555555 size=13
++               Text "Issuing HTTPS certificate via Let's Encrypt (still working · 75s)" color=#FF555555 size=13
 > state: Funnel is not enabled for the tailnet
   state lastStatus: "Joined the tailnet. Opening Funnel…" -> "Funnel is not enabled for this tailnet yet."
   state setupError: "" -> "Funnel is not enabled for this tailnet."
   state certProvisioning: true -> false
   state certProvisioningSince: now-75000ms -> 0
 == Funnel has to be enabled (changes)
-              Text "Battery optimization" color=#FF9AA4B0 size=14
--         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=16,14,16,16 top=10
-+         LinearLayout bg=#FF1C2026 stroke=#FF353D47/1 pad=16,14,16,16 top=10
+              Text "Battery optimization" color=#FF555555 size=14
+-         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
++         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
   ...
             LinearLayout tappable
--             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF56D364/2
-+             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
+-             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
++             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
   ...
-              Text "Tailscale & Funnel" color=#FFF1F3F5 size=14
+              Text "Tailscale & Funnel" color=#FF111111 size=14
 -           LinearLayout top=10
 -             LinearLayout
--               Text "✓" color=#FF56D364 size=12
--               Text "Tailscale connected" color=#FFF1F3F5 size=13
+-               Text "✓" color=#FF1E8E3E size=12
+-               Text "Tailscale connected" color=#FF111111 size=13
 -             LinearLayout top=6
--               Spinner tint=#FF56D364
--               Text "Issuing HTTPS certificate via Let's Encrypt (still working · 75s)" color=#FF9AA4B0 size=13
-+           Text "Funnel is not enabled for this node yet. Allow it in the Tailscale admin console." color=#FF9AA4B0 size=13 top=8
-+           Button "Open Funnel Settings" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
+-               Spinner tint=#FF1E8E3E
+-               Text "Issuing HTTPS certificate via Let's Encrypt (still working · 75s)" color=#FF555555 size=13
++           Text "Funnel is not enabled for this node yet. Allow it in the Tailscale admin console." color=#FF555555 size=13 top=8
++           Button "Open Funnel Settings" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
 > tap "Open Funnel Settings"
   opens: android.intent.action.VIEW https://login.tailscale.com/admin/dns
 > state: tsfunnel passes on Tailscale's help link
@@ -322,9 +323,9 @@ ScrollView
 > state: the error names HTTPS
   state setupError: "Funnel is not enabled for this tailnet." -> "HTTPS certificates are not enabled for this tailnet."
 == HTTPS has to be enabled (changes)
-              Text "Tailscale & Funnel" color=#FFF1F3F5 size=14
--           Text "Funnel is not enabled for this node yet. Allow it in the Tailscale admin console." color=#FF9AA4B0 size=13 top=8
-+           Text "HTTPS certificates are off. Enable HTTPS and Funnel in the Tailscale admin console." color=#FF9AA4B0 size=13 top=8
+              Text "Tailscale & Funnel" color=#FF111111 size=14
+-           Text "Funnel is not enabled for this node yet. Allow it in the Tailscale admin console." color=#FF555555 size=13 top=8
++           Text "HTTPS certificates are off. Enable HTTPS and Funnel in the Tailscale admin console." color=#FF555555 size=13 top=8
 > tap "Want private tailnet-only access instead of Public Funnel? Switch mode in Settings →"
 == the hint leads to Settings
 ScrollView
@@ -332,139 +333,140 @@ ScrollView
     LinearLayout
       LinearLayout
         Image
-        Text "DroidPod" color=#FFF1F3F5 size=20
-        LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
-          Text "Home" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
-          Text "Settings" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
+        Text "DroidPod" color=#FF111111 size=20
+        Button "☾" color=#FF111111 size=20 desc="Switch to dark theme" bg=#FFF5F5F5 tappable
+        LinearLayout bg=#FFEEEEEE stroke=#1A111111/1 pad=3,3,3,3
+          Text "Home" color=#FF555555 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
+          Text "Settings" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=14,8,14,8 tappable
       LinearLayout top=18
-        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18
-          Text "Network" color=#FFF1F3F5 size=16
-          LinearLayout bg=#FF141619 stroke=#FF2A3038/1 pad=3,3,3,3 top=12
-            Text "Public Funnel" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
-            Text "Tailnet Only" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
-          Text "Public Funnel: for Claude, ChatGPT, Meta Muse · Tailnet Only: private to your Tailscale devices" color=#FF9AA4B0 size=12 top=8
-          Button "Connection diagnostics" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=12 tappable
-          View bg=#FF2A3038 top=16
-          Text "Tailscale hostname" color=#FF9AA4B0 size=13 top=14
+        LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=18,18,18,18
+          Text "Network" color=#FF111111 size=16
+          LinearLayout bg=#FFFFFFFF stroke=#1A111111/1 pad=3,3,3,3 top=12
+            Text "Public Funnel" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=10,10,10,10 tappable
+            Text "Tailnet Only" color=#FF555555 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
+          Text "Public Funnel: for Claude, ChatGPT, Meta Muse · Tailnet Only: private to your Tailscale devices" color=#FF555555 size=12 top=8
+          Button "Connection diagnostics" color=#FF111111 size=13 plain bg=#FFF5F5F5 stroke=#1A111111/1 pad=14,0,14,0 top=12 tappable
+          View bg=#1A111111 top=16
+          Text "Tailscale hostname" color=#FF555555 size=13 top=14
           LinearLayout top=8
-            Field "droidpod" hint="" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0
-            Button "Save & Restart" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
-          View bg=#FF2A3038 top=16
+            Field "droidpod" hint="" color=#FF111111 size=14 bg=#FFFFFFFF stroke=#1A111111/1 pad=12,0,12,0
+            Button "Save & Restart" color=#FF111111 size=13 plain bg=#FFF5F5F5 stroke=#1A111111/1 pad=14,0,14,0 tappable
+          View bg=#1A111111 top=16
           LinearLayout top=14
             LinearLayout
-              Text "Tailscale node" color=#FFF1F3F5 size=14
-              Text "Clears local Tailscale sign-in state and cached certificates to recover from login errors. Permissions, paired clients, saved scripts and recent activity stay saved." color=#FF9AA4B0 size=12 top=2
-            Button "Reset" color=#FFF87171 size=13 bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
-        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
-          Text "Display" color=#FFF1F3F5 size=16
+              Text "Tailscale node" color=#FF111111 size=14
+              Text "Clears local Tailscale sign-in state and cached certificates to recover from login errors. Permissions, paired clients, saved scripts and recent activity stay saved." color=#FF555555 size=12 top=2
+            Button "Reset" color=#FFC5221F size=13 bg=#FFF5F5F5 stroke=#1A111111/1 pad=14,0,14,0 tappable
+        LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=18,18,18,18 top=14
+          Text "Display" color=#FF111111 size=16
           LinearLayout top=14
             LinearLayout
-              Text "Keep screen on while controlling" color=#FFF1F3F5 size=14
-              Text "Keeps an unlocked screen on for up to 30 seconds after each control action. Reading does not extend it. Pause releases it immediately." color=#FF9AA4B0 size=12 top=2
+              Text "Keep screen on while controlling" color=#FF111111 size=14
+              Text "Keeps an unlocked screen on for up to 30 seconds after each control action. Reading does not extend it. Pause releases it immediately." color=#FF555555 size=12 top=2
             Switch "" color=#FFFFFFFF size=14 on desc="Keep screen on while controlling"
-          View bg=#FF2A3038 top=16
+          View bg=#1A111111 top=16
           LinearLayout top=14
             LinearLayout
-              Text "AMOLED black screen" color=#FFF1F3F5 size=14
-              Text "Remote control continues until the screen sleeps. Double-tap to exit. Press Volume Down twice to pause access while the screen is black." color=#FF9AA4B0 size=12 top=2
-            Button "Start" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
-        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
+              Text "AMOLED black screen" color=#FF111111 size=14
+              Text "Remote control continues until the screen sleeps. Double-tap to exit. Press Volume Down twice to pause access while the screen is black." color=#FF555555 size=12 top=2
+            Button "Start" color=#FF111111 size=13 plain bg=#FFF5F5F5 stroke=#1A111111/1 pad=14,0,14,0 tappable
+        LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=18,18,18,18 top=14
           LinearLayout
-            Text "Notification webhook" color=#FFF1F3F5 size=16
-            Text "Off" color=#FF9AA4B0 size=12
-          Text "Pushes each new notification as JSON to a public or tailnet endpoint." color=#FF9AA4B0 size=12 top=4
-          Text "Webhook URL" color=#FF9AA4B0 size=13 top=14
-          Field "" hint="https://example.com/hook" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
-          Text "Signing secret (optional)" color=#FF9AA4B0 size=13 top=12
-          Field "" hint="Signs each delivery with HMAC-SHA256" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
-          Text "Apps filter (optional)" color=#FF9AA4B0 size=13 top=12
-          Field "" hint="com.whatsapp, com.kakao.talk" color=#FFF1F3F5 size=14 bg=#FF141619 stroke=#FF353D47/1 pad=12,0,12,0 top=6
-          Text "Leave blank to send every app allowed by Sensitive App Guard." color=#FF9AA4B0 size=12 top=6
+            Text "Notification webhook" color=#FF111111 size=16
+            Text "Off" color=#FF555555 size=12
+          Text "Pushes each new notification as JSON to a public or tailnet endpoint." color=#FF555555 size=12 top=4
+          Text "Webhook URL" color=#FF555555 size=13 top=14
+          Field "" hint="https://example.com/hook" color=#FF111111 size=14 bg=#FFFFFFFF stroke=#1A111111/1 pad=12,0,12,0 top=6
+          Text "Signing secret (optional)" color=#FF555555 size=13 top=12
+          Field "" hint="Signs each delivery with HMAC-SHA256" color=#FF111111 size=14 bg=#FFFFFFFF stroke=#1A111111/1 pad=12,0,12,0 top=6
+          Text "Apps filter (optional)" color=#FF555555 size=13 top=12
+          Field "" hint="com.whatsapp, com.kakao.talk" color=#FF111111 size=14 bg=#FFFFFFFF stroke=#1A111111/1 pad=12,0,12,0 top=6
+          Text "Leave blank to send every app allowed by Sensitive App Guard." color=#FF555555 size=12 top=6
           LinearLayout top=14
-            Button "Save" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
-            Button "Send Test" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
-          Text "Off. Add a URL to push new notifications as they arrive." color=#FF9AA4B0 size=12 top=10
-        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
+            Button "Save" color=#FF111111 size=13 plain bg=#FFF5F5F5 stroke=#1A111111/1 pad=14,0,14,0 tappable
+            Button "Send Test" color=#FF111111 size=13 plain bg=#FFF5F5F5 stroke=#1A111111/1 pad=14,0,14,0 tappable
+          Text "Off. Add a URL to push new notifications as they arrive." color=#FF555555 size=12 top=10
+        LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=18,18,18,18 top=14
           LinearLayout
-            Text "Scripts" color=#FFF1F3F5 size=16
-            Text "Saved scripts only" color=#FF56D364 size=12
-          Text "AI clients can run JavaScript on the phone in one call and save scripts to run again. The policy decides what needs your approval; a request you must approve opens as a link the client gives you." color=#FF9AA4B0 size=12 top=4
+            Text "Scripts" color=#FF111111 size=16
+            Text "Saved scripts only" color=#FF1E8E3E size=12
+          Text "AI clients can run JavaScript on the phone in one call and save scripts to run again. The policy decides what needs your approval; a request you must approve opens as a link the client gives you." color=#FF555555 size=12 top=4
           LinearLayout top=10
             LinearLayout
-              Text "Policy" color=#FFF1F3F5 size=14
-              Text "Saved scripts only" color=#FF9AA4B0 size=12 top=2
-            Text "Change" color=#FF56D364 size=13 pad=10,8,2,8 tappable
-          Text "Only saved scripts you approved run. Anything else asks you first." color=#FF8B96A3 size=12 top=2
-          Text "Stop all running scripts" color=#FFF0B072 size=13 pad=10,8,2,8 top=6 tappable
-          LinearLayout bg=#FF141619 stroke=#FF2A3038/1 top=12
+              Text "Policy" color=#FF111111 size=14
+              Text "Saved scripts only" color=#FF555555 size=12 top=2
+            Text "Change" color=#FF1E8E3E size=13 pad=10,8,2,8 tappable
+          Text "Only saved scripts you approved run. Anything else asks you first." color=#FF888888 size=12 top=2
+          Text "Stop all running scripts" color=#FFE67C00 size=13 pad=10,8,2,8 top=6 tappable
+          LinearLayout bg=#FFFFFFFF stroke=#1A111111/1 top=12
             LinearLayout desc="tidy. Approved · Disabled · Runs: 0" pad=12,10,12,10 tappable
-              Text "tidy" color=#FF9AA4B0 size=14
-              Text "Approved · Disabled · Runs: 0" color=#FF56D364 size=12 top=2
-        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
-          Text "Updates" color=#FFF1F3F5 size=16
+              Text "tidy" color=#FF555555 size=14
+              Text "Approved · Disabled · Runs: 0" color=#FF1E8E3E size=12 top=2
+        LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=18,18,18,18 top=14
+          Text "Updates" color=#FF111111 size=16
           LinearLayout top=14
             LinearLayout
-              Text "DroidPod version" color=#FFF1F3F5 size=14
-              Text "This phone has <version>. No check yet." color=#FF9AA4B0 size=12 top=2
-            Button "Check now" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
-          View bg=#FF2A3038 top=14
+              Text "DroidPod version" color=#FF111111 size=14
+              Text "This phone has <version>. No check yet." color=#FF555555 size=12 top=2
+            Button "Check now" color=#FF111111 size=13 plain bg=#FFF5F5F5 stroke=#1A111111/1 pad=14,0,14,0 tappable
+          View bg=#1A111111 top=14
           LinearLayout top=14
             LinearLayout
-              Text "Look for new versions" color=#FFF1F3F5 size=14
-              Text "Asks GitHub once a day which release is the latest. GitHub sees this phone's IP address and nothing else about it." color=#FF9AA4B0 size=12 top=2
+              Text "Look for new versions" color=#FF111111 size=14
+              Text "Asks GitHub once a day which release is the latest. GitHub sees this phone's IP address and nothing else about it." color=#FF555555 size=12 top=2
             Switch "" color=#FFFFFFFF size=14 on desc="Look for new versions"
-          View bg=#FF2A3038 top=14
+          View bg=#1A111111 top=14
           LinearLayout top=14
             LinearLayout
-              Text "Let agents update DroidPod" color=#FFF1F3F5 size=14
-              Text "An agent that may control the phone hears about a new version and can install it. It always gets the latest official release and cannot pick another file." color=#FF9AA4B0 size=12 top=2
+              Text "Let agents update DroidPod" color=#FF111111 size=14
+              Text "An agent that may control the phone hears about a new version and can install it. It always gets the latest official release and cannot pick another file." color=#FF555555 size=12 top=2
             Switch "" color=#FFFFFFFF size=14 on desc="Let agents update DroidPod"
-        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
+        LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=18,18,18,18 top=14
           LinearLayout tappable
-            Text "System checks" color=#FFF1F3F5 size=16
-            Text "4/5 ready · Hide" color=#FFF0B072 size=13
+            Text "System checks" color=#FF111111 size=16
+            Text "4/5 ready · Hide" color=#FFE67C00 size=13
           LinearLayout
             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
               LinearLayout
-                Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-                Text "Notifications" color=#FF9AA4B0 size=14
+                Text "✓" color=#FFF0F0F0 size=11 bg=#FF0F0F0F
+                Text "Notifications" color=#FF555555 size=14
             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
               LinearLayout
-                Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-                Text "Accessibility service" color=#FF9AA4B0 size=14
+                Text "✓" color=#FFF0F0F0 size=11 bg=#FF0F0F0F
+                Text "Accessibility service" color=#FF555555 size=14
             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
               LinearLayout
-                Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-                Text "Notification access" color=#FF9AA4B0 size=14
+                Text "✓" color=#FFF0F0F0 size=11 bg=#FF0F0F0F
+                Text "Notification access" color=#FF555555 size=14
             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
               LinearLayout
-                Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-                Text "Battery optimization" color=#FF9AA4B0 size=14
-            LinearLayout bg=#FF1C2026 stroke=#FF353D47/1 pad=16,14,16,16 top=10
+                Text "✓" color=#FFF0F0F0 size=11 bg=#FF0F0F0F
+                Text "Battery optimization" color=#FF555555 size=14
+            LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
               LinearLayout
-                Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
-                Text "Tailscale & Funnel" color=#FFF1F3F5 size=14
-              Text "HTTPS certificates are off. Enable HTTPS and Funnel in the Tailscale admin console." color=#FF9AA4B0 size=13 top=8
-              Button "Open Funnel Settings" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
-        Text "DroidPod v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF8B96A3 size=12 top=20
+                Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
+                Text "Tailscale & Funnel" color=#FF111111 size=14
+              Text "HTTPS certificates are off. Enable HTTPS and Funnel in the Tailscale admin console." color=#FF555555 size=13 top=8
+              Button "Open Funnel Settings" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
+        Text "DroidPod v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF888888 size=12 top=20
 > tap "Tailnet Only"
   pref network_mode: null -> tailnet
   starts service: .BridgeService
   toast: "Tailnet Only. Restarting; public access is off."
 == Tailnet Only chosen (changes)
-            LinearLayout bg=#FF141619 stroke=#FF2A3038/1 pad=3,3,3,3 top=12
--             Text "Public Funnel" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
--             Text "Tailnet Only" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
-+             Text "Public Funnel" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
-+             Text "Tailnet Only" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
+            LinearLayout bg=#FFFFFFFF stroke=#1A111111/1 pad=3,3,3,3 top=12
+-             Text "Public Funnel" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=10,10,10,10 tappable
+-             Text "Tailnet Only" color=#FF555555 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
++             Text "Public Funnel" color=#FF555555 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
++             Text "Tailnet Only" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=10,10,10,10 tappable
   ...
-                  Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
--                 Text "Tailscale & Funnel" color=#FFF1F3F5 size=14
--               Text "HTTPS certificates are off. Enable HTTPS and Funnel in the Tailscale admin console." color=#FF9AA4B0 size=13 top=8
--               Button "Open Funnel Settings" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
-+                 Text "Tailscale (Tailnet only)" color=#FFF1F3F5 size=14
-+               Text "Enable MagicDNS and HTTPS certificates in the Tailscale admin console." color=#FF9AA4B0 size=13 top=8
-+               Button "Open DNS Settings" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
+                  Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
+-                 Text "Tailscale & Funnel" color=#FF111111 size=14
+-               Text "HTTPS certificates are off. Enable HTTPS and Funnel in the Tailscale admin console." color=#FF555555 size=13 top=8
+-               Button "Open Funnel Settings" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
++                 Text "Tailscale (Tailnet only)" color=#FF111111 size=14
++               Text "Enable MagicDNS and HTTPS certificates in the Tailscale admin console." color=#FF555555 size=13 top=8
++               Button "Open DNS Settings" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
 > tap "Home"
 == back on setup, in Tailnet Only
 ScrollView
@@ -472,37 +474,38 @@ ScrollView
     LinearLayout
       LinearLayout
         Image
-        Text "DroidPod" color=#FFF1F3F5 size=20
-        LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
-          Text "Home" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
-          Text "Settings" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
+        Text "DroidPod" color=#FF111111 size=20
+        Button "☾" color=#FF111111 size=20 desc="Switch to dark theme" bg=#FFF5F5F5 tappable
+        LinearLayout bg=#FFEEEEEE stroke=#1A111111/1 pad=3,3,3,3
+          Text "Home" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=14,8,14,8 tappable
+          Text "Settings" color=#FF555555 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
       LinearLayout top=18
         LinearLayout
-          Text "Finish setup" color=#FFF1F3F5 size=18
-          Text "4 of 5 ready" color=#FF9AA4B0 size=13
-        Text "Complete these steps once to turn this phone into a standalone MCP server." color=#FF9AA4B0 size=13 top=4
+          Text "Finish setup" color=#FF111111 size=18
+          Text "4 of 5 ready" color=#FF555555 size=13
+        Text "Complete these steps once to turn this phone into a standalone MCP server." color=#FF555555 size=13 top=4
         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
           LinearLayout tappable
-            Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-            Text "Notifications" color=#FF9AA4B0 size=14
+            Text "✓" color=#FFF0F0F0 size=11 bg=#FF0F0F0F
+            Text "Notifications" color=#FF555555 size=14
         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
           LinearLayout tappable
-            Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-            Text "Accessibility service" color=#FF9AA4B0 size=14
+            Text "✓" color=#FFF0F0F0 size=11 bg=#FF0F0F0F
+            Text "Accessibility service" color=#FF555555 size=14
         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
           LinearLayout tappable
-            Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-            Text "Notification access" color=#FF9AA4B0 size=14
+            Text "✓" color=#FFF0F0F0 size=11 bg=#FF0F0F0F
+            Text "Notification access" color=#FF555555 size=14
         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
           LinearLayout tappable
-            Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-            Text "Battery optimization" color=#FF9AA4B0 size=14
-        LinearLayout bg=#FF1C2026 stroke=#FF353D47/1 pad=16,14,16,16 top=10
+            Text "✓" color=#FFF0F0F0 size=11 bg=#FF0F0F0F
+            Text "Battery optimization" color=#FF555555 size=14
+        LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
           LinearLayout tappable
-            Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF3FB950/2
-            Text "Tailscale (Tailnet only)" color=#FFF1F3F5 size=14
-          Text "Enable MagicDNS and HTTPS certificates in the Tailscale admin console." color=#FF9AA4B0 size=13 top=8
-          Button "Open DNS Settings" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=20,0,20,0 top=12 tappable
+            Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
+            Text "Tailscale (Tailnet only)" color=#FF111111 size=14
+          Text "Enable MagicDNS and HTTPS certificates in the Tailscale admin console." color=#FF555555 size=13 top=8
+          Button "Open DNS Settings" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
 > tap "Open DNS Settings"
   opens: android.intent.action.VIEW https://login.tailscale.com/admin/dns
 > state: the listener is up
@@ -517,68 +520,69 @@ ScrollView
     LinearLayout
       LinearLayout
         Image
-        Text "DroidPod" color=#FFF1F3F5 size=20
-        LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
-          Text "Home" color=#FFFFFFFF size=13 highlighted bg=#FF2D333B pad=14,8,14,8 tappable
-          Text "Settings" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
+        Text "DroidPod" color=#FF111111 size=20
+        Button "☾" color=#FF111111 size=20 desc="Switch to dark theme" bg=#FFF5F5F5 tappable
+        LinearLayout bg=#FFEEEEEE stroke=#1A111111/1 pad=3,3,3,3
+          Text "Home" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=14,8,14,8 tappable
+          Text "Settings" color=#FF555555 size=13 plain bg=#00000000 pad=14,8,14,8 tappable
       LinearLayout top=18
-        LinearLayout bg=#FF16281E stroke=#FF274835/1 pad=18,16,18,16
+        LinearLayout bg=#FFE6F4EA stroke=#591E8E3E/1 pad=18,16,18,16
           LinearLayout
             LinearLayout
-              View bg=#FF56D364
-              Text "Live · Tailnet Only" color=#FF56D364 size=16
-            Text "Checking clients… · TLS active" color=#FF9AA4B0 size=13 top=3
-          Button "Pause" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
-        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
+              View bg=#FF1E8E3E
+              Text "Live · Tailnet Only" color=#FF1E8E3E size=16
+            Text "Checking clients… · TLS active" color=#FF555555 size=13 top=3
+          Button "Pause" color=#FF111111 size=13 plain bg=#FFF5F5F5 stroke=#1A111111/1 pad=14,0,14,0 tappable
+        LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=18,18,18,18 top=14
           LinearLayout
-            Text "Pairing code" color=#FF9AA4B0 size=13
-            Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable
-            Text "New" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
-          Text "123 456" color=#FFF1F3F5 size=32 top=2
-          Text "Enter this code on the browser consent page when connecting a new client." color=#FF9AA4B0 size=12 top=6
-          View bg=#FF2A3038 top=16
+            Text "Pairing code" color=#FF555555 size=13
+            Text "Copy" color=#FF1565C0 size=13 pad=10,8,10,8 tappable
+            Text "New" color=#FF1565C0 size=13 pad=10,8,2,8 tappable
+          Text "123 456" color=#FF111111 size=32 top=2
+          Text "Enter this code on the browser consent page when connecting a new client." color=#FF555555 size=12 top=6
+          View bg=#1A111111 top=16
           LinearLayout top=10
-            Text "MCP URL" color=#FF9AA4B0 size=13
-            Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable
-            Text "Share" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
-          Text "Device   droidpod\nTailnet  tail1234" color=#FFF1F3F5 size=15 top=6
-          Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
+            Text "MCP URL" color=#FF555555 size=13
+            Text "Copy" color=#FF1565C0 size=13 pad=10,8,10,8 tappable
+            Text "Share" color=#FF1565C0 size=13 pad=10,8,2,8 tappable
+          Text "Device   droidpod\nTailnet  tail1234" color=#FF111111 size=15 top=6
+          Text "https://droidpod.tail1234.ts.net/mcp" color=#FF111111 size=13 top=2
           LinearLayout
-            View bg=#FF2A3038 top=16
-            Text "Use a client on your tailnet. Cloud agents need Public Funnel in Settings." color=#FF9AA4B0 size=13 top=12
-            Button "Copy setup prompt" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
-        LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
-          Text "Access & Protection" color=#FFF1F3F5 size=16
+            View bg=#1A111111 top=16
+            Text "Use a client on your tailnet. Cloud agents need Public Funnel in Settings." color=#FF555555 size=13 top=12
+            Button "Copy setup prompt" color=#FF111111 size=13 plain bg=#FFF5F5F5 stroke=#1A111111/1 pad=14,0,14,0 top=10 tappable
+        LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=18,18,18,18 top=14
+          Text "Access & Protection" color=#FF111111 size=16
           LinearLayout top=14
             LinearLayout
-              Text "Connected clients" color=#FFF1F3F5 size=14
-              Text "Checking…" color=#FF9AA4B0 size=13 top=2
-            Button "Revoke All" color=#FFF87171 size=13 bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 disabled alpha=0.4 tappable
-          View bg=#FF2A3038 top=14
+              Text "Connected clients" color=#FF111111 size=14
+              Text "Checking…" color=#FF555555 size=13 top=2
+            Button "Revoke All" color=#FFC5221F size=13 bg=#FFF5F5F5 stroke=#1A111111/1 pad=14,0,14,0 disabled alpha=0.4 tappable
+          View bg=#1A111111 top=14
           LinearLayout top=14
             LinearLayout
-              Text "Protect sensitive apps" color=#FFF1F3F5 size=14
-              Text "Only apps you select are protected" color=#FF9AA4B0 size=12 top=2
+              Text "Protect sensitive apps" color=#FF111111 size=14
+              Text "Only apps you select are protected" color=#FF555555 size=12 top=2
             Switch "" color=#FFFFFFFF size=14 on desc="Protect sensitive apps"
           LinearLayout top=10
             LinearLayout
-              Text "Protected apps" color=#FFF1F3F5 size=14
-              Text "No apps selected" color=#FF9AA4B0 size=12 top=2
-            Text "Change" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
-          View bg=#FF2A3038 top=14
+              Text "Protected apps" color=#FF111111 size=14
+              Text "No apps selected" color=#FF555555 size=12 top=2
+            Text "Change" color=#FF1565C0 size=13 pad=10,8,2,8 tappable
+          View bg=#1A111111 top=14
           LinearLayout top=14
             LinearLayout
-              Text "Control indicator" color=#FFF1F3F5 size=14
-              Text "Shows a glowing screen border, a status label, and a cursor that glides to each tap and swipe while an agent is in control. Inputs wait up to 0.3 s for the cursor." color=#FF9AA4B0 size=12 top=2
+              Text "Control indicator" color=#FF111111 size=14
+              Text "Shows a glowing screen border, a status label, and a cursor that glides to each tap and swipe while an agent is in control. Inputs wait up to 0.3 s for the cursor." color=#FF555555 size=12 top=2
             Switch "" color=#FFFFFFFF size=14 on desc="Control indicator"
-          View bg=#FF2A3038 top=14
+          View bg=#1A111111 top=14
           LinearLayout top=14
             LinearLayout
-              Text "Recent activity" color=#FFF1F3F5 size=14
-              Text "See which agent did what on this phone" color=#FF9AA4B0 size=12 top=2
-            Text "View" color=#FF6CB6FF size=13 pad=10,8,2,8 tappable
+              Text "Recent activity" color=#FF111111 size=14
+              Text "See which agent did what on this phone" color=#FF555555 size=12 top=2
+            Text "View" color=#FF1565C0 size=13 pad=10,8,2,8 tappable
           LinearLayout top=14
             LinearLayout
-              Text "Volume Down pause" color=#FFF1F3F5 size=14
-              Text "Press Volume Down twice within 0.4 seconds to pause remote access. Volume still changes. Other keys are ignored. The shortcut may not work with the screen off." color=#FF9AA4B0 size=12 top=2
+              Text "Volume Down pause" color=#FF111111 size=14
+              Text "Press Volume Down twice within 0.4 seconds to pause remote access. Volume still changes. Other keys are ignored. The shortcut may not work with the screen off." color=#FF555555 size=12 top=2
             Switch "" color=#FFFFFFFF size=14 off desc="Volume Down pause"

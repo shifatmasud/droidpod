@@ -18,6 +18,7 @@ public final class Tests {
         ListMergeTest.run();
         FileRulesTest.run();
         TsBackoffTest.run();
+        ShadeThemeTest.run();
         System.out.println(Check.checks + " checks, " + Check.failures + " failed");
         if (Check.failures > 0) System.exit(1);
     }
