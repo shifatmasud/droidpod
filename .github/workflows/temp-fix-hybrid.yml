@@ -1,0 +1,47 @@
+name: temp-fix-hybrid
+on:
+  push:
+    branches: [feat/hybrid]
+    paths:
+      - .github/workflows/temp-fix-hybrid.yml
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/hybrid
+          fetch-depth: 0
+      - name: Restore test.sh Java compile lines from main
+        run: |
+          git fetch origin main
+          TESTSH=$(git ls-files | grep -E '(^|/)test\.sh$' | head -1)
+          echo "test.sh: $TESTSH"
+          git show "origin/main:$TESTSH" > /tmp/test_main.sh
+          diff /tmp/test_main.sh "$TESTSH" || true
+          python3 - "$TESTSH" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          hybrid = p.read_text().splitlines(True)
+          main = pathlib.Path('/tmp/test_main.sh').read_text().splitlines(True)
+          have = set(l.strip() for l in hybrid)
+          added = []
+          for line in main:
+              if '.java' in line and line.strip() not in have:
+                  # insert after the last .java line in hybrid
+                  idx = max(i for i, l in enumerate(hybrid) if '.java' in l)
+                  hybrid.insert(idx+1, line)
+                  have.add(line.strip())
+                  added.append(line.strip())
+          print('added lines:', added)
+          p.write_text(''.join(hybrid))
+          PY
+          rm .github/workflows/temp-fix-hybrid.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "fix: restore test.sh compile list entries" -m "Zip dropped UpdateRules/VolumePause/FileRules/SensitiveApps from the JVM test compile list but unchanged files still reference them."
+          git push origin HEAD:feat/hybrid
