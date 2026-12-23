@@ -104,7 +104,11 @@ type App struct {
 
 	// paused is the kill switch set from the Android app: while it is on,
 	// /mcp, new authorizations and token requests are all refused.
-	paused atomic.Bool
+	paused       atomic.Bool
+	pauseEpoch   atomic.Int64
+	activity     *activityLog
+	passkeyFlows map[string]*passkeyFlow
+	take         *takeManager
 
 	webhooks *webhookSender
 	lease    *screenLease
