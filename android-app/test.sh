@@ -44,6 +44,7 @@ javac -encoding UTF-8 -Xlint:-options -d "$OUT" \
   "$PKG/SensitiveApps.java" \
   "$PKG/SetupExtras.java" \
   "$PKG/StatusIssues.java" \
+  "$PKG/TsBackoff.java" \
   "$PKG/TsEvents.java" \
   "$PKG/UiStrings.java" \
   "$PKG/UpdateRules.java" \

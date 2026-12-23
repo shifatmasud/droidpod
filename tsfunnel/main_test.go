@@ -1051,6 +1051,10 @@ func TestClassifyStartError(t *testing.T) {
 		{errors.New("Authorization failed: could not pick an IPv6 address: no IP available"), "ipv6_unavailable"},
 		{errors.New("NO IP AVAILABLE for node"), "ipv6_unavailable"},
 		{fmt.Errorf("tsnet.Up: %w", context.DeadlineExceeded), "timeout"},
+		{errors.New("dial tcp: lookup controlplane.tailscale.com: no such host"), "dns_failed"},
+		{errors.New("dial tcp: connect: network is unreachable"), "network_unreachable"},
+		{errors.New("open state: permission denied"), "state_unwritable"},
+		{errors.New("node key expired, needs login"), "needs_login"},
 		{errors.New("https://controlplane.tailscale.com/key?token=secret-123 failed"), "start_failed"},
 	}
 	for _, tc := range cases {

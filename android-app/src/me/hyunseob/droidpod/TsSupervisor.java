@@ -45,7 +45,9 @@ final class TsSupervisor {
 
     void startTsFunnelSupervisor() {
         Thread t = new Thread(() -> {
+            int fastExits = 0;
             while (svc.running) {
+                long launchedAt = System.currentTimeMillis();
                 BridgeState.update(bs -> bs.funnelReady = false);
                 try {
                     File bin = new File(svc.getApplicationInfo().nativeLibraryDir, "libtsfunnel.so");
@@ -190,8 +192,12 @@ final class TsSupervisor {
                     Log.e(TAG, "tsfunnel supervisor error", e);
                     svc.updateStatus(svc.getString(R.string.status_supervisor_error, e.getMessage()));
                 }
+                // A child dying instantly (bad state, no network, linker
+                // failure) must not respawn every 3s forever: back off.
+                if (System.currentTimeMillis() - launchedAt >= 60_000L) fastExits = 0;
+                else fastExits++;
                 if (!Prefs.isPendingTsReset(svc)) {
-                    BridgeService.sleepMs(3000);
+                    BridgeService.sleepMs(TsBackoff.restartDelayMs(fastExits - 1));
                 }
             }
         });
