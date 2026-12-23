@@ -402,6 +402,10 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.handleFileDownload(w, r)
 		return
 	}
+	if r.URL.Path == "/owner" || strings.HasPrefix(r.URL.Path, "/owner/") {
+		a.handleOwnerUI(w, r)
+		return
+	}
 	if strings.HasPrefix(r.URL.Path, "/approve/") {
 		a.handleApprove(w, r)
 		return
