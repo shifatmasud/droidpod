@@ -26,6 +26,7 @@ import (
 
 	"tailscale.com/client/local"
 	"tailscale.com/ipn"
+		"tailscale.com/ipn/ipnstate"
 	"tailscale.com/ipn/localapi"
 	"tailscale.com/net/netmon"
 	"tailscale.com/tsnet"
