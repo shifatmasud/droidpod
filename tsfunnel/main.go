@@ -70,9 +70,14 @@ func parseMode(raw string) (string, error) {
 }
 
 type App struct {
-	mu        sync.Mutex
-	statePath string
-	state     PersistedState
+	take            takeControl
+	takeSTUN        string
+	takeTailnetOnly bool
+	takeStatus      func(context.Context) (*ipnstate.Status, error)
+	passkeyFlows    map[string]passkeyFlow
+	mu              sync.Mutex
+	statePath       string
+	state           PersistedState
 	// stateReadOnly is set when the state file exists but could neither be
 	// read nor moved aside. Nothing is written over it.
 	stateReadOnly bool
@@ -85,6 +90,7 @@ type App struct {
 	httpClient *http.Client
 	// longHTTPClient waits for the actions with a longer budget (read_list).
 	longHTTPClient *http.Client
+	rpcInFlight    atomic.Int64
 
 	// pairingCode returns the 6-digit code currently shown in the Android app.
 	// It is looked up on every approval so rotating it in the app takes effect
@@ -104,16 +110,18 @@ type App struct {
 
 	// paused is the kill switch set from the Android app: while it is on,
 	// /mcp, new authorizations and token requests are all refused.
-	paused       atomic.Bool
-	pauseEpoch   atomic.Int64
-	activity     *activityLog
-	passkeyFlows map[string]*passkeyFlow
-	take         *takeManager
+	paused     atomic.Bool
+	pauseEpoch atomic.Int64
 
 	webhooks *webhookSender
 	lease    *screenLease
 	// scripts are the saved scripts (scripts.json next to the state file).
 	scripts *scriptStore
+	// activity is the owner's record of tool calls and access changes
+	// (mcp-activity.jsonl next to the state file).
+	activity *activityLog
+	// updates passes on that there is a newer DroidPod.
+	updates updateNotices
 	// approvals are script actions waiting for the owner (memory only).
 	approvals map[string]*approvalRequest
 	// csrfKey signs the forms of the owner pages; it lives as long as the
@@ -128,11 +136,14 @@ type App struct {
 	authGen atomic.Uint64
 	// runs are the in-flight MCP requests and scripts, by client, so Revoke
 	// All and Revoke stop them where they stand.
-	runsMu   sync.Mutex
-	runs     map[uint64]activeRun
-	runSeq   uint64
-	net      *networkManager
-	watchdog atomic.Pointer[tsWatchdog]
+	runsMu         sync.Mutex
+	runs           map[uint64]activeRun
+	runSeq         uint64
+	net            *networkManager
+	watchdog       atomic.Pointer[tsWatchdog]
+	transport      atomic.Pointer[transportStats]
+	funnelMode     bool
+	checkingFunnel atomic.Bool
 }
 
 func randomB64(n int) string {
@@ -255,11 +266,17 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 	a.authGen.Store(1)
 	_, _ = rand.Read(a.csrfKey)
 	a.scripts = newScriptStore(filepath.Join(stateDir, scriptsFileName), func() time.Time { return a.now() })
+	a.activity = newActivityLog(filepath.Join(stateDir, activityFileName), func() time.Time { return a.now() })
 	a.pairingCode = a.fetchPairingCode
-	a.webhooks = newWebhookSender(a.isPaused)
+	a.webhooks = newWebhookSender(func() bool { return a.isPaused() || a.take.blocked() })
+	a.webhooks.take = &a.take
 	a.lease = newScreenLease(func() time.Time { return a.now() })
 	a.net = newNetworkManager(func() time.Time { return a.now() })
 	a.loadState()
+	if a.state.TakeBlocked || os.Getenv("DROIDPOD_TAKE_BLOCKED") == "1" {
+		a.take.epoch.Store(1)
+		a.state.TakeBlocked = true
+	}
 	return a
 }
 
