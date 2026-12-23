@@ -50,14 +50,14 @@
               "type": "boolean"
             },
             "settle": {
-                "description": "Default normal when returning a tree. Explicit settle also waits without a tree.",
-                "enum": [
-                  "normal",
-                  "fast",
-                  "none"
-                ],
-                "type": "string"
-              }
+              "description": "Default normal when returning a tree. Explicit settle also waits without a tree.",
+              "enum": [
+                "normal",
+                "fast",
+                "none"
+              ],
+              "type": "string"
+            }
           },
           "type": "object"
         },
