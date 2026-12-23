@@ -223,4 +223,6 @@ final class Prefs {
 
     private Prefs() {
     }
+
+    private static final String KEY_HARDWARE_PAUSE = "hardware_pause";
 }
