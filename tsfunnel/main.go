@@ -423,6 +423,16 @@ func classifyStartError(err error) string {
 	if errors.Is(err, context.DeadlineExceeded) {
 		return "timeout"
 	}
+	switch {
+	case strings.Contains(lower, "no such host"), strings.Contains(lower, "server misbehaving"), strings.Contains(lower, "dns"):
+		return "dns_failed"
+	case strings.Contains(lower, "network is unreachable"), strings.Contains(lower, "no route to host"), strings.Contains(lower, "connection refused"):
+		return "network_unreachable"
+	case strings.Contains(lower, "permission denied"), strings.Contains(lower, "read-only file system"):
+		return "state_unwritable"
+	case strings.Contains(lower, "needs login"), strings.Contains(lower, "key expired"), strings.Contains(lower, "not logged in"):
+		return "needs_login"
+	}
 	return "start_failed"
 }
 
@@ -463,6 +473,7 @@ func main() {
 	// Checked before anything is brought up: see parseMode.
 	mode, err := parseMode(os.Getenv("TS_MODE"))
 	if err != nil {
+		emit("TS_START_ERROR=mode_invalid")
 		log.Fatalf("MODE_ERROR=%v", err)
 	}
 	emit("MODE=%s", mode)
@@ -510,6 +521,7 @@ func main() {
 
 	lc, err := srv.LocalClient()
 	if err != nil {
+		emit("TS_START_ERROR=local_client_failed")
 		log.Fatalf("tsnet.LocalClient failed: %v", err)
 	}
 
