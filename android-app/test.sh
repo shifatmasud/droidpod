@@ -46,6 +46,10 @@ javac -encoding UTF-8 -Xlint:-options -d "$OUT" \
   "$PKG/TsEvents.java" \
   "$PKG/UiStrings.java" \
   $(find "$DIR/test" -name "*.java")
+  "$PKG/FileRules.java" \
+  "$PKG/VolumePause.java" \
+  "$PKG/SensitiveApps.java" \
+  "$PKG/UpdateRules.java" \
 java -ea -Ddroidpod.res.dir="$DIR/res" -cp "$OUT" me.hyunseob.droidpod.Tests
 
 if command -v go >/dev/null 2>&1; then
