@@ -233,7 +233,7 @@ final class Screenshot {
     /** The caller owns the software source. Only the destination needs to be mutable. */
     Encoded encode(Bitmap source, int quality) throws Exception {
         Bitmap image = source;
-        ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+        ByteArrayOutputStream jpeg = new ByteArrayOutputStream(256 * 1024) /* presized: avoid growth copies on every observe */;
         try {
             if (cropped || width != screenWidth) {
                 image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);

@@ -316,8 +316,8 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 			leaseTTLMs = ttl.Milliseconds()
 			defer release()
 		}
-		supportsReturnShot := name == "phone_click" || name == "phone_drag" || name == "phone_pinch"
-		res, err := a.callPhoneRPCWithMeta(ctx, spec.action, args, caller, leaseTTLMs)
+		supportsReturnShot := name == "phone_click" || name == "phone_drag" || name == "phone_pinch"; /* One-call observe: fetch screenshot concurrently with the tree (max, not sum, plus one MCP round trip); with settle, shot waits and is fetched after. */ observeShot := name == "phone_get_tree" && args["return_screenshot"] == true; type shotOutcome struct{ raw json.RawMessage; err error }; var shotCh chan shotOutcome; if observeShot && args["settle"] == nil { shotCh = make(chan shotOutcome, 1); go func() { raw, err := a.callPhoneRPCWithMeta(ctx, "screenshot", nil, caller, leaseTTLMs); shotCh <- shotOutcome{raw, err} }() }
+		res, err := a.callPhoneRPCWithMeta(ctx, spec.action, args, caller, leaseTTLMs); if err != nil && shotCh != nil { <-shotCh }
 		if err != nil {
 			return errorResult(id, spec.mutating, err)
 		}
@@ -341,7 +341,7 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 				return imageResult(id, image, string(compactJSON(meta)))
 			}
 		}
-		if supportsReturnShot && args["return_screenshot"] == true {
+		if observeShot { var shot shotOutcome; if shotCh != nil { shot = <-shotCh } else { shot.raw, shot.err = a.callPhoneRPCWithMeta(ctx, "screenshot", nil, caller, leaseTTLMs) }; return treeWithScreenshot(id, res, shot.raw, shot.err) }; if supportsReturnShot && args["return_screenshot"] == true {
 			return a.actionWithScreenshot(ctx, id, name, res, caller, leaseTTLMs)
 		}
 		text, isError := renderToolResult(res)
@@ -360,7 +360,7 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 	}
 }
 
-func imageResult(id any, image map[string]any, text string) map[string]any {
+/* treeWithScreenshot renders one-call observe: image first, then the tree text, then screenshot metadata. A failed screenshot never hides a good tree; it is reported as screenshot_error. */ func treeWithScreenshot(id any, treeRes, shotRaw json.RawMessage, shotErr error) map[string]any { text, isError := renderToolResult(treeRes); if isError { return textResult(id, text, true) }; if shotErr == nil { if image, meta := screenshotContent(shotRaw); image != nil { return map[string]any{"jsonrpc": "2.0", "id": id, "result": map[string]any{"content": []map[string]any{image, {"type": "text", "text": text}, {"type": "text", "text": string(compactJSON(map[string]any{"screenshot": meta}))}}}} } }; code := "screenshot_failed"; var pe *phoneError; if errors.As(shotErr, &pe) { code = pe.Code } else { var f struct{ Code string `json:"error_code"` }; if json.Unmarshal(shotRaw, &f) == nil && f.Code != "" { code = f.Code } }; return textResult(id, text+" "+" "+""+string(compactJSON(map[string]any{"screenshot_error": code})), false) }; func imageResult(id any, image map[string]any, text string) map[string]any {
 	return map[string]any{"jsonrpc": "2.0", "id": id, "result": map[string]any{
 		"content": []map[string]any{image, {"type": "text", "text": text}},
 	}}

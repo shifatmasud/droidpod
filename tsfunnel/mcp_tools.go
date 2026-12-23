@@ -200,12 +200,13 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_get_tree",
-		"description": "Current screen tree (passwords hidden; JSON returns nodes[].node_id with boolean enabled and checked when checkable, folding row labels). Rarely needed right after an input tool.",
+		"description": "Current screen tree; return_screenshot:true = one-call observe (tree+screenshot fetched concurrently, one round trip). Passwords hidden; JSON returns nodes[].node_id with boolean enabled and checked when checkable, folding row labels). Rarely needed right after an input tool.",
 		"inputSchema": schema(nil, map[string]any{
 			"format":           withDefault(enumProp("", "compact", "json"), "compact"),
 			"only_interactive": withDefault(prop("boolean", ""), true),
-			"max_nodes":        bounded(10, 300, 120, ""),
+			"max_nodes":        bounded(10, 300, 120, ""), "return_screenshot": returnScreenshotProp,
 			"settle":           settleProp,
+			
 		}),
 	},
 	{
