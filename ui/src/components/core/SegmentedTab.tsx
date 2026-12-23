@@ -10,6 +10,10 @@
  *   (standing rule: no CSS borders, Theme.tsx custom ones only).
  * - Optional `layoutId` prop (default upstream "segmented-tab-active") so
  *   multiple groups on one page never share one sliding pill.
+ * - Optional `nested` prop: when the tab sits inside a Surface[2] card,
+ *   the track steps one Shade surface level deeper (Surface[3]) so the
+ *   container stays visible in light mode; active pill stays Surface[1].
+ *   Tokens only, no hardcoded colors.
  * - type="button", aria-pressed, keyboard activation (click detail 0), and
  *   Height.M (44px) touch height; upstream geometry/motion/sound unchanged.
  */
@@ -24,9 +28,10 @@ interface SegmentedTabProps {
   onTabClick: (id: string) => void;
   layoutId?: string;
   ariaLabel?: string;
+  nested?: boolean;
 }
 
-const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick, layoutId = "segmented-tab-active", ariaLabel }) => {
+const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick, layoutId = "segmented-tab-active", ariaLabel, nested = false }) => {
   const { theme } = useTheme();
   const scrubbingRef = useRef(false);
   // Columns touch scrub: drag across columns, active pill follows;
@@ -48,9 +53,9 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
       display: 'flex',
       width: '100%',
       padding: theme.space['Space.2XS'],
-      backgroundColor: theme.Color.Base.Surface[2],
+      backgroundColor: nested ? theme.Color.Base.Surface[3] : theme.Color.Base.Surface[2],
       borderRadius: theme.radius['Radius.M'],
-      ...theme.border.getBorder1px(theme.Color.Base.Surface[3]),
+      ...theme.border.getBorder1px(nested ? theme.Color.Base.Surface[2] : theme.Color.Base.Surface[3]),
       position: 'relative',
       gap: theme.space['Space.2XS'],
       boxSizing: 'border-box',

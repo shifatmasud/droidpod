@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import PodShell, { type PodClient } from './PodShell';
-import podIcon from './assets/pod-icon.png';
+import podIconDark from './assets/pod-icon-dark.png';
+import podIconLight from './assets/pod-icon-light.png';
 import { applyShadeTokens, getShadePalette, type ShadeResolvedTheme } from './theme';
 
 /* DroidPod owner web UI, served by tsfunnel at /owner.
@@ -122,7 +123,7 @@ export default function App() {
 
   return <PodShell
     name="DroidPod"
-    icon={<img src={podIcon} alt="" width={28} height={28} style={{ borderRadius: 7, display: 'block' }} />}
+    icon={<img src={mode === 'dark' ? podIconDark : podIconLight} alt="" width={28} height={28} style={{ borderRadius: 7, display: 'block' }} />}
     mode={mode} onToggleMode={() => setMode(mode === 'dark' ? 'light' : 'dark')}
     page={page} onPage={setPage} paused={paused} notice={notice || state.phone_error}
     pauseBody={paused ? 'Remote access and webhooks are off until you resume.' : 'Remote access and webhooks are on. Agents can use this phone within granted scopes.'}
