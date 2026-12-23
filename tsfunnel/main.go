@@ -9,7 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-		"io"
+	"io"
 	"log"
 	"maps"
 	"net"
@@ -338,6 +338,20 @@ func (a *App) checkBearer(r *http.Request) bool {
 }
 
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/take" || strings.HasPrefix(r.URL.Path, "/take/") {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "same-origin")
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/take/auth/"):
+			a.handlePasskey(w, r)
+		case strings.HasPrefix(r.URL.Path, "/take/api/"):
+			a.handleTakeAPI(w, r)
+		default:
+			a.handleTakeView(w, r)
+		}
+		return
+	}
 	if r.Method == http.MethodOptions {
 		setCORS(w)
 		w.WriteHeader(http.StatusNoContent)
@@ -348,6 +362,15 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/", "/health":
 		a.handleHealth(w, r)
+		return
+	case "/favicon.ico":
+		serveIcon(w, r, "image/x-icon", droidpodFaviconICO)
+		return
+	case "/favicon.png", "/icon.png", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png":
+		serveIcon(w, r, "image/png", droidpodIconPNG)
+		return
+	case "/favicon.svg", "/icon.svg":
+		serveIcon(w, r, "image/svg+xml", droidpodIconSVG)
 		return
 	case "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp":
 		a.handleResourceMetadata(w, r)
@@ -374,6 +397,13 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if a.handleMCP(w, r) {
 			return
 		}
+	case "/files":
+		a.handleFileUpload(w, r)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/files/") {
+		a.handleFileDownload(w, r)
+		return
 	}
 	if r.URL.Path == "/owner" || strings.HasPrefix(r.URL.Path, "/owner/") {
 		a.handleOwnerUI(w, r)
