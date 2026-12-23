@@ -59,6 +59,68 @@
         "name": "phone_get_tree"
       },
       {
+        "description": "Everything at once in one call: status (as phone_status), the screen tree (tree_text, or tree with format:\"json\"), a screenshot image, and recent notifications, read in parallel on the phone. Prefer this over calling phone_status, phone_get_tree, phone_screenshot and phone_notifications one by one. A section that fails (e.g. a blocked screenshot) appears under errors.<section> while the rest still return; include_screenshot:false skips the image for a faster text-only read.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "format": {
+              "description": "Tree format: compact (default, tree_text) or json (tree).",
+              "enum": [
+                "compact",
+                "json"
+              ],
+              "type": "string"
+            },
+            "include_screenshot": {
+              "description": "Default true. false returns status, tree and notifications only.",
+              "type": "boolean"
+            },
+            "max_nodes": {
+              "default": 120,
+              "description": "Tree: default 120 (10-300).",
+              "maximum": 300,
+              "minimum": 10,
+              "type": "integer"
+            },
+            "max_width": {
+              "default": 540,
+              "description": "Screenshot max width in pixels (default 540, max 1080).",
+              "maximum": 1080,
+              "minimum": 240,
+              "type": "integer"
+            },
+            "notification_limit": {
+              "default": 30,
+              "description": "Notifications: default 30, max 100.",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "only_interactive": {
+              "description": "Tree: default true.",
+              "type": "boolean"
+            },
+            "only_replyable": {
+              "description": "Notifications: only replyable ones.",
+              "type": "boolean"
+            },
+            "package_filter": {
+              "description": "Notifications: only this package.",
+              "type": "string"
+            },
+            "quality": {
+              "default": 75,
+              "description": "Screenshot JPEG quality 30-95 (default 75).",
+              "maximum": 95,
+              "minimum": 30,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "name": "phone_observe"
+      },
+      {
         "description": "Visual fallback JPEG (canvas/WebView). Optional grid, centered zoom (center_x/center_y/zoom), or crop (not both). Reuse screenshot_id with coord_space:\"screenshot\" (invalidated on size/orientation/app/window change). Each capture also returns a short-lived file_id for phone_files.",
         "inputSchema": {
           "additionalProperties": false,
