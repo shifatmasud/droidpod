@@ -1,0 +1,60 @@
+name: temp-fix-hybrid
+on:
+  push:
+    branches: [feat/hybrid]
+    paths:
+      - .github/workflows/temp-fix-hybrid.yml
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/hybrid
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Restore App struct and newApp from main
+        run: |
+          git fetch origin main
+          git show origin/main:tsfunnel/main.go > /tmp/main_main.go
+          python3 - <<'PY'
+          import pathlib
+          def block(s, marker):
+              i = s.index(marker)
+              j = s.index('{', i)
+              depth = 0
+              for k in range(j, len(s)):
+                  if s[k] == '{': depth += 1
+                  elif s[k] == '}':
+                      depth -= 1
+                      if depth == 0:
+                          return i, k + 1, s[i:k+1]
+              raise SystemExit('unbalanced ' + marker)
+          main = pathlib.Path('/tmp/main_main.go').read_text()
+          p = pathlib.Path('tsfunnel/main.go')
+          s = p.read_text()
+          for marker in ['type App struct', 'func newApp(']:
+              _, _, repl = block(main, marker)
+              i, j, old = block(s, marker)
+              print(marker, 'hybrid lines', old.count(chr(10)), 'main lines', repl.count(chr(10)))
+              s = s[:i] + repl + s[j:]
+          p.write_text(s)
+          PY
+          gofmt -w tsfunnel/main.go
+          git diff --stat
+          set +e
+          (cd tsfunnel && go vet ./...); echo "vet exit: $?"
+          (cd tsfunnel && go test ./... 2>&1 | tail -30)
+          set -e
+          rm .github/workflows/temp-fix-hybrid.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "fix: restore App struct and newApp from main" -m "The zip dropped fields (pauseEpoch, activity, passkeyFlows, take, checkingFunnel, transport, funnelMode) that unchanged files still use. Transplant the struct and constructor from main; hybrid upWithRetry/main changes stay."
+          git push origin HEAD:feat/hybrid
