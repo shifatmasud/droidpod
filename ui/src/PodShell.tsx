@@ -93,15 +93,34 @@ export default function PodShell(props: PodShellProps) {
     <button type="button" onClick={onClick} style={{ background: 'transparent', border: 'none', padding: `${S.S}px ${S.XS}px`, margin: `-${S.S}px 0`, color, cursor: 'pointer', fontFamily: shadeFonts.Readable, fontSize: T.Label.L.fontSize, fontWeight: T.Label.L.fontWeight, whiteSpace: 'nowrap' }}>{text}</button>
   );
   const toggleRow = (r: PodToggleRow) => (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.XL }}>
-      <div style={{ flex: 1, minWidth: 0 }}><div style={{ color: p.Base.Content[1], fontFamily: shadeFonts.Readable, fontSize: T.Title.S.fontSize, fontWeight: T.Title.S.fontWeight }}>{r.label}</div>{body(r.body)}</div>
-      <div style={{ flex: 'none' }}><Toggle ariaLabel={r.label} isOn={r.on} onToggle={r.onToggle} /></div>
+    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.XL }}>
+      <div style={{ flex: 1, minWidth: 0 }}><div style={{ color: p.Base.Content[1], fontFamily: shadeFonts.Readable, fontSize: T.Title.S.fontSize, fontWeight: T.Title.S.fontWeight, lineHeight: T.Title.S.lineHeight }}>{r.label}</div>{body(r.body)}</div>
+      <div style={{ flex: 'none', height: T.Title.S.lineHeight, display: 'flex', alignItems: 'center' }}><Toggle ariaLabel={r.label} isOn={r.on} onToggle={r.onToggle} /></div>
     </div>
   );
   const ready = props.checks.filter(c => c.ok).length;
 
   return (
     <main style={{ minHeight: '100dvh', background: p.Base.Surface[1], color: p.Base.Content[1], fontFamily: shadeFonts.Readable, padding: S.L, boxSizing: 'border-box' }}>
+      {/* Exact Starfall custom scrollbar (styles.css): Space.XS pill,
+          Content 3 diffused, no track/buttons/corner, short centered
+          pill, deepens hover/drag. Tokens from theme.ts. */}
+      <style>{`
+        html { scrollbar-gutter: stable; }
+        @supports not selector(::-webkit-scrollbar) {
+          * { scrollbar-width: thin; scrollbar-color: var(--shade-scrollbar-thumb) transparent; }
+        }
+        *::-webkit-scrollbar { width: var(--shade-scrollbar-size); height: 0; }
+        *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
+        *::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+        *::-webkit-scrollbar-thumb {
+          --scrollbar-thumb-current: var(--shade-scrollbar-thumb);
+          background: linear-gradient(to bottom, transparent 0 calc(50% - var(--shade-space-4xl)), var(--scrollbar-thumb-current) calc(50% - var(--shade-space-4xl)) calc(50% + var(--shade-space-4xl)), transparent calc(50% + var(--shade-space-4xl)) 100%);
+          border-radius: var(--shade-radius-full);
+        }
+        *::-webkit-scrollbar-thumb:hover { --scrollbar-thumb-current: var(--shade-scrollbar-thumb-hover); }
+        *::-webkit-scrollbar-thumb:active { --scrollbar-thumb-current: var(--shade-scrollbar-thumb-active); }
+      `}</style>
       <div style={{ maxWidth: props.maxWidth ?? 720, width: '100%', margin: '0 auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: S.L, boxSizing: 'border-box' }}>
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: S.S, padding: `${S.S}px 0` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: S.S, minWidth: 0 }}>
@@ -199,16 +218,16 @@ export default function PodShell(props: PodShellProps) {
           <section style={card} aria-label="Network">
             {title('Network')}
             <div style={{ marginTop: S.L }}>
-              <SegmentedTab ariaLabel="Network" layoutId="pod-network" activeTab={props.network.value} onTabClick={props.network.onChange} tabs={props.network.options} />
+              <SegmentedTab nested ariaLabel="Network" layoutId="pod-network" activeTab={props.network.value} onTabClick={props.network.onChange} tabs={props.network.options} />
             </div>
             <div style={{ marginTop: S.M }}>{body(props.network.helper)}</div>
             {divider}
             {fieldLabel(props.network.hostnameLabel)}
-            <div style={{ display: 'flex', gap: S.M, alignItems: 'stretch' }}>
+            <div style={{ display: 'flex', gap: S.M, alignItems: 'center' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <Input style={{ boxSizing: 'border-box' }} ariaLabel={props.network.hostnameLabel} value={props.network.hostname} onChange={e => props.network.onHostname(e.target.value)} />
               </div>
-              <div style={{ flex: 'none' }}><Button variant="secondary" size="L" label="Save & Restart" onClick={props.network.onSaveHostname} /></div>
+              <div style={{ flex: 'none' }}><Button variant="primary" size="M" label="Save & Restart" onClick={props.network.onSaveHostname} /></div>
             </div>
           </section>
 
@@ -227,8 +246,8 @@ export default function PodShell(props: PodShellProps) {
             <Input style={{ boxSizing: 'border-box' }} ariaLabel="Apps filter" value={props.webhook.apps} placeholder="com.whatsapp, com.kakao.talk" onChange={e => props.webhook.onApps(e.target.value)} />
             <div style={{ marginTop: S.S }}>{body('Leave blank to send every app allowed by Sensitive App Guard.')}</div>
             <div style={{ display: 'flex', gap: S.M, marginTop: S.L }}>
-              <div style={{ flex: 1 }}><Button variant="secondary" size="L" style={{ width: '100%' }} label="Save" onClick={props.webhook.onSave} /></div>
-              <div style={{ flex: 1 }}><Button variant="secondary" size="L" style={{ width: '100%' }} label="Send Test" onClick={props.webhook.onTest} /></div>
+              <div style={{ flex: 1 }}><Button variant="primary" size="L" style={{ width: '100%' }} label="Save" onClick={props.webhook.onSave} /></div>
+              <div style={{ flex: 1 }}><Button variant="outline" size="L" style={{ width: '100%' }} label="Send Test" onClick={props.webhook.onTest} /></div>
             </div>
             <div style={{ marginTop: S.M }}>{body(props.webhook.note)}</div>
           </section>

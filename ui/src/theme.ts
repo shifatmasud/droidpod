@@ -100,10 +100,11 @@ export const shadeLightColors = {
   Active: { Surface: { 1: "#F3E5F5" }, Content: { 1: "#6A1B9A" } },
 } as const;
 
-/** Exact darkThemeColors from shifatmasud/Shade-DS/blob/main/Theme.tsx */
+/** Shade-DS darkThemeColors; page Surface 1 = pod app-icon dark bg (#0A0C0F) */
+export const podIconDarkBg = "#0A0C0F";
 export const shadeDarkColors = {
   Base: {
-    Surface: { 1: "#121212", 2: "#1E1E1E", 3: "#333333" },
+    Surface: { 1: podIconDarkBg, 2: "#1E1E1E", 3: "#333333" },
     Content: { 1: "#E0E0E0", 2: "#AAAAAA", 3: "#777777" },
   },
   Accent: {

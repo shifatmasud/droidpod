@@ -37,7 +37,8 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
     motionX.set(isOn ? 16 : 0);
   }, [isOn, motionX]);
 
-  const scaleX = useTransform(springX, [0, 8, 16], [1, 1.75, 1]);
+  const clampedX = useTransform(springX, v => Math.min(16, Math.max(0, v)));
+  const scaleX = useTransform(clampedX, [0, 8, 16], [1, 1.75, 1]);
 
   const trackStyle: React.CSSProperties = {
     width: '40px',
@@ -113,7 +114,7 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
         transition={{ type: 'spring', stiffness: 220, damping: 22 }}
         style={{
           ...thumbStyle,
-          x: springX,
+          x: clampedX,
           scaleX,
           originX: 0.5,
           originY: 0.5
