@@ -18,35 +18,41 @@ jobs:
         with:
           go-version: '1.26.x'
           cache: false
-      - name: Drop trimmed files the changed-files zip could not delete
+      - name: Restore App fields the zip dropped but unchanged files still use
         run: |
-          echo '--- stale field references before ---'
-          grep -rnE '\.(activity|passkeyFlows|take|pauseEpoch)\b' tsfunnel --include='*.go' || true
-          echo '--- candidate orphan files ---'
-          find app tsfunnel -iname '*take*' -o -iname '*passkey*' -o -iname '*activity*' -o -iname '*update*' -o -iname '*sensitive*' -o -iname '*volumepause*' -o -iname '*filerules*' | sort
-          rm -f tsfunnel/activity.go tsfunnel/activity_test.go tsfunnel/passkey.go tsfunnel/passkey_test.go tsfunnel/passkey_integration_test.go tsfunnel/take.go tsfunnel/take_rtc.go tsfunnel/take_stream.go tsfunnel/take_view.go tsfunnel/take_test.go tsfunnel/take_rtc_test.go tsfunnel/take_stream_test.go tsfunnel/take_view_test.go tsfunnel/take_binary_test.go tsfunnel/take_view.test.mjs
-          find app \( -name SensitiveApps.java -o -name SensitiveAppsTest.java -o -name FileRules.java -o -name FileRulesTest.java -o -name VolumePause.java -o -name VolumePauseTest.java -o -name UpdateRules.java -o -name UpdateRulesTest.java \) -print -delete
+          git fetch origin main
+          git show origin/main:tsfunnel/main.go > /tmp/main_main.go
+          echo '--- fields/init on main ---'
+          grep -nE 'pauseEpoch|passkeyFlows|activity|take' /tmp/main_main.go | head -30 || true
+          echo '--- App struct/constructor in hybrid main.go ---'
+          grep -nE 'type App struct|paused|func newApp|&App\{|return app|return &App' tsfunnel/main.go | head -30 || true
+          echo '--- Java orphan references ---'
+          find android-app -name 'SensitiveApps*.java' -o -name 'FileRules*.java' -o -name 'VolumePause*.java' -o -name 'UpdateRules*.java' | sort || true
+          grep -rn 'SensitiveApps\|FileRules\|VolumePause\|UpdateRules' android-app scripts --include='*.java' --include='*.sh' | head -60 || true
           python3 - <<'PY'
           import pathlib, re
-          for p in pathlib.Path('tsfunnel').glob('*_test.go'):
-              lines = p.read_text().splitlines(True)
-              kept = [l for l in lines if not re.match(r'\s*\w+\.(activity|pauseEpoch)\b.*\n?$', l)]
-              if len(kept) != len(lines):
-                  print('trimmed stale lines in', p)
-                  p.write_text(''.join(kept))
+          p = pathlib.Path('tsfunnel/main.go')
+          s = p.read_text()
+          orig = s
+          if 'pauseEpoch' not in s:
+              s, n = re.subn(r'(\n\tpaused\s+atomic\.Bool)', r'\1\n\tpauseEpoch atomic.Int64\n\tactivity *activityLog\n\tpasskeyFlows map[string]*passkeyFlow\n\ttake *takeManager', s, count=1)
+              print('struct insert', n)
+          if 'newActivityLog' not in s:
+              s, n = re.subn(r'(\n\treturn app\b)', r'\n\tapp.activity = newActivityLog()\n\tapp.passkeyFlows = map[string]*passkeyFlow{}\n\tapp.take = newTakeManager(app)\1', s, count=1)
+              print('init insert', n)
+          if s != orig:
+              p.write_text(s)
           PY
-          echo '--- stale references after ---'
-          grep -rnE '\.(activity|passkeyFlows|take|pauseEpoch)\b' tsfunnel --include='*.go' || true
-          grep -rn 'SensitiveApps\|FileRules\|VolumePause\|UpdateRules' app/src scripts || true
-          grep -rn 'updateNotice\|UpdateNotice' tsfunnel --include='*.go' | head -50 || true
+          gofmt -w tsfunnel/main.go
+          git diff tsfunnel/main.go | head -80
           set +e
           (cd tsfunnel && go vet ./...); echo "vet exit: $?"
-          (cd tsfunnel && go test ./... 2>&1 | tail -40); echo "test done"
+          (cd tsfunnel && go test ./... 2>&1 | tail -40)
           set -e
           rm .github/workflows/temp-fix-hybrid.yml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git status --short
-          git commit -m "chore: drop trimmed fork files the zip could not delete"
+          git commit -m "fix: restore App fields still used by control/mcp/routes" -m "The changed-files zip dropped pauseEpoch/activity/passkeyFlows/take from main.go, but the unchanged control.go, mcp.go, routes.go, activity.go, passkey.go and take*.go still use them, so go vet failed. Restore the fields and their init; the hybrid shell/UI/backoff changes are untouched."
           git push origin HEAD:feat/hybrid
