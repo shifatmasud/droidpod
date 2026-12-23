@@ -82,7 +82,7 @@ ScrollView
 -           Button "Open App Info" color=#FF111111 size=13 plain bg=#FFF5F5F5 stroke=#1A111111/1 pad=14,0,14,0 top=10 tappable
   ...
               Text "Notifications" color=#FF555555 size=14
--         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
+-         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -           LinearLayout tappable
 -             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
 -             Text "Accessibility service" color=#FF111111 size=14
@@ -123,7 +123,7 @@ ScrollView
 +           Button "Open Accessibility Settings" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
   ...
               Text "Notification access" color=#FF555555 size=14
--         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
+-         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
   ...
             LinearLayout tappable
@@ -204,7 +204,7 @@ ScrollView
 +           Text "4 of 5 ready" color=#FF555555 size=13
   ...
               Text "Notification access" color=#FF555555 size=14
--         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
+-         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -           LinearLayout tappable
 -             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
 -             Text "Battery optimization" color=#FF111111 size=14
@@ -228,7 +228,7 @@ ScrollView
   state authUrl: "" -> "https://login.tailscale.com/a/1a2b3c4d"
 == sign-in needed (changes)
               Text "Battery optimization" color=#FF555555 size=14
--         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
+-         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
   ...
             LinearLayout tappable
@@ -256,7 +256,7 @@ ScrollView
   state lastStatus: "Starting…" -> "Joined the tailnet. Opening Funnel…"
 == opening Funnel (changes)
               Text "Battery optimization" color=#FF555555 size=14
--         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
+-         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
   ...
             LinearLayout tappable
@@ -297,7 +297,7 @@ ScrollView
   state certProvisioningSince: now-75000ms -> 0
 == Funnel has to be enabled (changes)
               Text "Battery optimization" color=#FF555555 size=14
--         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
+-         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
   ...
             LinearLayout tappable
