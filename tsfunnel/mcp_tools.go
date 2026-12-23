@@ -28,6 +28,7 @@ type toolSpec struct {
 var toolActions = map[string]toolSpec{
 	"phone_request_control":     {"", true, screenNone, true},
 	"phone_status":              {"status", false, screenNone, false},
+	"phone_observe":             {"", false, screenRead, true},
 	"phone_get_tree":            {"get_tree", false, screenRead, false},
 	"phone_screenshot":          {"screenshot", false, screenRead, false},
 	"phone_wait":                {"wait", false, screenRead, false},
@@ -201,11 +202,27 @@ var mcpTools = []map[string]any{
 	{
 		"name":        "phone_get_tree",
 		"description": "Current screen tree (passwords hidden; JSON returns nodes[].node_id with boolean enabled and checked when checkable, folding row labels). Rarely needed right after an input tool.",
+
 		"inputSchema": schema(nil, map[string]any{
 			"format":           withDefault(enumProp("", "compact", "json"), "compact"),
 			"only_interactive": withDefault(prop("boolean", ""), true),
 			"max_nodes":        bounded(10, 300, 120, ""),
 			"settle":           settleProp,
+		}),
+	},
+	{
+		"name":        "phone_observe",
+		"description": "Everything at once in one call: status (as phone_status), the screen tree (tree_text, or tree with format:\"json\"), a screenshot image, and recent notifications, read in parallel on the phone. Prefer this over calling phone_status, phone_get_tree, phone_screenshot and phone_notifications one by one. A section that fails (e.g. a blocked screenshot) appears under errors.<section> while the rest still return; include_screenshot:false skips the image for a faster text-only read.",
+		"inputSchema": schema(nil, map[string]any{
+			"include_screenshot": prop("boolean", "Default true. false returns status, tree and notifications only."),
+			"format":             enumProp("Tree format: compact (default, tree_text) or json (tree).", "compact", "json"),
+			"only_interactive":   prop("boolean", "Tree: default true."),
+			"max_nodes":          bounded(10, 300, 120, "Tree: default 120 (10-300)."),
+			"max_width":          bounded(240, 1080, 540, "Screenshot max width in pixels (default 540, max 1080)."),
+			"quality":            bounded(30, 95, 75, "Screenshot JPEG quality 30-95 (default 75)."),
+			"notification_limit": bounded(1, 100, 30, "Notifications: default 30, max 100."),
+			"package_filter":     prop("string", "Notifications: only this package."),
+			"only_replyable":     prop("boolean", "Notifications: only replyable ones."),
 		}),
 	},
 	{

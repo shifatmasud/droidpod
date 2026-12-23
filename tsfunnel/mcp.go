@@ -297,6 +297,21 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 			}
 			return a.requestTake(id, caller)
 		}
+		if name == "phone_observe" {
+			if err := validateToolArgsErr(name, args); err != nil {
+				return errorResult(id, spec.mutating, err)
+			}
+			var leaseTTLms int64
+			if a.lease != nil && hasCaller && spec.screen != screenNone {
+				release, ttl, conflict := a.lease.acquire(caller, name, spec.screen)
+				if conflict != nil {
+					return leaseBusyResult(id, false, conflict)
+				}
+				leaseTTLms = ttl.Milliseconds()
+				defer release()
+			}
+			return a.handleObserve(ctx, id, args, caller, leaseTTLms)
+		}
 		if spec.local {
 			return a.handleScriptTool(ctx, id, name, args, caller, hasCaller)
 		}

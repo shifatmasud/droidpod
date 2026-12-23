@@ -1,8 +1,10 @@
+
 {
   "valid": {
     "phone_request_control": [{}],
     "phone_status": [{}],
     "phone_get_tree": [{}, {"format":"json","only_interactive":false,"max_nodes":120,"settle":"normal"}],
+    "phone_observe": [{"include_screenshot":true,"format":"json","only_interactive":true,"max_nodes":100,"max_width":720,"quality":80,"notification_limit":5,"package_filter":"com.example","only_replyable":true}],
     "phone_screenshot": [
       {},
       {"grid":true,"grid_step":10,"quality":75,"max_width":720,"center_x":0,"center_y":0,"zoom":1.5,"coord_space":"screenshot","screenshot_id":"s"},

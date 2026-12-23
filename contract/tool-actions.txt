@@ -12,6 +12,7 @@
 phone_request_control | - | yes | none
 phone_status | status | no | none
 phone_get_tree | get_tree | no | read
+phone_observe | - | no | read
 phone_screenshot | screenshot | no | read
 phone_wait | wait | no | read
 phone_list_apps | list_apps | no | none
