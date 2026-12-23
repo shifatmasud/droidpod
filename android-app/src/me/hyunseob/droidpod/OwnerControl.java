@@ -1,0 +1,145 @@
+package me.hyunseob.droidpod;
+
+import android.app.KeyguardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
+import org.json.JSONObject;
+
+/**
+ * The owner web UI's phone side. tsfunnel asks over the sealed local RPC
+ * link (never an MCP tool, never reachable by a paired client): owner_state
+ * reads every setting the app shows, owner_action changes one. Both pass
+ * while paused, like pairing_code, so the owner can always resume.
+ * The webhook secret never leaves the phone: state says only whether one
+ * is set, and saving with an empty secret keeps the stored one unless
+ * clear_secret is explicit.
+ */
+final class OwnerControl {
+    private OwnerControl() {}
+
+    static JSONObject state(Context ctx) throws Exception {
+        BridgeState st = BridgeState.get();
+        PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+        KeyguardManager km = (KeyguardManager) ctx.getSystemService(Context.KEYGUARD_SERVICE);
+        SharedPreferences sp = ctx.getSharedPreferences(Prefs.PREFS, Context.MODE_PRIVATE);
+        JSONObject out = new JSONObject();
+        out.put("paused", Prefs.isPaused(ctx));
+        out.put("pairing_code", Prefs.getPairingCode(ctx));
+        out.put("mcp_url", st.mcpUrl);
+        out.put("funnel_ready", st.funnelReady);
+        out.put("tailscale_online", st.tsOnline);
+        out.put("network_mode", Prefs.networkMode(ctx));
+        out.put("hostname", sp.getString(Prefs.KEY_HOSTNAME, Prefs.DEFAULT_HOSTNAME));
+        out.put("sensitive_guard", Prefs.sensitiveGuardEnabled(ctx));
+        out.put("show_overlay", Prefs.showOverlayEnabled(ctx));
+        out.put("keep_screen_on", Prefs.keepScreenOn(ctx));
+        out.put("webhook_url", Prefs.webhookUrl(ctx));
+        out.put("webhook_secret_set", !Prefs.webhookSecret(ctx).isEmpty());
+        out.put("webhook_packages", Prefs.webhookPackages(ctx));
+        out.put("accessibility_enabled", PhoneAccessibilityService.instance != null);
+        out.put("notification_listener_enabled", NotificationBridgeService.instance != null);
+        out.put("battery_optimization_ignored",
+                pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName()));
+        android.app.NotificationManager nm =
+                (android.app.NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        boolean postNotifs = nm == null || nm.areNotificationsEnabled();
+        if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(
+                android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            postNotifs = false;
+        }
+        out.put("post_notifications_granted", postNotifs);
+        out.put("screen_on", pm != null && pm.isInteractive());
+        out.put("is_locked", km != null && km.isKeyguardLocked());
+        out.put("model", Build.MODEL);
+        out.put("android", Build.VERSION.RELEASE);
+        out.put("sdk", Build.VERSION.SDK_INT);
+        if (LegacyScreenCapture.isLegacy()) {
+            out.put("screenshot_consent", LegacyScreenCapture.ready() ? "granted" : "not_granted");
+        }
+        return out;
+    }
+
+    static JSONObject action(Context ctx, JSONObject p) throws Exception {
+        String action = p.optString("action");
+        JSONObject out = new JSONObject().put("ok", true).put("action", action);
+        switch (action) {
+            case "set_paused":
+                BridgeService.setPaused(ctx, p.optBoolean("paused"));
+                break;
+            case "rotate_pairing_code":
+                out.put("pairing_code", Prefs.rotatePairingCode(ctx));
+                break;
+            case "set_guard":
+                Prefs.setSensitiveGuard(ctx, p.optBoolean("on"));
+                break;
+            case "set_overlay":
+                Prefs.setShowOverlay(ctx, p.optBoolean("on"));
+                if (!p.optBoolean("on")) PhoneAccessibilityService.hideOverlayNow();
+                break;
+            case "set_keep_screen":
+                Prefs.setKeepScreenOn(ctx, p.optBoolean("on"));
+                break;
+            case "set_network_mode":
+                BridgeService.setNetworkMode(ctx, p.optString("mode"));
+                break;
+            case "set_hostname": {
+                String host = SetupExtras.cleanHostname(p.optString("hostname"));
+                if (host.isEmpty()) {
+                    throw BridgeException.guarded("invalid_hostname", "That hostname cannot be used.");
+                }
+                Intent svc = new Intent(ctx, BridgeService.class);
+                svc.putExtra(Prefs.KEY_HOSTNAME, host);
+                svc.putExtra(BridgeService.EXTRA_FORCE_RESTART, true);
+                if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(svc);
+                else ctx.startService(svc);
+                out.put("hostname", host);
+                break;
+            }
+            case "save_webhook": {
+                String url = p.optString("url").trim();
+                if (!url.isEmpty() && !Prefs.looksLikeWebhookUrl(url)) {
+                    throw BridgeException.guarded("invalid_webhook_url", "That webhook URL cannot be used.");
+                }
+                String secret = p.optString("secret").trim();
+                if (secret.isEmpty() && !p.optBoolean("clear_secret")) {
+                    secret = Prefs.webhookSecret(ctx);
+                }
+                Prefs.saveWebhook(ctx, url, secret, p.optString("packages").trim());
+                break;
+            }
+            case "test_webhook":
+                if (Prefs.webhookUrl(ctx).isEmpty()) {
+                    throw BridgeException.guarded("webhook_off", "Add a webhook URL first, then send a test.");
+                }
+                new Thread(() -> Webhooks.sendTestWebhook(ctx), "droidpod-webhook-test").start();
+                break;
+            case "open_accessibility_settings":
+                openOnPhone(ctx, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                break;
+            case "open_app":
+                // Screenshot consent is granted in the app, never remotely:
+                // bring DroidPod forward so the owner taps Enable there.
+                Intent app = new Intent(ctx, MainActivity.class);
+                app.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                ctx.startActivity(app);
+                break;
+            case "reset_tailscale":
+                out.put("reset_started", BridgeService.resetTailscaleNode(ctx));
+                break;
+            default:
+                throw BridgeException.guarded("unknown_owner_action", "Unknown owner action.");
+        }
+        out.put("state", state(ctx));
+        return out;
+    }
+
+    private static void openOnPhone(Context ctx, Intent intent) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        ctx.startActivity(intent);
+    }
+}

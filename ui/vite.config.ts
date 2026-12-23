@@ -1,3 +1,4 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-export default defineConfig({ plugins: [react()], build: { assetsInlineLimit: 100000000 } });
+// Served by tsfunnel at /owner (embedded from ../tsfunnel/ownerui).
+export default defineConfig({ plugins: [react()], base: '/owner/', build: { assetsInlineLimit: 100000000 } });

@@ -9,6 +9,6 @@ Surfaces: Status (Live/Paused, Pause/Resume, Pair agent + code, sensitive-app gu
 Run: npm install && npm test && npm run build. Dist ~468K, JS gzip ~152K.
 States for screenshots: ?theme=light|dark &tab=status|clients|activity|health &state=paused|pairing
 
-Integration (upstream HyunSeob ownership respected): propose as fork PR, separate from PR #2 speed observe work (no duplicate). Serve built UI from tsfunnel owner page / phone companion; wire actions only through existing ownerGate + sealed control API. Pairing code must stay out of screenshots/accessibility tree (ownSafe/protected_ui invariants). Pause stays persistent KEY_PAUSED. Revoke all bumps authGen. No new static credentials, no plain loopback routes.
+Wired (fork): tsfunnel serves this React app at /owner (embedded from tsfunnel/ownerui, synced by npm run build), owner-session + CSRF gated, works while paused. GET /owner/api/state + POST /owner/api/action; phone settings via sealed local RPC owner_state/owner_action (OwnerControl.java, never MCP tools), clients/revoke/script-policy/pairing-unlock in tsfunnel under ownerGate. Webhook secret never leaves phone (secret_set only). Screenshot consent + accessibility Fix open the app/settings on the phone, never granted remotely. ?mock=1 is screenshots-only sample data.
 
-Blocker: local droidpod-32bit/src content failed execution-risk check, so APK build/test and GitHub PR actions were not run here. Parent: use Muse browser for GitHub fork PR; build armeabi-v7a APK in CI and verify lib/armeabi-v7a/ inside before sending install link.
+Landing: fork only via Muse browser GitHub; zip must be adapted onto current fork main (local tree is older), CI + armeabi APK prerelease, uninstall official first + re-pair (debug signature).

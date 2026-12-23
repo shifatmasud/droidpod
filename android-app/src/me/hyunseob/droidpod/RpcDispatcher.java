@@ -152,7 +152,7 @@ final class RpcDispatcher {
         // tsfunnel already refuses everything while paused; this holds even if
         // the two ever disagree. Only the consent page's code lookup passes,
         // and tsfunnel does not approve anything while paused either.
-        if (InputPauseGuard.blocked(ctx) && !"pairing_code".equals(action)) {
+        if (InputPauseGuard.blocked(ctx) && !"pairing_code".equals(action) && !"owner_state".equals(action) && !"owner_action".equals(action)) {
             PhoneAccessibilityService.clearScreenshotsNow();
             FileTransferStore.shared().clear();
             return BridgeException.guarded("paused", "DroidPod is paused on the phone.").toJson(true);
@@ -443,6 +443,14 @@ final class RpcDispatcher {
         // Only tsfunnel's consent handler asks for this; it is not an MCP tool.
         if ("pairing_code".equals(action)) {
             return new JSONObject().put("code", Prefs.getPairingCode(ctx));
+        }
+
+        // Only tsfunnel's owner web UI asks for these; they are not MCP tools.
+        if ("owner_state".equals(action)) {
+            return OwnerControl.state(ctx);
+        }
+        if ("owner_action".equals(action)) {
+            return OwnerControl.action(ctx, p);
         }
 
         PhoneAccessibilityService ax = PhoneAccessibilityService.instance;
