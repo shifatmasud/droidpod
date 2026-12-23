@@ -32,22 +32,19 @@ mkdir -p "$OUT"
 javac -encoding UTF-8 -Xlint:-options -d "$OUT" \
   "$PKG/Alerts.java" \
   "$PKG/BridgeState.java" \
-  "$PKG/FileRules.java" \
   "$PKG/GuardText.java" \
   "$PKG/ListMerge.java" \
   "$PKG/LocalLink.java" \
   "$PKG/MainUi.java" \
-  "$PKG/VolumePause.java" \
   "$PKG/OperationLog.java" \
   "$PKG/SafeUrls.java" \
   "$PKG/Selector.java" \
-  "$PKG/SensitiveApps.java" \
+  "$PKG/ShadeTheme.java" \
   "$PKG/SetupExtras.java" \
   "$PKG/StatusIssues.java" \
   "$PKG/TsBackoff.java" \
   "$PKG/TsEvents.java" \
   "$PKG/UiStrings.java" \
-  "$PKG/UpdateRules.java" \
   $(find "$DIR/test" -name "*.java")
 java -ea -Ddroidpod.res.dir="$DIR/res" -cp "$OUT" me.hyunseob.droidpod.Tests
 

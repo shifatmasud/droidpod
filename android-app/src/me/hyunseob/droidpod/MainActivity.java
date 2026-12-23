@@ -6,26 +6,23 @@ import static me.hyunseob.droidpod.MainUi.TAB_SETTINGS;
 import static me.hyunseob.droidpod.MainUi.TODO;
 
 import android.Manifest;
-import android.annotation.TargetApi;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.NotificationManager;
 import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
-import android.graphics.Bitmap;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.Typeface;
-import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
@@ -37,75 +34,85 @@ import android.os.PersistableBundle;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
-import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
-import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
 import android.view.WindowInsets;
-import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
 
 public class MainActivity extends Activity {
-    // Palette tokens shared with tsfunnel/authorize.go (Canon utility standard).
-    private static final int BG = 0xFF141619;
-    private static final int SURFACE = 0xFF1C2026;
-    private static final int SURFACE_ALT = 0xFF1E2227;
-    private static final int STROKE = 0xFF2A3038;
-    private static final int BUTTON = 0xFF262C34;
-    private static final int BUTTON_STROKE = 0xFF353D47;
-    private static final int TEXT = 0xFFF1F3F5;
-    private static final int TEXT_DIM = 0xFF9AA4B0;
-    private static final int HINT = 0xFF8B96A3;
+    // Shade-DS palette, exact tokens from ui/src/theme.ts (ShadeTheme).
+    // Resolved in onCreate before any view is built; the header theme
+    // toggle persists an explicit choice and recreates the activity, so
+    // native and /owner PodShell always draw the same UI.
+    private ShadeTheme shade;
+    private boolean darkMode;
+    private int BG, SURFACE, SURFACE_ALT, STROKE, BUTTON, BUTTON_STROKE;
+    private int TEXT, TEXT_DIM, HINT, ACCENT, ACCENT_INK;
+    private int GREEN, GREEN_TEXT, GREEN_SURFACE, GREEN_STROKE;
+    private int AMBER, AMBER_TEXT, AMBER_SURFACE, AMBER_STROKE;
+    private int BLUE, RED, RED_SURFACE, GRAY;
 
-    private static final int GREEN = 0xFF3FB950;
-    private static final int GREEN_TEXT = 0xFF56D364;
-    private static final int GREEN_PRIMARY = 0xFF1F7A31;
-    private static final int GREEN_SURFACE = 0xFF16281E;
-    private static final int GREEN_STROKE = 0xFF274835;
-
-    private static final int AMBER = 0xFFD29922;
-    private static final int AMBER_TEXT = 0xFFF0B072;
-    private static final int AMBER_SURFACE = 0xFF292014;
-    private static final int AMBER_STROKE = 0xFF543D1D;
-
-    private static final int BLUE = 0xFF6CB6FF;
-    private static final int RED = 0xFFF87171;
-    private static final int GRAY = 0xFF8B949E;
+    private void resolveShade() {
+        String pref = getSharedPreferences(Prefs.PREFS, MODE_PRIVATE)
+                .getString(Prefs.KEY_THEME_MODE, "system");
+        boolean systemDark = (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        darkMode = "dark".equals(pref) || (!"light".equals(pref) && systemDark);
+        shade = ShadeTheme.of(darkMode);
+        BG = shade.surface1;
+        SURFACE = shade.surface2;
+        SURFACE_ALT = shade.surface3;
+        STROKE = shade.border();
+        BUTTON = shade.surface2;
+        BUTTON_STROKE = shade.border();
+        TEXT = shade.content1;
+        TEXT_DIM = shade.content2;
+        HINT = shade.content3;
+        ACCENT = shade.accentSurface;
+        ACCENT_INK = shade.accentContent;
+        GREEN = shade.successContent;
+        GREEN_TEXT = shade.successContent;
+        GREEN_SURFACE = shade.successSurface;
+        GREEN_STROKE = ShadeTheme.bannerBorder(shade.successContent);
+        AMBER = shade.warningContent;
+        AMBER_TEXT = shade.warningContent;
+        AMBER_SURFACE = shade.warningSurface;
+        AMBER_STROKE = ShadeTheme.bannerBorder(shade.warningContent);
+        BLUE = shade.focusContent;
+        RED = shade.errorContent;
+        RED_SURFACE = shade.errorSurface;
+        GRAY = shade.content3;
+    }
 
     /** Caps content width on tablets and landscape screens so cards and labels stay balanced. */
-    private static final int MAX_CONTENT_DP = 600;
+    private static final int MAX_CONTENT_DP = 720;
 
     private static final int REQ_NOTIFICATIONS = 1001;
     private static final int REQ_LEGACY_SCREENSHOT = 1002;
@@ -152,17 +159,11 @@ public class MainActivity extends Activity {
     private TextView statusTitle;
     private TextView statusDetail;
     private Button statusActionBtn;
-    private MainUi.Action statusButtonAction;
-    private Button endTakeControl;
     private LinearLayout warningBanner;
     private TextView warningText;
     private Button warningActionBtn;
     private LinearLayout warningChecksList;
     private String lastMissingChecksSignature = "";
-    private LinearLayout updateCard;
-    private TextView updateTitle;
-    private TextView updateDetail;
-    private Button updateButton;
     private TextView codeText;
     private TextView copyCodeLink;
     private TextView regenCodeLink;
@@ -178,13 +179,11 @@ public class MainActivity extends Activity {
     private Button setupPromptButton;
     private Button firstPromptButton;
     private TextView clientsText;
-    private TextView activityText;
     private Button revokeButton;
     private LinearLayout clientsListBox;
     private String lastClientsSignature = "";
     private final Set<String> revokingClientIds = new HashSet<>();
     private Switch guardSwitch;
-    private TextView guardAppsText;
     private Switch overlaySwitch;
     private Button legacyScreenshotButton;
     private long legacyConsentGen;
@@ -195,15 +194,6 @@ public class MainActivity extends Activity {
     private EditText hostInput;
     /** The confirmation for settings that arrived by intent, while it is showing. */
     private AlertDialog pendingSetupDialog;
-    /** The activity log, or the question before it is cleared. */
-    private AlertDialog activityDialog;
-    private AlertDialog diagnosticsDialog;
-    private TextView diagnosticsReport;
-    private String diagnosticsText;
-    private Button checkFunnel;
-    private boolean checkingFunnel;
-    /** The list of protected apps, while it is showing. */
-    private AlertDialog guardAppsDialog;
     private TextView webhookBadge;
     private EditText webhookUrlInput;
     private EditText webhookSecretInput;
@@ -219,26 +209,25 @@ public class MainActivity extends Activity {
     private TextView scriptPolicyDetail;
     private TextView scriptPolicyHint;
     private TextView scriptPolicyChange;
-    private TextView stopScripts;
     private LinearLayout scriptTempBox;
     private TextView scriptTempText;
     private LinearLayout scriptsListBox;
     private TextView scriptsEmpty;
     private String lastScriptsSignature = "";
-    private TextView updateStatus;
-    private Button updateStatusButton;
-    private View updatePermissionRow;
-    /** Says why Android's "install unknown apps" screen comes next. */
-    private AlertDialog updatePermissionDialog;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        resolveShade();
+        if (savedInstanceState != null) {
+            activeTab = savedInstanceState.getInt("activeTab", TAB_HOME);
+            checksExpanded = savedInstanceState.getBoolean("checksExpanded", false);
+            manualSetupStep = savedInstanceState.getInt("manualSetupStep", -1);
+        }
         getWindow().setBackgroundDrawable(new ColorDrawable(BG));
         // The recents thumbnail would show the pairing code to anything that
         // can capture the screen while the app switcher is open.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
-        else if (Build.VERSION.SDK_INT >= 30) secure(getWindow());
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -273,52 +262,47 @@ public class MainActivity extends Activity {
                 b = insets.getSystemWindowInsetBottom();
             }
             v.setPadding(l, t, r, 0);
-            root.setPadding(dp(20), dp(16), dp(20), dp(32) + b);
+            root.setPadding(dp(ShadeTheme.SPACE_L), dp(ShadeTheme.SPACE_L), dp(ShadeTheme.SPACE_L), dp(ShadeTheme.SPACE_XL) + b);
             keyboardHeight = Build.VERSION.SDK_INT >= 30
                     ? insets.getInsets(WindowInsets.Type.ime()).bottom : (b > dp(160) ? b : 0);
             applyContentMaxWidth(root);
             revealFocusedField();
             return insets;
         });
-        root.setPadding(dp(20), dp(16), dp(20), dp(32));
+        root.setPadding(dp(ShadeTheme.SPACE_L), dp(ShadeTheme.SPACE_L), dp(ShadeTheme.SPACE_L), dp(ShadeTheme.SPACE_XL));
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if ((r - l) != (or - ol)) applyContentMaxWidth(root);
         });
 
         contentColumn.addView(buildTopBar());
-        endTakeControl = button(getString(R.string.take_control_end), false);
-        endTakeControl.setOnClickListener(v -> askDanger(new AlertDialog.Builder(this)
-                .setTitle(R.string.take_control_end)
-                .setMessage(R.string.take_control_confirm)
-                .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(R.string.take_control_release, (dialog, which) -> releaseTakeControl())));
-        contentColumn.addView(endTakeControl, topMargin(12));
 
         setupContainer = buildSetupView();
         homeContainer = buildHomeView();
         settingsContainer = buildSettingsView();
 
-        contentColumn.addView(setupContainer, topMargin(18));
-        contentColumn.addView(homeContainer, topMargin(18));
-        contentColumn.addView(settingsContainer, topMargin(18));
+        contentColumn.addView(setupContainer, topMargin(ShadeTheme.SPACE_L));
+        contentColumn.addView(homeContainer, topMargin(ShadeTheme.SPACE_L));
+        contentColumn.addView(settingsContainer, topMargin(ShadeTheme.SPACE_L));
 
         if (Build.VERSION.SDK_INT >= 33) {
             backCallback = () -> selectTab(TAB_HOME);
         }
 
-        setContentView(scroll);
+        // Hybrid shell: exact owner Shade-DS UI in a WebView, native only
+        // for privileged Android parts. Native view tree stays as fallback
+        // if the WebView or bundled assets fail.
+        if (!showHybridShell()) setContentView(scroll);
         handleIncomingIntent(getIntent());
         BridgeService.ensureStarted(this);
         updateUi();
     }
 
-    /**
-     * Keeps a window out of the recents thumbnail on Android 11 and 12, which
-     * have no setRecentsScreenshotEnabled but do let a remote client take a
-     * screenshot. It also stops the owner's own screenshots of it.
-     */
-    private static void secure(Window w) {
-        w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt("activeTab", activeTab);
+        outState.putBoolean("checksExpanded", checksExpanded);
+        outState.putInt("manualSetupStep", manualSetupStep);
     }
 
     @Override
@@ -328,10 +312,6 @@ public class MainActivity extends Activity {
         // its result, alive — only a real finish cancels).
         if (isFinishing()) LegacyScreenCapture.cancelConsent(legacyConsentGen);
         if (pendingSetupDialog != null) pendingSetupDialog.dismiss();
-        if (activityDialog != null) activityDialog.dismiss();
-        if (diagnosticsDialog != null) diagnosticsDialog.dismiss();
-        if (guardAppsDialog != null) guardAppsDialog.dismiss();
-        if (updatePermissionDialog != null) updatePermissionDialog.dismiss();
         super.onDestroy();
         syncBackCallback(false);
     }
@@ -364,26 +344,58 @@ public class MainActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setMinimumHeight(dp(48));
+        bar.setPadding(0, dp(ShadeTheme.SPACE_S), 0, dp(ShadeTheme.SPACE_S));
 
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.mipmap.ic_launcher);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(30), dp(30));
-        ilp.rightMargin = dp(10);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(28), dp(28));
+        ilp.rightMargin = dp(ShadeTheme.SPACE_S);
         bar.addView(icon, ilp);
 
-        TextView title = text(getString(R.string.app_name), 20, TEXT, true);
+        TextView title = text(getString(R.string.app_name), ShadeTheme.TITLE_M, TEXT, true);
         bar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        // PodShell theme toggle: secondary Button, Height.S square, sun/moon.
+        Button themeBtn = new Button(this);
+        themeBtn.setText(darkMode ? "\u2600" : "\u263E");
+        themeBtn.setAllCaps(false);
+        themeBtn.setTextSize(20);
+        themeBtn.setTextColor(TEXT);
+        themeBtn.setContentDescription(darkMode ? "Switch to light theme" : "Switch to dark theme");
+        themeBtn.setMinWidth(0);
+        themeBtn.setMinimumWidth(0);
+        themeBtn.setMinHeight(dp(ShadeTheme.HEIGHT_S));
+        themeBtn.setMinimumHeight(dp(ShadeTheme.HEIGHT_S));
+        themeBtn.setPadding(0, 0, 0, 0);
+        themeBtn.setStateListAnimator(null);
+        GradientDrawable tbg = new GradientDrawable();
+        tbg.setCornerRadius(dp(ShadeTheme.RADIUS_FULL));
+        tbg.setColor(SURFACE);
+        GradientDrawable tmask = new GradientDrawable();
+        tmask.setCornerRadius(dp(ShadeTheme.RADIUS_FULL));
+        tmask.setColor(Color.WHITE);
+        themeBtn.setBackground(new RippleDrawable(
+                ColorStateList.valueOf(ShadeTheme.withAlpha(TEXT, 0.12f)), tbg, tmask));
+        themeBtn.setOnClickListener(v -> {
+            getSharedPreferences(Prefs.PREFS, MODE_PRIVATE).edit()
+                    .putString(Prefs.KEY_THEME_MODE, darkMode ? "light" : "dark").apply();
+            recreate();
+        });
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                dp(ShadeTheme.HEIGHT_S), dp(ShadeTheme.HEIGHT_S));
+        tlp.rightMargin = dp(ShadeTheme.SPACE_S);
+        bar.addView(themeBtn, tlp);
 
         LinearLayout seg = new LinearLayout(this);
         seg.setOrientation(LinearLayout.HORIZONTAL);
-        seg.setPadding(dp(3), dp(3), dp(3), dp(3));
+        seg.setPadding(dp(ShadeTheme.SPACE_2XS), dp(ShadeTheme.SPACE_2XS),
+                dp(ShadeTheme.SPACE_2XS), dp(ShadeTheme.SPACE_2XS));
         GradientDrawable segBg = new GradientDrawable();
-        segBg.setCornerRadius(dp(10));
-        segBg.setColor(SURFACE_ALT);
-        segBg.setStroke(dp(1), STROKE);
+        segBg.setCornerRadius(dp(ShadeTheme.RADIUS_M));
+        segBg.setColor(SURFACE);
+        segBg.setStroke(dp(1), SURFACE_ALT);
         seg.setBackground(segBg);
 
         tabHomeBtn = segTab(getString(R.string.tab_home));
@@ -393,7 +405,7 @@ public class MainActivity extends Activity {
 
         seg.addView(tabHomeBtn);
         LinearLayout.LayoutParams slp = wrap();
-        slp.leftMargin = dp(2);
+        slp.leftMargin = dp(ShadeTheme.SPACE_2XS);
         seg.addView(tabSettingsBtn, slp);
         bar.addView(seg, wrap());
         return bar;
@@ -402,11 +414,12 @@ public class MainActivity extends Activity {
     private TextView segTab(String label) {
         TextView t = new TextView(this);
         t.setText(label);
-        t.setTextSize(13);
+        t.setTextSize(ShadeTheme.LABEL_S);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setGravity(Gravity.CENTER);
-        t.setMinHeight(dp(38));
-        t.setPadding(dp(14), dp(8), dp(14), dp(8));
+        t.setMinHeight(dp(ShadeTheme.HEIGHT_M));
+        t.setPadding(dp(ShadeTheme.SPACE_M), dp(ShadeTheme.SPACE_XS),
+                dp(ShadeTheme.SPACE_M), dp(ShadeTheme.SPACE_XS));
         return t;
     }
 
@@ -421,24 +434,23 @@ public class MainActivity extends Activity {
     // ---- First-Run Setup View --------------------------------------------
 
     private LinearLayout buildSetupView() {
-        LinearLayout container = new LinearLayout(this);
-        container.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout container = card();
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.addView(text(getString(R.string.setup_title), 18, TEXT, true),
+        header.addView(text(getString(R.string.setup_title), ShadeTheme.TITLE_M, TEXT, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        setupProgressText = text("", 13, TEXT_DIM, true);
+        setupProgressText = text("", ShadeTheme.LABEL_L, TEXT_DIM, true);
         header.addView(setupProgressText, wrap());
         container.addView(header);
 
         TextView intro = text(getString(R.string.setup_intro),
-                13, TEXT_DIM, false);
+                ShadeTheme.BODY_M, TEXT_DIM, false);
         intro.setLineSpacing(dp(2), 1f);
-        container.addView(intro, topMargin(4));
+        container.addView(intro, topMargin(ShadeTheme.SPACE_XS));
 
         setupRestrictedBox = buildRestrictedHint();
-        container.addView(setupRestrictedBox, topMargin(14));
+        container.addView(setupRestrictedBox, topMargin(ShadeTheme.SPACE_L));
 
         String[] titles = {
             getString(R.string.setup_step_notifications_initial),
@@ -454,20 +466,20 @@ public class MainActivity extends Activity {
                 manualSetupStep = (manualSetupStep == idx) ? -1 : idx;
                 updateUi();
             });
-            container.addView(setupSteps[i].view, topMargin(10));
+            container.addView(setupSteps[i].view, topMargin(ShadeTheme.SPACE_L));
         }
 
         tailnetSwitchHint = text(getString(R.string.setup_tailnet_switch_hint),
-                12, BLUE, true);
-        tailnetSwitchHint.setPadding(dp(16), dp(12), dp(16), dp(12));
-        tailnetSwitchHint.setMinHeight(dp(48));
+                ShadeTheme.LABEL_L, BLUE, true);
+        tailnetSwitchHint.setPadding(0, dp(ShadeTheme.SPACE_M), 0, dp(ShadeTheme.SPACE_M));
+        tailnetSwitchHint.setMinHeight(dp(ShadeTheme.HEIGHT_M));
         tailnetSwitchHint.setGravity(Gravity.CENTER_VERTICAL);
         tailnetSwitchHint.setOnClickListener(v -> selectTab(TAB_SETTINGS));
-        container.addView(tailnetSwitchHint, topMargin(6));
+        container.addView(tailnetSwitchHint, topMargin(ShadeTheme.SPACE_S));
 
-        setupSkipLink = text(getString(R.string.setup_continue_without_all), 12, BLUE, true);
-        setupSkipLink.setPadding(dp(16), dp(12), dp(16), dp(12));
-        setupSkipLink.setMinHeight(dp(48));
+        setupSkipLink = text(getString(R.string.setup_continue_without_all), ShadeTheme.LABEL_L, BLUE, true);
+        setupSkipLink.setPadding(0, dp(ShadeTheme.SPACE_M), 0, dp(ShadeTheme.SPACE_M));
+        setupSkipLink.setMinHeight(dp(ShadeTheme.HEIGHT_M));
         setupSkipLink.setGravity(Gravity.CENTER_VERTICAL);
         setupSkipLink.setOnClickListener(v -> {
             getSharedPreferences(Prefs.PREFS, MODE_PRIVATE).edit()
@@ -484,7 +496,7 @@ public class MainActivity extends Activity {
     private void applyContentMaxWidth(View parent) {
         int available = parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight();
         if (available <= 0) {
-            available = getResources().getDisplayMetrics().widthPixels - dp(40);
+            available = getResources().getDisplayMetrics().widthPixels - dp(ShadeTheme.SPACE_L * 2);
         }
         int target = Math.min(available, dp(MAX_CONTENT_DP));
         ViewGroup.LayoutParams lp = contentColumn.getLayoutParams();
@@ -504,7 +516,7 @@ public class MainActivity extends Activity {
         statusBanner = new LinearLayout(this);
         statusBanner.setOrientation(LinearLayout.HORIZONTAL);
         statusBanner.setGravity(Gravity.CENTER_VERTICAL);
-        statusBanner.setPadding(dp(18), dp(16), dp(18), dp(16));
+        statusBanner.setPadding(dp(ShadeTheme.SPACE_XL), dp(ShadeTheme.SPACE_XL), dp(ShadeTheme.SPACE_XL), dp(ShadeTheme.SPACE_XL));
 
         LinearLayout statusCol = new LinearLayout(this);
         statusCol.setOrientation(LinearLayout.VERTICAL);
@@ -530,20 +542,28 @@ public class MainActivity extends Activity {
         statusTitle = text("", 16, GREEN_TEXT, true);
         titleRow.addView(statusTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        statusDetail = text("", 13, TEXT_DIM, false);
+        statusDetail = text("", ShadeTheme.BODY_M, TEXT_DIM, false);
         statusDetail.setLineSpacing(dp(2), 1f);
         statusCol.addView(titleRow);
         statusCol.addView(statusDetail, topMargin(3));
 
+        statusActionBtn = button(getString(R.string.action_pause), true);
+        statusActionBtn.setTextSize(ShadeTheme.LABEL_L);
+        statusActionBtn.setMinHeight(dp(ShadeTheme.HEIGHT_L));
+        statusActionBtn.setMinimumHeight(dp(ShadeTheme.HEIGHT_L));
+        statusActionBtn.setPadding(dp(ShadeTheme.SPACE_XL), 0, dp(ShadeTheme.SPACE_XL), 0);
         statusBanner.addView(statusCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams alp = wrap();
+        alp.leftMargin = dp(12);
+        statusBanner.addView(statusActionBtn, alp);
         container.addView(statusBanner);
 
         // 2) Inline Warning / Persistent Setup Checklist Banner (shown when permissions drop, key nears expiry, or OS killed app)
         warningBanner = new LinearLayout(this);
         warningBanner.setOrientation(LinearLayout.VERTICAL);
-        warningBanner.setPadding(dp(16), dp(12), dp(14), dp(12));
+        warningBanner.setPadding(dp(ShadeTheme.SPACE_XL), dp(ShadeTheme.SPACE_XL), dp(ShadeTheme.SPACE_XL), dp(ShadeTheme.SPACE_XL));
         GradientDrawable wbg = new GradientDrawable();
-        wbg.setCornerRadius(dp(12));
+        wbg.setCornerRadius(dp(ShadeTheme.RADIUS_XL));
         wbg.setColor(AMBER_SURFACE);
         wbg.setStroke(dp(1), AMBER_STROKE);
         warningBanner.setBackground(wbg);
@@ -569,34 +589,14 @@ public class MainActivity extends Activity {
         warningChecksList.setOrientation(LinearLayout.VERTICAL);
         warningChecksList.setVisibility(View.GONE);
         warningBanner.addView(warningChecksList, topMargin(8));
-        container.addView(warningBanner, topMargin(12));
-
-        // Shown only while there is a newer release.
-        updateCard = card();
-        updateTitle = text("", 14, TEXT, true);
-        updateDetail = text("", 12, TEXT_DIM, false);
-        updateDetail.setLineSpacing(dp(2), 1f);
-        updateButton = button(getString(R.string.action_update), true);
-        LinearLayout updateCol = new LinearLayout(this);
-        updateCol.setOrientation(LinearLayout.VERTICAL);
-        updateCol.addView(updateTitle);
-        updateCol.addView(updateDetail, topMargin(2));
-        LinearLayout updateRow = new LinearLayout(this);
-        updateRow.setGravity(Gravity.CENTER_VERTICAL);
-        updateRow.addView(updateCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        LinearLayout.LayoutParams ulp = wrap();
-        ulp.leftMargin = dp(12);
-        updateRow.addView(updateButton, ulp);
-        updateCard.addView(updateRow);
-        updateCard.setVisibility(View.GONE);
-        container.addView(updateCard, topMargin(12));
+        container.addView(warningBanner, topMargin(ShadeTheme.SPACE_L));
 
         // 3) Connect Card (Pairing Code + MCP URL)
         LinearLayout connectCard = card();
 
         LinearLayout codeHeader = new LinearLayout(this);
         codeHeader.setGravity(Gravity.CENTER_VERTICAL);
-        codeHeader.addView(text(getString(R.string.pairing_code_label), 13, TEXT_DIM, true),
+        codeHeader.addView(text(getString(R.string.pairing_code_label), ShadeTheme.LABEL_L, TEXT_DIM, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         copyCodeLink = inlineAction(getString(R.string.action_copy), BLUE, false);
         copyCodeLink.setOnClickListener(v -> copy(getString(R.string.pairing_code_label), Prefs.getPairingCode(this), true));
@@ -610,9 +610,8 @@ public class MainActivity extends Activity {
         codeHeader.addView(regenCodeLink, wrap());
         connectCard.addView(codeHeader);
 
-        codeText = text("", 32, TEXT, false);
-        codeText.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
-        codeText.setLetterSpacing(0.06f);
+        codeText = text("", ShadeTheme.SPACE_3XL, TEXT, true);
+        codeText.setLetterSpacing(0.2f);
         // Keeps the code out of accessibility trees that skip unimportant views;
         // PhoneAccessibilityService.ownSafe also redacts it as a second layer.
         codeText.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -641,7 +640,7 @@ public class MainActivity extends Activity {
 
         LinearLayout urlHeader = new LinearLayout(this);
         urlHeader.setGravity(Gravity.CENTER_VERTICAL);
-        urlHeader.addView(text(getString(R.string.mcp_url_label), 13, TEXT_DIM, true),
+        urlHeader.addView(text(getString(R.string.mcp_url_label), ShadeTheme.LABEL_L, TEXT_DIM, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         copyUrlLink = inlineAction(getString(R.string.action_copy), BLUE, false);
         copyUrlLink.setOnClickListener(v -> copy(getString(R.string.mcp_url_label), BridgeState.get().mcpUrl, false));
@@ -670,7 +669,7 @@ public class MainActivity extends Activity {
         agentGuide = new LinearLayout(this);
         agentGuide.setOrientation(LinearLayout.VERTICAL);
         addDivider(agentGuide, 16);
-        agentHint = text("", 13, TEXT_DIM, false);
+        agentHint = text("", ShadeTheme.BODY_M, TEXT_DIM, false);
         agentHint.setLineSpacing(dp(2), 1f);
         agentGuide.addView(agentHint, topMargin(12));
         firstPromptButton = button(getString(R.string.action_copy_first_prompt), true);
@@ -678,17 +677,17 @@ public class MainActivity extends Activity {
         agentGuide.addView(firstPromptButton, topMargin(10));
         agentGuide.addView(setupPromptButton, topMargin(10));
         connectCard.addView(agentGuide);
-        container.addView(connectCard, topMargin(14));
+        container.addView(connectCard, topMargin(ShadeTheme.SPACE_L));
 
         // 4) Access & Protection Card
         LinearLayout accessCard = card();
         accessCard.addView(text(getString(R.string.access_card_title), 16, TEXT, true));
 
-        clientsText = text("", 13, TEXT_DIM, false);
+        clientsText = text("", ShadeTheme.BODY_M, TEXT_DIM, false);
         clientsText.setLineSpacing(dp(2), 1f);
         revokeButton = dangerButton(getString(R.string.action_revoke_all));
         revokeButton.setOnClickListener(v -> confirmRevokeAll());
-        accessCard.addView(settingRow(getString(R.string.clients_label), clientsText, revokeButton), topMargin(14));
+        accessCard.addView(settingRow(getString(R.string.clients_label), clientsText, revokeButton), topMargin(ShadeTheme.SPACE_L));
 
         clientsListBox = new LinearLayout(this);
         clientsListBox.setOrientation(LinearLayout.VERTICAL);
@@ -707,8 +706,8 @@ public class MainActivity extends Activity {
         guardDesc.setLineSpacing(dp(2), 1f);
         guardSwitch = new Switch(this);
         int[][] states = {{android.R.attr.state_checked}, {}};
-        guardSwitch.setThumbTintList(new ColorStateList(states, new int[] {GREEN, GRAY}));
-        guardSwitch.setTrackTintList(new ColorStateList(states, new int[] {withAlpha(GREEN, 0x66), BUTTON_STROKE}));
+        guardSwitch.setThumbTintList(new ColorStateList(states, new int[] {BG, BG}));
+        guardSwitch.setTrackTintList(new ColorStateList(states, new int[] {TEXT, SURFACE_ALT}));
         guardSwitch.setMinHeight(dp(48));
         guardSwitch.setChecked(Prefs.sensitiveGuardEnabled(this));
         guardSwitch.setOnCheckedChangeListener((v, on) -> {
@@ -716,12 +715,24 @@ public class MainActivity extends Activity {
             Toast.makeText(this, on ? R.string.toast_guard_on : R.string.toast_guard_off, Toast.LENGTH_SHORT).show();
         });
         guardSwitch.setContentDescription(getString(R.string.guard_title));
-        accessCard.addView(settingRow(getString(R.string.guard_title), guardDesc, guardSwitch), topMargin(14));
-        guardAppsText = text("", 12, TEXT_DIM, false);
-        TextView changeGuardApps = inlineAction(getString(R.string.action_change), BLUE, true);
-        changeGuardApps.setOnClickListener(v -> showGuardApps());
-        accessCard.addView(settingRow(getString(R.string.guard_apps_title), guardAppsText, changeGuardApps),
-                topMargin(10));
+        accessCard.addView(settingRow(getString(R.string.guard_title), guardDesc, guardSwitch), topMargin(ShadeTheme.SPACE_L));
+
+        addDivider(accessCard, 14);
+
+        TextView overlayDesc = text(getString(R.string.overlay_desc),
+                12, TEXT_DIM, false);
+        overlayDesc.setLineSpacing(dp(2), 1f);
+        overlaySwitch = new Switch(this);
+        overlaySwitch.setThumbTintList(new ColorStateList(states, new int[] {BG, BG}));
+        overlaySwitch.setTrackTintList(new ColorStateList(states, new int[] {TEXT, SURFACE_ALT}));
+        overlaySwitch.setMinHeight(dp(48));
+        overlaySwitch.setChecked(Prefs.showOverlayEnabled(this));
+        overlaySwitch.setOnCheckedChangeListener((v, on) -> {
+            Prefs.setShowOverlay(this, on);
+            Toast.makeText(this, on ? R.string.toast_overlay_on : R.string.toast_overlay_off, Toast.LENGTH_SHORT).show();
+        });
+        overlaySwitch.setContentDescription(getString(R.string.overlay_title));
+        accessCard.addView(settingRow(getString(R.string.overlay_title), overlayDesc, overlaySwitch), topMargin(ShadeTheme.SPACE_L));
 
         if (LegacyScreenCapture.isLegacy()) {
             // Android 10 and older: screenshots need MediaProjection consent,
@@ -733,46 +744,10 @@ public class MainActivity extends Activity {
             legacyScreenshotButton = button(getString(R.string.legacy_screenshot_enable), true);
             legacyScreenshotButton.setOnClickListener(v -> requestLegacyScreenshotConsent());
             accessCard.addView(settingRow(getString(R.string.legacy_screenshot_title),
-                    legacyDesc, legacyScreenshotButton), topMargin(14));
+                    legacyDesc, legacyScreenshotButton), topMargin(ShadeTheme.SPACE_L));
         }
 
-        addDivider(accessCard, 14);
-
-        TextView overlayDesc = text(getString(R.string.overlay_desc),
-                12, TEXT_DIM, false);
-        overlayDesc.setLineSpacing(dp(2), 1f);
-        overlaySwitch = new Switch(this);
-        overlaySwitch.setThumbTintList(new ColorStateList(states, new int[] {GREEN, GRAY}));
-        overlaySwitch.setTrackTintList(new ColorStateList(states, new int[] {withAlpha(GREEN, 0x66), BUTTON_STROKE}));
-        overlaySwitch.setMinHeight(dp(48));
-        overlaySwitch.setChecked(Prefs.showOverlayEnabled(this));
-        overlaySwitch.setOnCheckedChangeListener((v, on) -> {
-            Prefs.setShowOverlay(this, on);
-            Toast.makeText(this, on ? R.string.toast_overlay_on : R.string.toast_overlay_off, Toast.LENGTH_SHORT).show();
-        });
-        overlaySwitch.setContentDescription(getString(R.string.overlay_title));
-        accessCard.addView(settingRow(getString(R.string.overlay_title), overlayDesc, overlaySwitch), topMargin(14));
-
-        addDivider(accessCard, 14);
-
-        activityText = text("", 12, TEXT_DIM, false);
-        activityText.setLineSpacing(dp(2), 1f);
-        activityText.setId(R.id.activity_log);
-        TextView viewActivity = inlineAction(getString(R.string.action_view), BLUE, true);
-        viewActivity.setOnClickListener(v -> showActivity());
-        accessCard.addView(settingRow(getString(R.string.activity_title), activityText, viewActivity), topMargin(14));
-        TextView pauseDesc = text(getString(R.string.hardware_pause_desc), 12, TEXT_DIM, false);
-        pauseDesc.setLineSpacing(dp(2), 1f);
-        Switch hardwarePause = new Switch(this);
-        hardwarePause.setThumbTintList(new ColorStateList(states, new int[] {GREEN, GRAY}));
-        hardwarePause.setTrackTintList(new ColorStateList(states, new int[] {withAlpha(GREEN, 0x66), BUTTON_STROKE}));
-        hardwarePause.setMinHeight(dp(48));
-        hardwarePause.setChecked(Prefs.hardwarePauseEnabled(this));
-        hardwarePause.setContentDescription(getString(R.string.hardware_pause_title));
-        hardwarePause.setOnCheckedChangeListener((v, on) -> Prefs.setHardwarePause(this, on));
-        accessCard.addView(settingRow(getString(R.string.hardware_pause_title), pauseDesc, hardwarePause), topMargin(14));
-
-        container.addView(accessCard, topMargin(14));
+        container.addView(accessCard, topMargin(ShadeTheme.SPACE_L));
         return container;
     }
 
@@ -788,11 +763,12 @@ public class MainActivity extends Activity {
 
         LinearLayout modeRow = new LinearLayout(this);
         modeRow.setOrientation(LinearLayout.HORIZONTAL);
-        modeRow.setPadding(dp(3), dp(3), dp(3), dp(3));
+        modeRow.setPadding(dp(ShadeTheme.SPACE_2XS), dp(ShadeTheme.SPACE_2XS),
+                dp(ShadeTheme.SPACE_2XS), dp(ShadeTheme.SPACE_2XS));
         GradientDrawable mbg = new GradientDrawable();
-        mbg.setCornerRadius(dp(10));
-        mbg.setColor(BG);
-        mbg.setStroke(dp(1), STROKE);
+        mbg.setCornerRadius(dp(ShadeTheme.RADIUS_M));
+        mbg.setColor(SURFACE_ALT);
+        mbg.setStroke(dp(1), SURFACE);
         modeRow.setBackground(mbg);
 
         modeFunnelSeg = modeSegment(getString(R.string.mode_public_funnel));
@@ -801,30 +777,27 @@ public class MainActivity extends Activity {
         modeTailnetSeg.setOnClickListener(v -> switchMode(Prefs.MODE_TAILNET));
         modeRow.addView(modeFunnelSeg, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        mlp.leftMargin = dp(4);
+        mlp.leftMargin = dp(ShadeTheme.SPACE_2XS);
         modeRow.addView(modeTailnetSeg, mlp);
         netCard.addView(modeRow, topMargin(12));
 
         TextView modeHint = text(getString(R.string.settings_network_mode_hint), 12, TEXT_DIM, false);
         modeHint.setLineSpacing(dp(2), 1f);
         netCard.addView(modeHint, topMargin(8));
-        Button diagnostics = button(getString(R.string.diag_title), false);
-        diagnostics.setOnClickListener(v -> showDiagnostics());
-        netCard.addView(diagnostics, topMargin(12));
 
         addDivider(netCard, 16);
-        netCard.addView(text(getString(R.string.settings_hostname_label), 13, TEXT_DIM, true), topMargin(14));
+        netCard.addView(text(getString(R.string.settings_hostname_label), 13, TEXT_DIM, true), topMargin(ShadeTheme.SPACE_L));
 
         SharedPreferences sp = getSharedPreferences(Prefs.PREFS, MODE_PRIVATE);
         hostInput = field(sp.getString(Prefs.KEY_HOSTNAME, Prefs.DEFAULT_HOSTNAME), "",
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI
                         | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        Button saveHost = button(getString(R.string.action_save_and_restart), false);
+        Button saveHost = button(getString(R.string.action_save_and_restart), true);
         saveHost.setOnClickListener(v -> saveHostname());
 
         LinearLayout hostRow = new LinearLayout(this);
         hostRow.setGravity(Gravity.CENTER_VERTICAL);
-        hostRow.addView(hostInput, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        hostRow.addView(hostInput, new LinearLayout.LayoutParams(0, dp(ShadeTheme.HEIGHT_M), 1f));
         LinearLayout.LayoutParams hlp = wrap();
         hlp.leftMargin = dp(8);
         hostRow.addView(saveHost, hlp);
@@ -836,7 +809,7 @@ public class MainActivity extends Activity {
         Button resetTailscale = dangerButton(getString(R.string.action_reset));
         resetTailscale.setOnClickListener(v -> confirmResetTailscale());
         netCard.addView(settingRow(getString(R.string.settings_reset_tailscale_title), resetDesc, resetTailscale),
-                topMargin(14));
+                topMargin(ShadeTheme.SPACE_L));
         container.addView(netCard);
 
         LinearLayout displayCard = card();
@@ -845,23 +818,14 @@ public class MainActivity extends Activity {
         keepDesc.setLineSpacing(dp(2), 1f);
         Switch keepScreen = new Switch(this);
         int[][] states = {{android.R.attr.state_checked}, {}};
-        keepScreen.setThumbTintList(new ColorStateList(states, new int[] {GREEN, GRAY}));
-        keepScreen.setTrackTintList(new ColorStateList(states, new int[] {withAlpha(GREEN, 0x66), BUTTON_STROKE}));
+        keepScreen.setThumbTintList(new ColorStateList(states, new int[] {BG, BG}));
+        keepScreen.setTrackTintList(new ColorStateList(states, new int[] {TEXT, SURFACE_ALT}));
         keepScreen.setMinHeight(dp(48));
         keepScreen.setContentDescription(keepTitle);
         keepScreen.setChecked(Prefs.keepScreenOn(this));
         keepScreen.setOnCheckedChangeListener((v, on) -> Prefs.setKeepScreenOn(this, on));
-        displayCard.addView(text(getString(R.string.settings_display_title), 16, TEXT, true));
-        displayCard.addView(settingRow(keepTitle, keepDesc, keepScreen), topMargin(14));
-        if (Build.VERSION.SDK_INT >= 33) {
-            addDivider(displayCard, 16);
-            TextView detail = text(getString(R.string.black_screen_detail), 12, TEXT_DIM, false);
-            detail.setLineSpacing(dp(2), 1f);
-            Button start = button(getString(R.string.black_screen_start), false);
-            start.setOnClickListener(v -> startBlackScreen());
-            displayCard.addView(settingRow(getString(R.string.black_screen_title), detail, start), topMargin(14));
-        }
-        container.addView(displayCard, topMargin(14));
+        displayCard.addView(settingRow(keepTitle, keepDesc, keepScreen));
+        container.addView(displayCard, topMargin(ShadeTheme.SPACE_L));
 
         // 2) Notification Webhook Card
         LinearLayout hookCard = card();
@@ -878,7 +842,7 @@ public class MainActivity extends Activity {
         hookDesc.setLineSpacing(dp(2), 1f);
         hookCard.addView(hookDesc, topMargin(4));
 
-        hookCard.addView(text(getString(R.string.settings_webhook_url_label), 13, TEXT_DIM, true), topMargin(14));
+        hookCard.addView(text(getString(R.string.settings_webhook_url_label), 13, TEXT_DIM, true), topMargin(ShadeTheme.SPACE_L));
         // Visible-password keeps the URL readable here while PhoneAccessibilityService
         // treats it as a password field and never reads it back to remote clients.
         webhookUrlInput = field(Prefs.webhookUrl(this), getString(R.string.settings_webhook_url_hint),
@@ -899,19 +863,18 @@ public class MainActivity extends Activity {
         hookCard.addView(text(getString(R.string.settings_webhook_packages_desc), 12, TEXT_DIM, false),
                 topMargin(6));
 
-        Button saveHook = button(getString(R.string.action_save), false);
+        Button saveHook = button(getString(R.string.action_save), true);
         saveHook.setOnClickListener(v -> saveWebhook(true));
         webhookTestButton = button(getString(R.string.action_send_test), false);
         webhookTestButton.setOnClickListener(v -> sendTestWebhook());
-        hookCard.addView(buttonRow(saveHook, webhookTestButton), topMargin(14));
+        hookCard.addView(buttonRow(saveHook, webhookTestButton), topMargin(ShadeTheme.SPACE_L));
 
         webhookStatus = text("", 12, TEXT_DIM, false);
         webhookStatus.setLineSpacing(dp(2), 1f);
         hookCard.addView(webhookStatus, topMargin(10));
-        container.addView(hookCard, topMargin(14));
+        container.addView(hookCard, topMargin(ShadeTheme.SPACE_L));
 
-        container.addView(buildScriptsCard(), topMargin(14));
-        container.addView(buildUpdatesCard(), topMargin(14));
+        container.addView(buildScriptsCard(), topMargin(ShadeTheme.SPACE_L));
 
         // 3) System Checks Card (collapsible)
         LinearLayout checksCard = card();
@@ -947,57 +910,12 @@ public class MainActivity extends Activity {
             checksListBox.addView(settingsSteps[i].view, topMargin(10));
         }
         checksCard.addView(checksListBox);
-        container.addView(checksCard, topMargin(14));
+        container.addView(checksCard, topMargin(ShadeTheme.SPACE_L));
 
         // 4) Version & security footer
-        TextView footer = text(getString(R.string.settings_footer, appVersionName()),
-                12, HINT, false);
-        footer.setGravity(Gravity.CENTER_HORIZONTAL);
-        container.addView(footer, topMargin(20));
+        // No bottom/footer text (PodShell law, all pods).
 
         return container;
-    }
-
-    private LinearLayout buildUpdatesCard() {
-        LinearLayout card = card();
-        card.addView(text(getString(R.string.settings_updates_title), 16, TEXT, true));
-
-        updateStatus = text("", 12, TEXT_DIM, false);
-        updateStatus.setLineSpacing(dp(2), 1f);
-        updateStatusButton = button(getString(R.string.action_check_now), false);
-        card.addView(settingRow(getString(R.string.update_version_label), updateStatus, updateStatusButton),
-                topMargin(14));
-
-        // Shown only while the permission is missing. An agent's update needs it
-        // in advance: nobody may be there to give it then.
-        TextView permissionDesc = text(getString(R.string.update_permission_desc), 12, TEXT_DIM, false);
-        permissionDesc.setLineSpacing(dp(2), 1f);
-        Button allow = button(getString(R.string.action_allow), false);
-        allow.setOnClickListener(v -> openInstallPermission());
-        updatePermissionRow = settingRow(getString(R.string.update_permission_title), permissionDesc, allow);
-        card.addView(updatePermissionRow, topMargin(14));
-
-        addDivider(card, 14);
-        card.addView(switchRow(R.string.update_checks_title, R.string.update_checks_desc,
-                Prefs.updateChecksEnabled(this), on -> Prefs.setUpdateChecks(this, on)), topMargin(14));
-        addDivider(card, 14);
-        card.addView(switchRow(R.string.update_agents_title, R.string.update_agents_desc,
-                Prefs.agentUpdatesEnabled(this), on -> Prefs.setAgentUpdates(this, on)), topMargin(14));
-        return card;
-    }
-
-    private View switchRow(int title, int desc, boolean checked, Consumer<Boolean> changed) {
-        TextView detail = text(getString(desc), 12, TEXT_DIM, false);
-        detail.setLineSpacing(dp(2), 1f);
-        Switch toggle = new Switch(this);
-        int[][] states = {{android.R.attr.state_checked}, {}};
-        toggle.setThumbTintList(new ColorStateList(states, new int[] {GREEN, GRAY}));
-        toggle.setTrackTintList(new ColorStateList(states, new int[] {withAlpha(GREEN, 0x66), BUTTON_STROKE}));
-        toggle.setMinHeight(dp(48));
-        toggle.setContentDescription(getString(title));
-        toggle.setChecked(checked);
-        toggle.setOnCheckedChangeListener((v, on) -> changed.accept(on));
-        return settingRow(getString(title), detail, toggle);
     }
 
     private View buildRestrictedHint() {
@@ -1043,9 +961,7 @@ public class MainActivity extends Activity {
 
         in.notifOk = notificationsAllowed();
         in.accessOk = PhoneAccessibilityService.instance != null;
-        in.accessUnbound = !in.accessOk && Boolean.TRUE.equals(AccessibilityMonitor.configured(this));
         in.listenerOk = NotificationBridgeService.instance != null;
-        in.listenerGranted = NotificationBridgeService.isGranted(this);
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         in.batteryOk = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
         BridgeService.refreshPowerAndDataState(this);
@@ -1063,16 +979,12 @@ public class MainActivity extends Activity {
         in.overlayOn = Prefs.showOverlayEnabled(this);
         in.webhookConfigured = !Prefs.webhookUrl(this).isEmpty();
         in.webhookTesting = webhookTesting;
-        in.appVersion = Updater.currentVersion(this);
-        in.updateBlocker = Updater.blocker(this, false);
-        in.updateCheckedTime = in.st.updateCheckedAt > 0L ? formatDateTime(in.st.updateCheckedAt) : "";
         in.strings = AndroidStrings.of(this);
         return in;
     }
 
     /** Draws what {@link MainUi} worked out. */
     private void render(MainUi ui) {
-        endTakeControl.setVisibility(ui.st.takeBlocked || TakeControl.blocked(this) ? View.VISIBLE : View.GONE);
         setupContainer.setVisibility(ui.showFirstRunSetup ? View.VISIBLE : View.GONE);
         homeContainer.setVisibility(ui.activeTab == TAB_HOME && !ui.showFirstRunSetup ? View.VISIBLE : View.GONE);
         settingsContainer.setVisibility(ui.activeTab == TAB_SETTINGS ? View.VISIBLE : View.GONE);
@@ -1092,14 +1004,12 @@ public class MainActivity extends Activity {
                 getString(R.string.setup_step_notifications_action), true, this::requestNotifications, null, null);
         bindStep(setupSteps[1], ui.accessOk ? DONE : TODO, ui.activeSetupIdx == 1,
                 getString(R.string.setup_step_accessibility_title),
-                getString(ui.accessUnbound ? R.string.accessibility_unbound_desc : R.string.setup_step_accessibility_desc),
+                getString(R.string.setup_step_accessibility_desc),
                 getString(R.string.setup_step_accessibility_action), true,
                 () -> open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), null), null, null);
         bindStep(setupSteps[2], ui.listenerOk ? DONE : TODO, ui.activeSetupIdx == 2,
                 getString(R.string.setup_step_notification_access_title),
-                getString(ui.listenerGranted && !ui.listenerOk
-                        ? R.string.setup_step_notification_access_unbound_desc
-                        : R.string.setup_step_notification_access_desc),
+                getString(R.string.setup_step_notification_access_desc),
                 getString(R.string.setup_step_notification_access_action), true,
                 () -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), null), null, null);
         bindStep(setupSteps[3], ui.batteryOk ? DONE : TODO, ui.activeSetupIdx == 3,
@@ -1117,7 +1027,10 @@ public class MainActivity extends Activity {
         statusTitle.setTextColor(textOf(ui.titleTone));
         setText(statusTitle, ui.statusTitle);
         setText(statusDetail, ui.statusDetail);
-        bindStatusAction(ui);
+        setText(statusActionBtn, ui.statusAction);
+        styleButton(statusActionBtn, ui.statusPrimary);
+        Runnable statusRun = runner(ui.statusRun);
+        statusActionBtn.setOnClickListener(v -> statusRun.run());
 
         // Home warning banner when a permission drops, Tailscale key expiry is
         // close, or Android killed the app.
@@ -1131,15 +1044,6 @@ public class MainActivity extends Activity {
         } else {
             warningBanner.setVisibility(View.GONE);
             renderMissingChecks(null);
-        }
-
-        updateCard.setVisibility(ui.updateVisible ? View.VISIBLE : View.GONE);
-        if (ui.updateVisible) {
-            setText(updateTitle, ui.updateTitle);
-            setText(updateDetail, ui.updateDetail);
-            updateDetail.setTextColor(textOf(ui.updateDetailTone));
-            updateButton.setVisibility(ui.updateAction != null ? View.VISIBLE : View.GONE);
-            if (ui.updateAction != null) bindButton(updateButton, ui.updateAction, ui.updateRun);
         }
 
         // Home Connect & Access cards
@@ -1166,17 +1070,14 @@ public class MainActivity extends Activity {
         setText(clientsText, ui.clientsText);
         setEnabled(revokeButton, ui.canRevoke);
         renderClientsList(ui.clientList);
-        setText(activityText, ui.st.activityLastAt <= 0L ? getString(R.string.activity_desc)
-                : getString(R.string.activity_last, formatDateTime(ui.st.activityLastAt), ui.st.activityLastClient));
         if (guardSwitch.isChecked() != ui.guardOn) {
             guardSwitch.setChecked(ui.guardOn);
         }
-        setText(guardAppsText, guardAppsSummary());
         if (overlaySwitch.isChecked() != ui.overlayOn) {
             overlaySwitch.setChecked(ui.overlayOn);
         }
         if (legacyScreenshotButton != null) {
-            BridgeState bs = ui.st;
+            BridgeState bs = BridgeState.get();
             if (bs.legacyScreenshotReady) {
                 setText(legacyScreenshotButton, getString(R.string.legacy_screenshot_enabled));
                 setEnabled(legacyScreenshotButton, false);
@@ -1185,8 +1086,7 @@ public class MainActivity extends Activity {
                 setEnabled(legacyScreenshotButton, false);
             } else {
                 setText(legacyScreenshotButton, getString(R.string.legacy_screenshot_enable));
-                // Paused: consent would only be refused after the dialog.
-                setEnabled(legacyScreenshotButton, !ui.paused);
+                setEnabled(legacyScreenshotButton, true);
             }
         }
 
@@ -1200,11 +1100,6 @@ public class MainActivity extends Activity {
         webhookStatus.setTextColor(textOf(ui.webhookLineTone));
         setEnabled(webhookTestButton, ui.webhookTestEnabled);
 
-        setText(updateStatus, ui.updateStatus);
-        updateStatus.setTextColor(textOf(ui.updateStatusTone));
-        bindButton(updateStatusButton, ui.updateStatusAction, ui.updateStatusRun);
-        updatePermissionRow.setVisibility(ui.updatePermissionMissing ? View.VISIBLE : View.GONE);
-
         checksListBox.setVisibility(ui.showChecks ? View.VISIBLE : View.GONE);
         setText(checksSummaryText, ui.checksSummary);
         checksSummaryText.setTextColor(textOf(ui.checksTone));
@@ -1216,14 +1111,12 @@ public class MainActivity extends Activity {
                 getString(R.string.action_allow), false, this::requestNotifications, null, null);
         bindStep(settingsSteps[1], ui.accessOk ? DONE : TODO, !ui.accessOk,
                 getString(R.string.setup_step_accessibility_title),
-                getString(ui.accessUnbound ? R.string.accessibility_unbound_desc : R.string.checks_accessibility_desc),
+                getString(R.string.checks_accessibility_desc),
                 getString(R.string.action_open_settings), false,
                 () -> open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), null), null, null);
         bindStep(settingsSteps[2], ui.listenerOk ? DONE : TODO, !ui.listenerOk,
                 getString(R.string.setup_step_notification_access_title),
-                getString(ui.listenerGranted && !ui.listenerOk
-                        ? R.string.setup_step_notification_access_unbound_desc
-                        : R.string.checks_notification_access_desc),
+                getString(R.string.checks_notification_access_desc),
                 getString(R.string.action_open_settings), false,
                 () -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), null), null, null);
         bindStep(settingsSteps[3], ui.batteryOk ? DONE : TODO, !ui.batteryOk,
@@ -1233,44 +1126,6 @@ public class MainActivity extends Activity {
         bindStep(settingsSteps[4], ui.tsState, !ui.live,
                 ui.tsTitle, ui.tsDesc, ui.tsAction, ui.tsPrimary, tsRun, ui.tsSubDone, ui.tsSubProgress);
         renderScripts(ui.st);
-        renderDiagnostics(ui.st);
-    }
-
-    /** Gives a button its label and what a tap does; without an action it stays visible but off. */
-    private void bindButton(Button button, String label, MainUi.Action action) {
-        Runnable run = runner(action);
-        setText(button, label);
-        setEnabled(button, run != null);
-        button.setOnClickListener(run == null ? null : v -> run.run());
-    }
-
-    private void bindStatusAction(MainUi ui) {
-        MainUi.Action next = ui.statusRun;
-        if (statusButtonAction != null && statusButtonAction.act == next.act
-                && TextUtils.equals(statusButtonAction.url, next.url)) {
-            setText(statusActionBtn, ui.statusAction);
-            styleButton(statusActionBtn, ui.statusPrimary);
-            return;
-        }
-
-        // A refresh can land between touch-down and the click. Never give an
-        // existing touch target a different action, especially Pause → Resume.
-        if (statusActionBtn != null) {
-            statusActionBtn.setOnClickListener(null);
-            statusActionBtn.cancelPendingInputEvents();
-            statusBanner.removeView(statusActionBtn);
-        }
-        statusButtonAction = next;
-        statusActionBtn = button(ui.statusAction, ui.statusPrimary);
-        Runnable run = runner(next);
-        statusActionBtn.setOnClickListener(v -> run.run());
-        // A touch that began before this button existed was aimed at the old one. It can still
-        // be delivered after the swap, onto the same spot, so it never reaches the new action.
-        final long placedAt = android.os.SystemClock.uptimeMillis();
-        statusActionBtn.setOnTouchListener((v, e) -> e.getDownTime() < placedAt);
-        LinearLayout.LayoutParams lp = wrap();
-        lp.leftMargin = dp(12);
-        statusBanner.addView(statusActionBtn, lp);
     }
 
     /** What a tap on a button {@link MainUi} described does. Null when there is nothing to tap. */
@@ -1278,10 +1133,8 @@ public class MainActivity extends Activity {
         if (action == null) return null;
         String url = action.url;
         switch (action.act) {
-            case PAUSE:
-                return () -> setPaused(true);
-            case RESUME:
-                return () -> setPaused(false);
+            case TOGGLE_PAUSE:
+                return this::togglePause;
             case OPEN_TAILSCALE:
                 return () -> openTailscale(url);
             case OPEN_WEB:
@@ -1312,21 +1165,12 @@ public class MainActivity extends Activity {
                     BridgeService.dismissBackgroundKillNotice(this);
                     updateUi();
                 };
-            case CHECK_UPDATE:
-                return () -> {
-                    Updater.checkNow(this);
-                    updateUi();
-                };
-            case START_UPDATE:
-                return this::startUpdate;
-            case CONTINUE_UPDATE:
-                return Updater::showConfirmation;
             default:
                 throw new IllegalStateException("No handler for " + action.act);
         }
     }
 
-    private static int textOf(MainUi.Tone tone) {
+    private int textOf(MainUi.Tone tone) {
         switch (tone) {
             case GREEN:
                 return GREEN_TEXT;
@@ -1339,7 +1183,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private static int surfaceOf(MainUi.Tone tone) {
+    private int surfaceOf(MainUi.Tone tone) {
         switch (tone) {
             case GREEN:
                 return GREEN_SURFACE;
@@ -1350,7 +1194,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private static int strokeOf(MainUi.Tone tone) {
+    private int strokeOf(MainUi.Tone tone) {
         switch (tone) {
             case GREEN:
                 return GREEN_STROKE;
@@ -1377,8 +1221,12 @@ public class MainActivity extends Activity {
     }
 
     private String appVersionName() {
-        String v = Updater.currentVersion(this);
-        return v.isEmpty() ? "0.13.0" : v;
+        try {
+            String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            return TextUtils.isEmpty(v) ? "0.7.8" : v;
+        } catch (Exception e) {
+            return "0.7.8";
+        }
     }
 
     // ---- Actions ----------------------------------------------------------
@@ -1413,43 +1261,8 @@ public class MainActivity extends Activity {
                 new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
     }
 
-    private void startUpdate() {
-        if (UpdateRules.PERMISSION_MISSING.equals(Updater.blocker(this, false))) {
-            updatePermissionDialog = new AlertDialog.Builder(this)
-                    .setTitle(R.string.update_permission_title)
-                    .setMessage(R.string.dialog_update_permission_message)
-                    .setNegativeButton(R.string.action_cancel, null)
-                    .setPositiveButton(R.string.action_open_settings, (d, which) -> openInstallPermission())
-                    .show();
-            return;
-        }
-        try {
-            Updater.start(this);
-        } catch (BridgeException e) {
-            // One is running already, or the release is gone; the card says which.
-        }
-        updateUi();
-    }
-
-    private void openInstallPermission() {
-        open(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri()),
-                new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri()));
-    }
-
-    private void startBlackScreen() {
-        PhoneAccessibilityService ax = PhoneAccessibilityService.instance;
-        if (ax == null || !ax.startBlackScreen()) {
-            Toast.makeText(this, R.string.black_screen_unavailable, Toast.LENGTH_LONG).show();
-            return;
-        }
-        // Return to the previous app. DroidPod's own UI must remain protected.
-        if (!moveTaskToBack(true)) {
-            ax.dismissBlackScreen(ax.blackScreen);
-            Toast.makeText(this, R.string.black_screen_unavailable, Toast.LENGTH_LONG).show();
-        }
-    }
-
-    private void setPaused(boolean pause) {
+    private void togglePause() {
+        boolean pause = !Prefs.isPaused(this);
         BridgeService.setPaused(this, pause);
         updateUi();
         Toast.makeText(this, pause ? R.string.toast_paused : R.string.toast_resumed, Toast.LENGTH_SHORT).show();
@@ -1509,7 +1322,7 @@ public class MainActivity extends Activity {
     }
 
     private void confirmResetTailscale() {
-        askDanger(new AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle(R.string.dialog_reset_tailscale_title)
                 .setMessage(R.string.dialog_reset_tailscale_message)
                 .setNegativeButton(R.string.action_cancel, null)
@@ -1519,7 +1332,8 @@ public class MainActivity extends Activity {
                     Toast.makeText(this, started
                             ? R.string.toast_tailscale_resetting
                             : R.string.toast_tailscale_reset_failed, Toast.LENGTH_LONG).show();
-                }));
+                })
+                .show();
     }
 
     private void renderClientsList(List<BridgeState.ConnectedClient> clients) {
@@ -1590,15 +1404,12 @@ public class MainActivity extends Activity {
     private String formatClientMeta(BridgeState.ConnectedClient c) {
         String id = shortClientId(c.clientId);
         if (c.createdAt <= 0L) return id;
-        return getString(R.string.clients_paired_meta, formatDateTime(c.createdAt * 1000L), id);
-    }
-
-    private String formatDateTime(long unixMs) {
         Locale locale = getResources().getConfiguration().getLocales().get(0);
         String pattern = Locale.ENGLISH.getLanguage().equals(locale.getLanguage())
                 ? "MMM d, HH:mm"
                 : android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMdHm");
-        return new SimpleDateFormat(pattern, locale).format(new Date(unixMs));
+        String date = new SimpleDateFormat(pattern, locale).format(new Date(c.createdAt * 1000L));
+        return getString(R.string.clients_paired_meta, date, id);
     }
 
     private static String shortClientId(String id) {
@@ -1607,11 +1418,12 @@ public class MainActivity extends Activity {
     }
 
     private void confirmRevokeClient(BridgeState.ConnectedClient c) {
-        askDanger(new AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.dialog_revoke_client_title, c.clientName))
                 .setMessage(R.string.dialog_revoke_client_message)
                 .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(R.string.action_revoke, (dialog, which) -> revokeClient(c)));
+                .setPositiveButton(R.string.action_revoke, (dialog, which) -> revokeClient(c))
+                .show();
     }
 
     private void revokeClient(BridgeState.ConnectedClient c) {
@@ -1635,434 +1447,6 @@ public class MainActivity extends Activity {
                 updateUi();
             });
         }, "droidpod-revoke-one").start();
-    }
-
-    // ---- Protected apps -----------------------------------------------------
-
-    private String guardAppsSummary() {
-        SensitiveApps list = Prefs.sensitiveApps(this);
-        int entries = list.added().size();
-        if (entries == 0) return getString(R.string.guard_apps_empty);
-        String summary = getString(R.string.guard_apps_count, entries);
-        int exceptions = list.allowed().size();
-        return exceptions == 0 ? summary : summary + " · " + getString(R.string.guard_apps_exceptions, exceptions);
-    }
-
-    /** Opens the list of apps to protect. A tap on a row counts at once; there is nothing to save. */
-    private void showGuardApps() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(0, dp(8), 0, 0);
-        // As tall as the screen allows from the start: neither the loading nor a short result makes it jump.
-        box.setMinimumHeight(getResources().getDisplayMetrics().heightPixels);
-        EditText search = field("", getString(R.string.guard_apps_search_hint),
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        search.setTypeface(Typeface.DEFAULT);
-        search.setEnabled(false);
-        LinearLayout.LayoutParams slp = fieldParams();
-        slp.leftMargin = dp(24);
-        slp.rightMargin = dp(24);
-        slp.bottomMargin = dp(6);
-        box.addView(search, slp);
-        TextView message = text(getString(R.string.activity_loading), 14, TEXT_DIM, false);
-        message.setPadding(dp(24), dp(10), dp(24), dp(16));
-        box.addView(message);
-        ListView list = new ListView(this);
-        list.setDivider(null);
-        // A hairline where rows go on under the search field or the button.
-        list.setScrollIndicators(View.SCROLL_INDICATOR_TOP | View.SCROLL_INDICATOR_BOTTOM);
-        list.setVisibility(View.GONE);
-        box.addView(list);
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.guard_apps_title)
-                .setView(box)
-                .setPositiveButton(R.string.action_close, null)
-                .create();
-        // The keyboard comes up for a search, not before one is wanted.
-        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
-                | (Build.VERSION.SDK_INT >= 30 ? WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-                        : WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE));
-        dialog.show();
-        if (Build.VERSION.SDK_INT >= 30) endAboveKeyboard(dialog.getWindow());
-        guardAppsDialog = dialog;
-        // A closed dialog must not stay behind with all the icons it read.
-        dialog.setOnDismissListener(d -> {
-            if (list.getAdapter() != null) ((GuardAppAdapter) list.getAdapter()).close();
-            if (guardAppsDialog == d) guardAppsDialog = null;
-        });
-        new Thread(() -> {
-            GuardAppList apps = GuardAppList.load(this);
-            runOnUiThread(() -> {
-                if (!dialog.isShowing()) return;
-                GuardAppAdapter rows = new GuardAppAdapter(apps, list);
-                list.setAdapter(rows);
-                list.setOnItemClickListener((parent, v, position, id) -> {
-                    GuardAppList.Row row = rows.getItem(position);
-                    apps.refresh(this);
-                    rows.notifyDataSetChanged();
-                    if (!rows.isEnabled(position)) return;
-                    switchGuardApp(row, () -> {
-                        apps.keep(row);
-                        rows.notifyDataSetChanged();
-                    });
-                });
-                message.setText(R.string.guard_apps_none_found);
-                Runnable find = () -> {
-                    rows.show(apps.find(search.getText().toString()));
-                    message.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
-                    list.setVisibility(rows.isEmpty() ? View.GONE : View.VISIBLE);
-                };
-                search.addTextChangedListener(new TextWatcher() {
-                    @Override
-                    public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
-                    @Override
-                    public void onTextChanged(CharSequence s, int start, int before, int count) {}
-
-                    @Override
-                    public void afterTextChanged(Editable s) {
-                        find.run();
-                    }
-                });
-                search.setEnabled(true);
-                find.run();
-            });
-        }, "droidpod-guard-apps").start();
-    }
-
-    /**
-     * Lets a tall dialog end where the keyboard starts. Not left to SOFT_INPUT_ADJUST_RESIZE: that makes
-     * the window shorter but leaves what is in it as tall as before, with the buttons under the keyboard
-     * (seen on Android 17).
-     */
-    @TargetApi(30)
-    private static void endAboveKeyboard(Window window) {
-        View decor = window.getDecorView();
-        Drawable card = decor.getBackground();
-        int[] shown = {0};
-        decor.setOnApplyWindowInsetsListener((v, insets) -> {
-            int keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom;
-            if (keyboard != shown[0]) {
-                shown[0] = keyboard;
-                window.setBackgroundDrawable(new InsetDrawable(card, 0, 0, 0, keyboard));
-            }
-            return v.onApplyWindowInsets(insets);
-        });
-    }
-
-    private void switchGuardApp(GuardAppList.Row row, Runnable changed) {
-        SensitiveApps list = Prefs.sensitiveApps(this);
-        boolean on = list.has(row.entry);
-        saveGuardApps(on ? list.unprotect(row.entry) : list.protect(row.entry), changed);
-    }
-
-    private void saveGuardApps(SensitiveApps list, Runnable changed) {
-        Prefs.saveSensitiveApps(this, list);
-        changed.run();
-        updateUi();
-    }
-
-    private final class GuardAppAdapter extends ArrayAdapter<GuardAppList.Row> {
-        private final GuardAppList apps;
-        private final ListView list;
-        /** Package -> icon, null while it is being read. Only the rows that come into view are asked for. */
-        private final Map<String, Bitmap> icons = new HashMap<>();
-        private final ExecutorService iconReader = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
-                new LinkedBlockingQueue<>(), r -> new Thread(r, "droidpod-guard-icons"),
-                new ThreadPoolExecutor.DiscardPolicy());
-
-        GuardAppAdapter(GuardAppList apps, ListView list) {
-            super(MainActivity.this, 0, new ArrayList<>());
-            this.apps = apps;
-            this.list = list;
-        }
-
-        /** The dialog is gone; icons that were not read yet are not needed. */
-        void close() {
-            iconReader.shutdownNow();
-        }
-
-        /** Puts the icon of entry into its place, or a plain tile: with a star for a prefix, empty until the icon is read. */
-        private void showIcon(TextView place, String entry) {
-            boolean prefix = SensitiveApps.isPrefix(entry);
-            Bitmap icon = icons.get(entry);
-            place.setTag(entry);
-            place.setText(prefix ? "*" : "");
-            if (icon != null) {
-                place.setBackground(new BitmapDrawable(getResources(), icon));
-                return;
-            }
-            GradientDrawable tile = new GradientDrawable();
-            tile.setCornerRadius(dp(8));
-            tile.setColor(BUTTON);
-            place.setBackground(tile);
-            if (prefix || icons.containsKey(entry)) return;
-            icons.put(entry, null);
-            iconReader.execute(() -> {
-                Bitmap read = GuardAppList.icon(MainActivity.this, entry, dp(36));
-                runOnUiThread(() -> {
-                    icons.put(entry, read);
-                    // Not notifyDataSetChanged: it would swallow a tap that is under way.
-                    for (int i = 0; i < list.getChildCount(); i++) {
-                        TextView shown = (TextView) ((ViewGroup) list.getChildAt(i)).getChildAt(0);
-                        if (entry.equals(shown.getTag())) showIcon(shown, entry);
-                    }
-                });
-            });
-        }
-
-        void show(List<GuardAppList.Row> rows) {
-            setNotifyOnChange(false);
-            clear();
-            addAll(rows);
-            notifyDataSetChanged();
-        }
-
-        @Override
-        public boolean areAllItemsEnabled() {
-            return false;
-        }
-
-        /** What is on already can always be switched off, so nobody is stuck with an entry. */
-        @Override
-        public boolean isEnabled(int position) {
-            String entry = getItem(position).entry;
-            return Prefs.sensitiveApps(MainActivity.this).has(entry) || apps.refusedFor(entry) == null;
-        }
-
-        @Override
-        public View getView(int position, View reuse, ViewGroup parent) {
-            LinearLayout row = (LinearLayout) reuse;
-            if (row == null) {
-                row = new LinearLayout(MainActivity.this);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(dp(24), dp(10), dp(20), dp(10));
-                row.setMinimumHeight(dp(56));
-                TextView icon = text("", 18, TEXT_DIM, true);
-                icon.setGravity(Gravity.CENTER);
-                icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(36), dp(36));
-                ilp.rightMargin = dp(14);
-                row.addView(icon, ilp);
-                LinearLayout col = new LinearLayout(MainActivity.this);
-                col.setOrientation(LinearLayout.VERTICAL);
-                col.addView(text("", 14, TEXT, true));
-                col.addView(text("", 12, TEXT_DIM, false), topMargin(2));
-                row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                CheckBox box = new CheckBox(MainActivity.this);
-                box.setButtonTintList(new ColorStateList(
-                        new int[][] {{android.R.attr.state_checked}, {}}, new int[] {GREEN, GRAY}));
-                // The row takes the tap.
-                box.setClickable(false);
-                box.setFocusable(false);
-                LinearLayout.LayoutParams blp = wrap();
-                blp.leftMargin = dp(12);
-                row.addView(box, blp);
-            }
-            GuardAppList.Row item = getItem(position);
-            boolean on = Prefs.sensitiveApps(MainActivity.this).has(item.entry);
-            TextView icon = (TextView) row.getChildAt(0);
-            showIcon(icon, item.entry);
-            LinearLayout col = (LinearLayout) row.getChildAt(1);
-            ((TextView) col.getChildAt(0)).setText(item.title());
-            String refusedFor = on ? null : apps.refusedFor(item.entry);
-            TextView detail = (TextView) col.getChildAt(1);
-            detail.setText(refusedFor != null ? getString(R.string.guard_apps_refused, refusedFor) : detail(item));
-            // A long package name loses its middle; the reason a row is off is never cut.
-            detail.setMaxLines(refusedFor != null ? Integer.MAX_VALUE : 1);
-            detail.setEllipsize(refusedFor != null ? null : TextUtils.TruncateAt.MIDDLE);
-            CheckBox check = (CheckBox) row.getChildAt(2);
-            check.setChecked(on);
-            // A row taken over from another app must not play that app's change.
-            if (!item.entry.equals(row.getTag())) check.jumpDrawablesToCurrentState();
-            row.setTag(item.entry);
-            // The line that says why a row is off has to stay readable.
-            boolean enabled = isEnabled(position);
-            row.setEnabled(enabled);
-            icon.setAlpha(enabled ? 1f : 0.4f);
-            col.getChildAt(0).setAlpha(enabled ? 1f : 0.4f);
-            check.setAlpha(enabled ? 1f : 0.4f);
-            return row;
-        }
-
-        private String detail(GuardAppList.Row item) {
-            if (item.label != null) return item.entry;
-            int n = apps.installedUnder(item.entry);
-            return n == 0 ? getString(R.string.guard_apps_not_installed)
-                    : getResources().getQuantityString(R.plurals.guard_apps_covers, n, n);
-        }
-    }
-
-    // ---- Connection diagnostics ---------------------------------------------
-
-    private void showDiagnostics() {
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout content = new LinearLayout(this);
-        content.setId(R.id.connection_diagnostics);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(22), dp(8), dp(22), dp(16));
-        scroll.addView(content);
-        boolean funnel = Prefs.MODE_FUNNEL.equals(Prefs.networkMode(this));
-        content.addView(text(getString(funnel ? R.string.diag_note : R.string.diag_private), 13, TEXT_DIM, false));
-        checkFunnel = button(getString(R.string.diag_check), false);
-        checkFunnel.setVisibility(funnel ? View.VISIBLE : View.GONE);
-        content.addView(checkFunnel, topMargin(12));
-        Button copyReport = button(getString(R.string.diag_copy), true);
-        content.addView(copyReport, topMargin(8));
-        diagnosticsReport = text("", 13, TEXT, false);
-        diagnosticsReport.setId(R.id.connection_diagnostics);
-        diagnosticsReport.setLineSpacing(dp(3), 1f);
-        content.addView(diagnosticsReport, topMargin(16));
-        copyReport.setOnClickListener(v -> copy(getString(R.string.diag_title), diagnosticsText, true));
-        checkFunnel.setOnClickListener(v -> {
-            BridgeState s = BridgeState.get();
-            if (checkingFunnel || !Diagnostics.canCheck(this, s)) return;
-            checkingFunnel = true;
-            renderDiagnostics(s);
-            Context app = getApplicationContext();
-            new Thread(() -> {
-                try {
-                    Diagnostics.check(app, s.childStartedAt);
-                } finally {
-                    ControlClient.pollControl(app);
-                    handler.post(() -> {
-                        checkingFunnel = false;
-                        renderDiagnostics(BridgeState.get());
-                    });
-                }
-            }, "droidpod-funnel-check").start();
-        });
-        diagnosticsDialog = new AlertDialog.Builder(this).setTitle(R.string.diag_title).setView(scroll)
-                .setPositiveButton(R.string.action_close, null).create();
-        secure(diagnosticsDialog.getWindow());
-        diagnosticsDialog.show();
-        renderDiagnostics(BridgeState.get());
-        ControlClient.pollControl(this);
-    }
-
-    private void renderDiagnostics(BridgeState state) {
-        if (diagnosticsDialog == null || !diagnosticsDialog.isShowing()) return;
-        diagnosticsText = Diagnostics.report(this, state);
-        setText(diagnosticsReport, diagnosticsText);
-        setText(checkFunnel, getString(checkingFunnel ? R.string.diag_checking : R.string.diag_check));
-        setEnabled(checkFunnel, !checkingFunnel && Diagnostics.canCheck(this, state));
-    }
-
-    // ---- Recent activity ----------------------------------------------------
-
-    /** Opens the activity log. It is read from tsfunnel each time, never kept in the app. */
-    private void showActivity() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        // Keeps the list out of what remote clients read; see isOwnerOnlyNode.
-        box.setId(R.id.activity_log);
-        TextView note = text(getString(R.string.activity_note), 12, TEXT_DIM, false);
-        note.setLineSpacing(dp(2), 1f);
-        note.setPadding(dp(24), dp(8), dp(24), dp(10));
-        box.addView(note);
-        TextView message = text(getString(R.string.activity_loading), 14, TEXT, false);
-        message.setPadding(dp(24), dp(10), dp(24), dp(16));
-        box.addView(message);
-        ListView list = new ListView(this);
-        list.setDivider(new ColorDrawable(STROKE));
-        list.setDividerHeight(dp(1));
-        list.setSelector(new ColorDrawable(Color.TRANSPARENT));
-        list.setVisibility(View.GONE);
-        box.addView(list);
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.activity_title)
-                .setView(box)
-                .setPositiveButton(R.string.action_close, null)
-                .setNegativeButton(R.string.action_clear, (d, w) -> confirmClearActivity())
-                .create();
-        if (Build.VERSION.SDK_INT >= 30 && Build.VERSION.SDK_INT < 33) secure(dialog.getWindow());
-        dialog.show();
-        activityDialog = dialog;
-        Button clear = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
-        clear.setEnabled(false);
-        new Thread(() -> {
-            List<ActivityLog.Entry> entries = null;
-            try {
-                entries = ControlClient.activity();
-            } catch (Exception e) {
-                // Told apart from an empty log below.
-            }
-            final List<ActivityLog.Entry> loaded = entries;
-            runOnUiThread(() -> {
-                if (!dialog.isShowing()) return;
-                if (loaded == null || loaded.isEmpty()) {
-                    message.setText(loaded == null ? R.string.toast_script_unreachable : R.string.activity_empty);
-                    return;
-                }
-                message.setVisibility(View.GONE);
-                list.setAdapter(new ActivityAdapter(loaded));
-                list.setVisibility(View.VISIBLE);
-                clear.setEnabled(true);
-            });
-        }, "droidpod-activity").start();
-    }
-
-    private final class ActivityAdapter extends ArrayAdapter<ActivityLog.Entry> {
-        ActivityAdapter(List<ActivityLog.Entry> entries) {
-            super(MainActivity.this, 0, entries);
-        }
-
-        @Override
-        public boolean areAllItemsEnabled() {
-            return false;
-        }
-
-        @Override
-        public boolean isEnabled(int position) {
-            return false;
-        }
-
-        @Override
-        public View getView(int position, View reuse, ViewGroup parent) {
-            LinearLayout row = (LinearLayout) reuse;
-            if (row == null) {
-                row = new LinearLayout(MainActivity.this);
-                row.setOrientation(LinearLayout.VERTICAL);
-                row.setPadding(dp(24), dp(10), dp(24), dp(10));
-                row.addView(text("", 14, TEXT, true));
-                TextView meta = text("", 12, TEXT_DIM, false);
-                meta.setLineSpacing(dp(2), 1f);
-                row.addView(meta, topMargin(2));
-            }
-            ActivityLog.Entry e = getItem(position);
-            ((TextView) row.getChildAt(0)).setText(ActivityLog.title(MainActivity.this, e));
-            TextView meta = (TextView) row.getChildAt(1);
-            meta.setText(ActivityLog.meta(MainActivity.this, e, formatDateTime(e.lastAt)));
-            meta.setTextColor(e.isProblem() ? AMBER_TEXT : TEXT_DIM);
-            return row;
-        }
-    }
-
-    private void confirmClearActivity() {
-        activityDialog = askDanger(new AlertDialog.Builder(this)
-                .setTitle(R.string.dialog_clear_activity_title)
-                .setMessage(R.string.dialog_clear_activity_message)
-                .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(R.string.action_clear, (dialog, which) -> clearActivity()));
-    }
-
-    private void clearActivity() {
-        new Thread(() -> {
-            int message;
-            try {
-                ControlClient.clearActivity();
-                message = R.string.toast_activity_cleared;
-            } catch (Exception e) {
-                message = R.string.toast_activity_clear_failed;
-            }
-            final int toast = message;
-            runOnUiThread(() -> {
-                Toast.makeText(getApplicationContext(), toast, Toast.LENGTH_LONG).show();
-                if (!isDestroyed()) updateUi();
-            });
-        }, "droidpod-activity-clear").start();
     }
 
     // ---- Scripts ------------------------------------------------------------
@@ -2107,10 +1491,6 @@ public class MainActivity extends Activity {
         scriptTempBox.addView(endNow, wrap());
         scriptTempBox.setVisibility(View.GONE);
         card.addView(scriptTempBox, topMargin(10));
-
-        stopScripts = inlineAction(getString(R.string.action_stop_scripts), AMBER_TEXT, true);
-        stopScripts.setOnClickListener(v -> stopRunningScripts());
-        card.addView(stopScripts, topMargin(6));
 
         scriptsEmpty = text(getString(R.string.scripts_empty), 12, HINT, false);
         card.addView(scriptsEmpty, topMargin(12));
@@ -2169,7 +1549,6 @@ public class MainActivity extends Activity {
         setText(scriptPolicyDetail, scriptPolicyLabel(st.scriptPolicy));
         setText(scriptPolicyHint, scriptPolicyHintText(st.scriptPolicy));
         setEnabled(scriptPolicyChange, known);
-        setEnabled(stopScripts, known && !"off".equals(effective));
         scriptTempBox.setVisibility(temp ? View.VISIBLE : View.GONE);
         if (temp) {
             String until = android.text.format.DateFormat.getTimeFormat(this).format(new Date(st.tempPolicyUntil));
@@ -2261,20 +1640,6 @@ public class MainActivity extends Activity {
     }
 
     /** Sets the policy (null keeps it) and/or ends a temporary elevation, off the main thread. */
-    private void stopRunningScripts() {
-        new Thread(() -> {
-            int message;
-            try {
-                message = ControlClient.stopRunningScripts() > 0
-                        ? R.string.toast_scripts_stopping : R.string.toast_no_running_scripts;
-            } catch (Exception e) {
-                message = R.string.toast_script_unreachable;
-            }
-            final int toast = message;
-            runOnUiThread(() -> Toast.makeText(this, toast, Toast.LENGTH_SHORT).show());
-        }, "droidpod-script-stop").start();
-    }
-
     private void setScriptPolicy(String policy, boolean clearTemp) {
         new Thread(() -> {
             String message;
@@ -2364,11 +1729,12 @@ public class MainActivity extends Activity {
     }
 
     private void confirmDeleteScript(BridgeState.SavedScript sc, String codeHash) {
-        askDanger(new AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.dialog_delete_script_title, sc.name))
                 .setMessage(R.string.dialog_delete_script_message)
                 .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(R.string.action_delete, (d, w) -> deleteScript(sc, codeHash)));
+                .setPositiveButton(R.string.action_delete, (d, w) -> deleteScript(sc, codeHash))
+                .show();
     }
 
     private void deleteScript(BridgeState.SavedScript sc, String codeHash) {
@@ -2411,28 +1777,13 @@ public class MainActivity extends Activity {
         }, "droidpod-pairing-unlock").start();
     }
 
-    private void releaseTakeControl() {
-        setEnabled(endTakeControl, false);
-        ControlClient.controlPool.execute(() -> {
-            try {
-                ControlClient.endTakeControl();
-            } catch (Exception e) {
-                runOnUiThread(() -> Toast.makeText(this, R.string.take_control_error, Toast.LENGTH_LONG).show());
-            }
-            ControlClient.pollControl(this);
-            runOnUiThread(() -> {
-                setEnabled(endTakeControl, true);
-                updateUi();
-            });
-        });
-    }
-
     private void confirmRevokeAll() {
-        askDanger(new AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle(R.string.dialog_revoke_all_title)
                 .setMessage(R.string.dialog_revoke_all_message)
                 .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(R.string.action_revoke_all, (dialog, which) -> revokeAll()));
+                .setPositiveButton(R.string.action_revoke_all, (dialog, which) -> revokeAll())
+                .show();
     }
 
     private void revokeAll() {
@@ -2530,9 +1881,9 @@ public class MainActivity extends Activity {
         ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         if (cm == null || value == null || value.isEmpty()) return;
         ClipData clip = ClipData.newPlainText(what, value);
-        if (sensitive) {
+        if (sensitive && Build.VERSION.SDK_INT >= 33) {
             PersistableBundle extras = new PersistableBundle();
-            extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
+            extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
             clip.getDescription().setExtras(extras);
         }
         cm.setPrimaryClip(clip);
@@ -2637,8 +1988,6 @@ public class MainActivity extends Activity {
         if (mgr == null) return;
         long gen = LegacyScreenCapture.beginConsent();
         legacyConsentGen = gen;
-        // The system dialog must not have the agent overlay drawn over it.
-        PhoneAccessibilityService.hideOverlayNow();
         updateUi();
         try {
             startActivityForResult(mgr.createScreenCaptureIntent(), REQ_LEGACY_SCREENSHOT);
@@ -2667,7 +2016,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        PhoneAccessibilityService.dismissBlackScreenNow();
         if (!BridgeState.get().serviceRunning) BridgeService.ensureStarted(this);
         BridgeService.refreshPowerAndDataState(this);
         BridgeService.refreshAlertNotification(this);
@@ -2705,32 +2053,32 @@ public class MainActivity extends Activity {
             LinearLayout header = new LinearLayout(MainActivity.this);
             header.setOrientation(LinearLayout.HORIZONTAL);
             header.setGravity(Gravity.CENTER_VERTICAL);
-            header.setMinimumHeight(dp(36));
+            header.setMinimumHeight(dp(28));
 
             icon = new TextView(MainActivity.this);
             icon.setGravity(Gravity.CENTER);
-            icon.setTextSize(11);
+            icon.setTextSize(16);
             icon.setTypeface(Typeface.DEFAULT_BOLD);
             icon.setIncludeFontPadding(false);
-            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(22), dp(22));
-            ilp.rightMargin = dp(12);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(28), dp(28));
+            ilp.rightMargin = dp(ShadeTheme.SPACE_M);
             header.addView(icon, ilp);
 
-            titleView = text(index + ". " + title, 14, TEXT, true);
+            titleView = text(title, ShadeTheme.BODY_L, TEXT, false);
             header.addView(titleView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             view.addView(header);
 
-            desc = text("", 13, TEXT_DIM, false);
+            desc = text("", ShadeTheme.BODY_M, TEXT_DIM, false);
             desc.setLineSpacing(dp(2), 1f);
             LinearLayout.LayoutParams dlp = topMargin(8);
-            dlp.leftMargin = dp(34);
+            dlp.leftMargin = dp(40);
             view.addView(desc, dlp);
 
             // Multi-stage progress block (used while connecting / issuing ACME TLS certificate).
             progressBox = new LinearLayout(MainActivity.this);
             progressBox.setOrientation(LinearLayout.VERTICAL);
             LinearLayout.LayoutParams plp = topMargin(10);
-            plp.leftMargin = dp(34);
+            plp.leftMargin = dp(40);
             view.addView(progressBox, plp);
 
             subDoneRow = new LinearLayout(MainActivity.this);
@@ -2755,20 +2103,21 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(15), dp(15));
             slp.rightMargin = dp(8);
             subWaitRow.addView(spin, slp);
-            subWaitText = text("", 13, TEXT_DIM, false);
+            subWaitText = text("", ShadeTheme.BODY_M, TEXT_DIM, false);
             subWaitText.setLineSpacing(dp(2), 1f);
             subWaitRow.addView(subWaitText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             progressBox.addView(subWaitRow, topMargin(6));
 
-            action = button("", true);
-            action.setMinWidth(dp(180));
-            action.setMinimumWidth(dp(180));
-            action.setPadding(dp(20), 0, dp(20), 0);
+            action = button("", false);
+            action.setTextSize(ShadeTheme.LABEL_L);
+            action.setMinHeight(dp(ShadeTheme.HEIGHT_L));
+            action.setMinimumHeight(dp(ShadeTheme.HEIGHT_L));
+            action.setPadding(dp(ShadeTheme.SPACE_XL), 0, dp(ShadeTheme.SPACE_XL), 0);
             action.setOnClickListener(v -> {
                 if (onAction != null) onAction.run();
             });
             LinearLayout.LayoutParams alp = topMargin(12, true);
-            alp.leftMargin = dp(34);
+            alp.leftMargin = dp(40);
             view.addView(action, alp);
 
             if (onHeaderTap != null) {
@@ -2788,33 +2137,33 @@ public class MainActivity extends Activity {
                 shownExpanded = showDetail;
 
                 GradientDrawable cardBg = new GradientDrawable();
-                cardBg.setCornerRadius(dp(12));
+                cardBg.setCornerRadius(dp(ShadeTheme.RADIUS_L));
                 if (showDetail) {
-                    cardBg.setColor(SURFACE);
-                    cardBg.setStroke(dp(1), state == TODO ? BUTTON_STROKE : STROKE);
-                    view.setPadding(dp(16), dp(14), dp(16), dp(16));
+                    cardBg.setColor(BG);
+                    cardBg.setStroke(dp(1), STROKE);
+                    view.setPadding(dp(ShadeTheme.SPACE_L), dp(ShadeTheme.SPACE_L),
+                            dp(ShadeTheme.SPACE_L), dp(ShadeTheme.SPACE_L));
                 } else {
                     cardBg.setColor(Color.TRANSPARENT);
-                    // Keep the exact same horizontal inset as active cards so all 5 icons share one vertical axis.
-                    view.setPadding(dp(16), dp(6), dp(16), dp(6));
+                    view.setPadding(0, 0, 0, 0);
                 }
                 view.setBackground(cardBg);
 
                 GradientDrawable ibg = new GradientDrawable();
                 ibg.setShape(GradientDrawable.OVAL);
                 if (state == DONE) {
-                    ibg.setColor(GREEN_PRIMARY);
+                    ibg.setColor(GREEN);
                     icon.setText("✓");
-                    icon.setTextColor(Color.WHITE);
+                    icon.setTextColor(BG);
                     titleView.setTextColor(TEXT_DIM);
                 } else if (showDetail) {
                     ibg.setColor(Color.TRANSPARENT);
-                    ibg.setStroke(dp(2), state == TODO ? GREEN : GREEN_TEXT);
+                    ibg.setStroke(dp(2), GREEN);
                     icon.setText("");
                     titleView.setTextColor(TEXT);
                 } else {
                     ibg.setColor(Color.TRANSPARENT);
-                    ibg.setStroke(dp(1.5f), 0xFF484F58);
+                    ibg.setStroke(dp(2), GREEN);
                     icon.setText("");
                     titleView.setTextColor(TEXT_DIM);
                 }
@@ -2858,7 +2207,7 @@ public class MainActivity extends Activity {
 
     private void styleBanner(int fill, int stroke) {
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(14));
+        bg.setCornerRadius(dp(ShadeTheme.RADIUS_XL));
         bg.setColor(fill);
         bg.setStroke(dp(1), stroke);
         statusBanner.setBackground(bg);
@@ -2882,10 +2231,12 @@ public class MainActivity extends Activity {
         if (cur != null && (Boolean) cur == active) return;
         tab.setTag(active);
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(7));
-        bg.setColor(active ? 0xFF2D333B : Color.TRANSPARENT);
+        bg.setCornerRadius(dp(ShadeTheme.RADIUS_M - ShadeTheme.SPACE_2XS));
+        bg.setColor(active ? BG : Color.TRANSPARENT);
+        if (active) bg.setStroke(dp(1), SURFACE_ALT);
         tab.setBackground(bg);
-        tab.setTextColor(active ? Color.WHITE : TEXT_DIM);
+        tab.setTextColor(active ? TEXT : TEXT_DIM);
+        tab.setAlpha(active ? 1f : 0.7f);
     }
 
     private TextView modeSegment(String label) {
@@ -2904,16 +2255,18 @@ public class MainActivity extends Activity {
         if (cur != null && (Boolean) cur == active) return;
         seg.setTag(active);
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(7));
-        bg.setColor(active ? GREEN_PRIMARY : Color.TRANSPARENT);
+        bg.setCornerRadius(dp(ShadeTheme.RADIUS_M - ShadeTheme.SPACE_2XS));
+        bg.setColor(active ? BG : Color.TRANSPARENT);
+        if (active) bg.setStroke(dp(1), SURFACE_ALT);
         seg.setBackground(bg);
-        seg.setTextColor(active ? Color.WHITE : TEXT_DIM);
+        seg.setTextColor(active ? TEXT : TEXT_DIM);
+        seg.setAlpha(active ? 1f : 0.7f);
     }
 
     private TextView inlineAction(String label, int color, boolean trailing) {
         TextView t = new TextView(this);
         t.setText(label);
-        t.setTextSize(13);
+        t.setTextSize(ShadeTheme.LABEL_L);
         t.setTextColor(color);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setMinHeight(dp(44));
@@ -2949,9 +2302,10 @@ public class MainActivity extends Activity {
     private LinearLayout card() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(18), dp(18), dp(18), dp(18));
+        card.setPadding(dp(ShadeTheme.SPACE_XL), dp(ShadeTheme.SPACE_XL),
+                dp(ShadeTheme.SPACE_XL), dp(ShadeTheme.SPACE_XL));
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(14));
+        bg.setCornerRadius(dp(ShadeTheme.RADIUS_XL));
         bg.setColor(SURFACE);
         bg.setStroke(dp(1), STROKE);
         card.setBackground(bg);
@@ -2969,17 +2323,17 @@ public class MainActivity extends Activity {
         e.setTextSize(14);
         e.setTypeface(Typeface.MONOSPACE);
         e.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        e.setPadding(dp(12), 0, dp(12), 0);
-        e.setMinHeight(dp(48));
-        e.setMinimumHeight(dp(48));
+        e.setPadding(dp(ShadeTheme.SPACE_M), 0, dp(ShadeTheme.SPACE_M), 0);
+        e.setMinHeight(dp(ShadeTheme.HEIGHT_M));
+        e.setMinimumHeight(dp(ShadeTheme.HEIGHT_M));
         if (Build.VERSION.SDK_INT >= 26) e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         e.setOnFocusChangeListener((v, focused) -> {
             if (focused) revealFocusedField();
         });
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(8));
+        bg.setCornerRadius(dp(ShadeTheme.RADIUS_M));
         bg.setColor(BG);
-        bg.setStroke(dp(1), BUTTON_STROKE);
+        bg.setStroke(dp(1), STROKE);
         e.setBackground(bg);
         return e;
     }
@@ -3002,7 +2356,7 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout.LayoutParams fieldParams() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ShadeTheme.HEIGHT_M));
         lp.topMargin = dp(6);
         return lp;
     }
@@ -3020,27 +2374,29 @@ public class MainActivity extends Activity {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextSize(13);
+        b.setTextSize(ShadeTheme.LABEL_M);
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         b.setMinWidth(0);
         b.setMinimumWidth(0);
-        b.setMinHeight(dp(44));
-        b.setMinimumHeight(dp(44));
-        b.setPadding(dp(14), 0, dp(14), 0);
+        b.setMinHeight(dp(ShadeTheme.HEIGHT_M));
+        b.setMinimumHeight(dp(ShadeTheme.HEIGHT_M));
+        b.setPadding(dp(ShadeTheme.SPACE_L), 0, dp(ShadeTheme.SPACE_L), 0);
         b.setStateListAnimator(null);
         styleButton(b, primary);
         return b;
     }
 
-    /** Shows a question whose yes takes something away; that button is red. */
-    private static AlertDialog askDanger(AlertDialog.Builder question) {
-        AlertDialog dialog = question.show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(RED);
-        return dialog;
-    }
-
     private Button dangerButton(String label) {
         Button b = button(label, false);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(ShadeTheme.RADIUS_FULL));
+        bg.setColor(RED_SURFACE);
+        bg.setStroke(dp(1), ShadeTheme.bannerBorder(RED));
+        GradientDrawable mask = new GradientDrawable();
+        mask.setCornerRadius(dp(ShadeTheme.RADIUS_FULL));
+        mask.setColor(Color.WHITE);
+        b.setBackground(new RippleDrawable(
+                ColorStateList.valueOf(ShadeTheme.withAlpha(RED, 0.12f)), bg, mask));
         b.setTextColor(RED);
         b.setTag(null);
         return b;
@@ -3051,14 +2407,14 @@ public class MainActivity extends Activity {
         if (current != null && (Boolean) current == primary) return;
         b.setTag(primary);
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(9));
-        bg.setColor(primary ? GREEN_PRIMARY : BUTTON);
-        if (!primary) bg.setStroke(dp(1), BUTTON_STROKE);
+        bg.setCornerRadius(dp(ShadeTheme.RADIUS_FULL));
+        bg.setColor(primary ? ACCENT : BUTTON);
         GradientDrawable mask = new GradientDrawable();
-        mask.setCornerRadius(dp(9));
+        mask.setCornerRadius(dp(ShadeTheme.RADIUS_FULL));
         mask.setColor(Color.WHITE);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), bg, mask));
-        b.setTextColor(primary ? Color.WHITE : TEXT);
+        b.setBackground(new RippleDrawable(
+                ColorStateList.valueOf(ShadeTheme.withAlpha(primary ? ACCENT_INK : TEXT, 0.12f)), bg, mask));
+        b.setTextColor(primary ? ACCENT_INK : TEXT);
     }
 
     private LinearLayout buttonRow(Button first, Button second) {
@@ -3097,6 +2453,160 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(dps);
         return lp;
+    }
+
+
+    // ---- Hybrid shell: owner UI in WebView, native privileged bridge ----
+
+    private WebView hybridView;
+
+    private boolean showHybridShell() {
+        try {
+            hybridView = new WebView(this);
+            hybridView.setBackgroundColor(BG);
+            hybridView.getSettings().setJavaScriptEnabled(true);
+            hybridView.getSettings().setDomStorageEnabled(true);
+            hybridView.addJavascriptInterface(new NativeBridge(), "DroidPodNative");
+            hybridView.setWebViewClient(new WebViewClient() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                    String path = req.getUrl().getPath();
+                    if (path == null || !path.startsWith("/owner/")) return null;
+                    String asset = "ownerui" + path.substring("/owner".length());
+                    if (asset.endsWith("/")) asset += "index.html";
+                    try {
+                        String mime = asset.endsWith(".js") ? "text/javascript"
+                                : asset.endsWith(".png") ? "image/png"
+                                : asset.endsWith(".ico") ? "image/x-icon" : "text/html";
+                        return new WebResourceResponse(mime, "utf-8",
+                                getAssets().open(asset));
+                    } catch (Exception e) {
+                        return null;
+                    }
+                }
+
+                @Override
+                public void onReceivedError(WebView view, WebResourceRequest req,
+                                            android.webkit.WebResourceError error) {
+                    if (req.isForMainFrame()) {
+                        runOnUiThread(() -> setContentView(scroll));
+                    }
+                }
+            });
+            hybridView.loadUrl("https://droidpod.local/owner/");
+            setContentView(hybridView);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Privileged bridge for the owner UI. Same state/action shape as
+     *  /owner/api/*, so App.tsx needs no native-specific rendering. */
+    public final class NativeBridge {
+        @JavascriptInterface
+        public String state() {
+            try {
+                BridgeState st = BridgeState.get();
+                JSONObject control = new JSONObject();
+                JSONArray clients = new JSONArray();
+                for (BridgeState.ConnectedClient c : st.connectedClients) {
+                    clients.put(new JSONObject()
+                            .put("client_id", c.clientId)
+                            .put("client_name", c.clientName)
+                            .put("created_at", c.createdAt));
+                }
+                control.put("clients", clients);
+                control.put("paused", Prefs.isPaused(MainActivity.this));
+                control.put("pairing", new JSONObject()
+                        .put("locked_for_ms", ControlClient.pairingLockRemainingMs()));
+                control.put("script_policy", st.scriptPolicy.isEmpty() ? "saved_only" : st.scriptPolicy);
+                control.put("effective_script_policy",
+                        st.effectiveScriptPolicy.isEmpty() ? control.getString("script_policy")
+                                : st.effectiveScriptPolicy);
+                return new JSONObject()
+                        .put("ok", true)
+                        .put("csrf", "native")
+                        .put("mcp_url", st.mcpUrl)
+                        .put("control", control)
+                        .put("phone", OwnerControl.state(MainActivity.this))
+                        .put("version", appVersionName())
+                        .toString();
+            } catch (Exception e) {
+                return "{\"ok\":false,\"error\":\"state_unavailable\"}";
+            }
+        }
+
+        @JavascriptInterface
+        public String action(String json) {
+            try {
+                JSONObject body = new JSONObject(json);
+                String action = body.optString("action");
+                switch (action) {
+                    case "revoke":
+                        new Thread(() -> {
+                            try { ControlClient.revokeClient(MainActivity.this, body.optString("client_id")); }
+                            catch (Exception ignored) {}
+                            ControlClient.pollControl(MainActivity.this);
+                        }, "droidpod-bridge-revoke").start();
+                        break;
+                    case "revoke_all":
+                        new Thread(() -> {
+                            try { ControlClient.revokeAll(MainActivity.this); }
+                            catch (Exception ignored) {}
+                            ControlClient.pollControl(MainActivity.this);
+                        }, "droidpod-bridge-revoke-all").start();
+                        break;
+                    case "pairing_unlock":
+                        new Thread(() -> {
+                            try { ControlClient.unlockPairing(); } catch (Exception ignored) {}
+                            ControlClient.pollControl(MainActivity.this);
+                        }, "droidpod-bridge-unlock").start();
+                        break;
+                    case "set_script_policy":
+                        new Thread(() -> {
+                            try { ControlClient.setScriptPolicy(body.optString("script_policy"), false); }
+                            catch (Exception ignored) {}
+                            ControlClient.pollControl(MainActivity.this);
+                        }, "droidpod-bridge-policy").start();
+                        break;
+                    case "request_notifications":
+                        runOnUiThread(MainActivity.this::requestNotifications);
+                        break;
+                    case "open_notification_access":
+                        runOnUiThread(() -> open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), null));
+                        break;
+                    case "request_battery":
+                        runOnUiThread(MainActivity.this::requestBatteryExemption);
+                        break;
+                    case "enable_screenshots":
+                        runOnUiThread(MainActivity.this::requestLegacyScreenshotConsent);
+                        break;
+                    default:
+                        OwnerControl.action(MainActivity.this, body);
+                        break;
+                }
+                return "{\"ok\":true}";
+            } catch (Exception e) {
+                String msg = e.getMessage() == null ? "action_failed" : e.getMessage();
+                return "{\"ok\":false,\"error\":\"action_failed\"}";
+            }
+        }
+
+        @JavascriptInterface
+        public void copy(String text) {
+            runOnUiThread(() -> MainActivity.this.copy("DroidPod", text, false));
+        }
+
+        @JavascriptInterface
+        public void share(String text) {
+            runOnUiThread(() -> {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(send, getString(R.string.mcp_url_share_title)));
+            });
+        }
     }
 
     private int dp(float v) {

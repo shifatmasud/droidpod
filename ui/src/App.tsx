@@ -49,6 +49,19 @@ const MOCK: OwnerState = {
 
 const fmtCode = (c: string) => c.replace(/(\d{3})(\d{3})/, '$1 $2');
 
+/* Hybrid native shell: inside the Android app the exact same owner UI
+   runs in a WebView; window.DroidPodNative is the privileged bridge
+   (state + actions) provided by MainActivity. On the web it is absent
+   and the /owner HTTP API is used. One UI, two transports. */
+type NativeBridge = {
+  state: () => string;
+  action: (json: string) => string;
+  copy: (text: string) => void;
+  share: (text: string) => void;
+};
+const nativeBridge = (): NativeBridge | undefined =>
+  (window as unknown as { DroidPodNative?: NativeBridge }).DroidPodNative;
+
 export default function App() {
   const params = new URLSearchParams(location.search);
   const mock = params.get('mock') === '1';
@@ -79,6 +92,11 @@ export default function App() {
 
   const load = useCallback(async () => {
     if (mock) return;
+    const bridge = nativeBridge();
+    if (bridge) {
+      try { apply(JSON.parse(bridge.state()) as OwnerState); } catch { /* keep last state */ }
+      return;
+    }
     try {
       const r = await fetch('/owner/api/state', { credentials: 'same-origin' });
       if (r.status === 401) { location.reload(); return; }
@@ -87,9 +105,26 @@ export default function App() {
   }, [mock, apply]);
 
   useEffect(() => { void load(); }, [load]);
+  // Native shell: poll bridge state so funnel/setup progress is live.
+  useEffect(() => {
+    if (!nativeBridge()) return;
+    const id = setInterval(() => { void load(); }, 2000);
+    return () => clearInterval(id);
+  }, [load]);
 
   const act = useCallback(async (body: Record<string, unknown>, done: string) => {
-    if (mock || !state) { setNotice(done); return; }
+    if (mock) { setNotice(done); return; }
+    const bridge = nativeBridge();
+    if (bridge) {
+      try {
+        const out = JSON.parse(bridge.action(JSON.stringify(body))) as { ok?: boolean; error?: string };
+        if (!out.ok) { setNotice(`That did not work: ${out.error ?? 'unknown'}`); return; }
+        setNotice(done);
+      } catch { setNotice('That did not work.'); }
+      void load();
+      return;
+    }
+    if (!state) { setNotice(done); return; }
     try {
       const r = await fetch('/owner/api/action', {
         method: 'POST', credentials: 'same-origin',
@@ -101,10 +136,12 @@ export default function App() {
       if (out.state) apply(out.state);
       setNotice(done);
     } catch { setNotice('Could not reach DroidPod. Check the phone is online.'); }
-  }, [mock, state, apply]);
+  }, [mock, state, apply, load]);
 
   const copy = async (key: string, text: string) => {
-    try { await navigator.clipboard.writeText(text); } catch { /* copy by hand */ }
+    const bridge = nativeBridge();
+    if (bridge) bridge.copy(text);
+    else try { await navigator.clipboard.writeText(text); } catch { /* copy by hand */ }
     setCopied(key); setTimeout(() => setCopied(''), 2000);
   };
 
@@ -134,7 +171,7 @@ export default function App() {
     codeCopied={copied === 'code'} onCopyCode={() => phone && copy('code', phone.pairing_code)}
     onNewCode={() => act({ action: 'rotate_pairing_code' }, 'New pairing code ready.')}
     mcpUrl={mcpUrl} urlCopied={copied === 'url'} onCopyUrl={() => copy('url', mcpUrl)}
-    onShareUrl={async () => { try { await navigator.share({ title: 'DroidPod MCP', url: mcpUrl }); } catch { copy('url', mcpUrl); } }}
+    onShareUrl={async () => { const b = nativeBridge(); if (b) { b.share(mcpUrl); return; } try { await navigator.share({ title: 'DroidPod MCP', url: mcpUrl }); } catch { copy('url', mcpUrl); } }}
     clients={clients}
     onRevoke={c => act({ action: 'revoke', client_id: c.id }, `${c.name} revoked.`)}
     onRevokeAll={() => act({ action: 'revoke_all' }, 'All clients revoked. Sign in again to keep managing.')}
@@ -146,7 +183,7 @@ export default function App() {
         ? 'Screenshot permission is on. Nothing is captured until an agent asks, and pausing or revoking access turns this off.'
         : 'This Android version needs your permission before DroidPod can take screenshots for a paired agent. Tap Enable, then confirm in the app on your phone.',
       actionLabel: phone?.screenshot_consent === 'granted' ? 'Enabled' : 'Enable screenshots',
-      onAction: () => act({ action: 'open_app' }, 'DroidPod opened on your phone. Tap Enable screenshots there.'),
+      onAction: () => act({ action: nativeBridge() ? 'enable_screenshots' : 'open_app' }, nativeBridge() ? 'Confirm screenshot permission.' : 'DroidPod opened on your phone. Tap Enable screenshots there.'),
     }}
     network={{
       value: phone?.network_mode ?? 'funnel',
@@ -172,10 +209,10 @@ export default function App() {
         : webhookUrl ? 'On. New notifications are pushed as they arrive.' : 'Off. Add a URL to push new notifications as they arrive.',
     }}
     checks={[
-      { label: 'Notifications', ok: phone?.post_notifications_granted ?? false },
+      { label: 'Notifications', ok: phone?.post_notifications_granted ?? false, detail: 'Allow notifications so DroidPod can stay reachable.', actionLabel: 'Allow', onAction: () => act({ action: 'request_notifications' }, 'Notification permission requested.') },
       { label: 'Accessibility service', ok: phone?.accessibility_enabled ?? false, detail: 'Turn on DroidPod Accessibility to read and operate the screen.', actionLabel: 'Open Settings', onAction: () => act({ action: 'open_accessibility_settings' }, 'Accessibility settings opened on your phone.') },
-      { label: 'Notification access', ok: phone?.notification_listener_enabled ?? false },
-      { label: 'Battery optimization', ok: phone?.battery_optimization_ignored ?? false },
+      { label: 'Notification access', ok: phone?.notification_listener_enabled ?? false, detail: 'Allow notification access to read and reply to notifications.', actionLabel: 'Open Settings', onAction: () => act({ action: 'open_notification_access' }, 'Notification access settings opened.') },
+      { label: 'Battery optimization', ok: phone?.battery_optimization_ignored ?? false, detail: 'Exempt DroidPod so Android does not stop it in the background.', actionLabel: 'Allow', onAction: () => act({ action: 'request_battery' }, 'Battery exemption requested.') },
       { label: 'Tailscale & Funnel', ok: phone?.funnel_ready ?? false },
     ]}
     settingsExtra={<>

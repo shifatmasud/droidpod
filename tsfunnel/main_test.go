@@ -696,9 +696,6 @@ func TestHealthRequiresAuthForPhoneStatus(t *testing.T) {
 		if _, leaked := out["bridgeError"]; leaked {
 			t.Fatalf("unauthenticated %s leaked bridgeError: %v", path, out)
 		}
-		if _, leaked := out["resources"]; leaked {
-			t.Fatalf("unauthenticated %s leaked resources: %v", path, out)
-		}
 	}
 
 	// A made-up token is as good as none.
@@ -715,9 +712,6 @@ func TestHealthRequiresAuthForPhoneStatus(t *testing.T) {
 	phone, _ := authed["phone"].(map[string]any)
 	if phone["model"] != "M2102J20SG" {
 		t.Fatalf("authenticated /health missing phone status: %v", authed)
-	}
-	if res, _ := authed["resources"].([]any); len(res) != 2 || res[0] != "droidpod://guide" || res[1] != "droidpod://script-api" {
-		t.Fatalf("authenticated /health missing resources: %v", authed["resources"])
 	}
 }
 
@@ -1060,6 +1054,33 @@ func TestClassifyStartError(t *testing.T) {
 	for _, tc := range cases {
 		if got := classifyStartError(tc.err); got != tc.want {
 			t.Errorf("classifyStartError(%v) = %q, want %q", tc.err, got, tc.want)
+		}
+	}
+}
+
+func TestUpWithRetryRecoversWithBackoff(t *testing.T) {
+	attempts := 0
+	var codes []string
+	var sleeps []time.Duration
+	res, err := upWithRetry(func() (upResult, error) {
+		attempts++
+		if attempts < 4 {
+			return upResult{}, errors.New("dial tcp: lookup controlplane.tailscale.com: no such host")
+		}
+		return upResult{dnsName: "droidpod.example.ts.net"}, nil
+	}, func(code string, delay time.Duration) {
+		codes = append(codes, code)
+	}, func(d time.Duration) { sleeps = append(sleeps, d) })
+	if err != nil || res.dnsName != "droidpod.example.ts.net" || attempts != 4 {
+		t.Fatalf("res=%+v err=%v attempts=%d", res, err, attempts)
+	}
+	wantSleeps := []time.Duration{3 * time.Second, 6 * time.Second, 12 * time.Second}
+	if len(sleeps) != len(wantSleeps) {
+		t.Fatalf("sleeps=%v want %v", sleeps, wantSleeps)
+	}
+	for i := range wantSleeps {
+		if sleeps[i] != wantSleeps[i] || codes[i] != "dns_failed" {
+			t.Fatalf("sleep[%d]=%v code=%q", i, sleeps[i], codes[i])
 		}
 	}
 }

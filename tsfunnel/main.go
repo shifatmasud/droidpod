@@ -4,13 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/tls"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"maps"
 	"net"
@@ -21,7 +19,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -29,7 +26,6 @@ import (
 
 	"tailscale.com/client/local"
 	"tailscale.com/ipn"
-	"tailscale.com/ipn/ipnstate"
 	"tailscale.com/ipn/localapi"
 	"tailscale.com/net/netmon"
 	"tailscale.com/tsnet"
@@ -74,14 +70,9 @@ func parseMode(raw string) (string, error) {
 }
 
 type App struct {
-	take            takeControl
-	takeSTUN        string
-	takeTailnetOnly bool
-	takeStatus      func(context.Context) (*ipnstate.Status, error)
-	passkeyFlows    map[string]passkeyFlow
-	mu              sync.Mutex
-	statePath       string
-	state           PersistedState
+	mu        sync.Mutex
+	statePath string
+	state     PersistedState
 	// stateReadOnly is set when the state file exists but could neither be
 	// read nor moved aside. Nothing is written over it.
 	stateReadOnly bool
@@ -94,7 +85,6 @@ type App struct {
 	httpClient *http.Client
 	// longHTTPClient waits for the actions with a longer budget (read_list).
 	longHTTPClient *http.Client
-	rpcInFlight    atomic.Int64
 
 	// pairingCode returns the 6-digit code currently shown in the Android app.
 	// It is looked up on every approval so rotating it in the app takes effect
@@ -114,18 +104,12 @@ type App struct {
 
 	// paused is the kill switch set from the Android app: while it is on,
 	// /mcp, new authorizations and token requests are all refused.
-	paused     atomic.Bool
-	pauseEpoch atomic.Int64
+	paused atomic.Bool
 
 	webhooks *webhookSender
 	lease    *screenLease
 	// scripts are the saved scripts (scripts.json next to the state file).
 	scripts *scriptStore
-	// activity is the owner's record of tool calls and access changes
-	// (mcp-activity.jsonl next to the state file).
-	activity *activityLog
-	// updates passes on that there is a newer DroidPod.
-	updates updateNotices
 	// approvals are script actions waiting for the owner (memory only).
 	approvals map[string]*approvalRequest
 	// csrfKey signs the forms of the owner pages; it lives as long as the
@@ -140,14 +124,11 @@ type App struct {
 	authGen atomic.Uint64
 	// runs are the in-flight MCP requests and scripts, by client, so Revoke
 	// All and Revoke stop them where they stand.
-	runsMu         sync.Mutex
-	runs           map[uint64]activeRun
-	runSeq         uint64
-	net            *networkManager
-	watchdog       atomic.Pointer[tsWatchdog]
-	transport      atomic.Pointer[transportStats]
-	funnelMode     bool
-	checkingFunnel atomic.Bool
+	runsMu   sync.Mutex
+	runs     map[uint64]activeRun
+	runSeq   uint64
+	net      *networkManager
+	watchdog atomic.Pointer[tsWatchdog]
 }
 
 func randomB64(n int) string {
@@ -270,17 +251,11 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 	a.authGen.Store(1)
 	_, _ = rand.Read(a.csrfKey)
 	a.scripts = newScriptStore(filepath.Join(stateDir, scriptsFileName), func() time.Time { return a.now() })
-	a.activity = newActivityLog(filepath.Join(stateDir, activityFileName), func() time.Time { return a.now() })
 	a.pairingCode = a.fetchPairingCode
-	a.webhooks = newWebhookSender(func() bool { return a.isPaused() || a.take.blocked() })
-	a.webhooks.take = &a.take
+	a.webhooks = newWebhookSender(a.isPaused)
 	a.lease = newScreenLease(func() time.Time { return a.now() })
 	a.net = newNetworkManager(func() time.Time { return a.now() })
 	a.loadState()
-	if a.state.TakeBlocked || os.Getenv("DROIDPOD_TAKE_BLOCKED") == "1" {
-		a.take.epoch.Store(1)
-		a.state.TakeBlocked = true
-	}
 	return a
 }
 
@@ -298,7 +273,7 @@ var nullRequest *http.Request = nil
 
 func setCORS(w http.ResponseWriter) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, MCP-Protocol-Version, Mcp-Session-Id, X-Filename, X-Sha256")
+	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, MCP-Protocol-Version, Mcp-Session-Id")
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
 }
 
@@ -334,21 +309,12 @@ func (a *App) authenticateBearer(r *http.Request) (rpcCaller, bool) {
 	return caller, true
 }
 
+func (a *App) checkBearer(r *http.Request) bool {
+	_, ok := a.authenticateBearer(r)
+	return ok
+}
+
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path == "/take" || strings.HasPrefix(r.URL.Path, "/take/") {
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Referrer-Policy", "same-origin")
-		switch {
-		case strings.HasPrefix(r.URL.Path, "/take/auth/"):
-			a.handlePasskey(w, r)
-		case strings.HasPrefix(r.URL.Path, "/take/api/"):
-			a.handleTakeAPI(w, r)
-		default:
-			a.handleTakeView(w, r)
-		}
-		return
-	}
 	if r.Method == http.MethodOptions {
 		setCORS(w)
 		w.WriteHeader(http.StatusNoContent)
@@ -359,15 +325,6 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/", "/health":
 		a.handleHealth(w, r)
-		return
-	case "/favicon.ico":
-		serveIcon(w, r, "image/x-icon", droidpodFaviconICO)
-		return
-	case "/favicon.png", "/icon.png", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png":
-		serveIcon(w, r, "image/png", droidpodIconPNG)
-		return
-	case "/favicon.svg", "/icon.svg":
-		serveIcon(w, r, "image/svg+xml", droidpodIconSVG)
 		return
 	case "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp":
 		a.handleResourceMetadata(w, r)
@@ -394,13 +351,6 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if a.handleMCP(w, r) {
 			return
 		}
-	case "/files":
-		a.handleFileUpload(w, r)
-		return
-	}
-	if strings.HasPrefix(r.URL.Path, "/files/") {
-		a.handleFileDownload(w, r)
-		return
 	}
 	if r.URL.Path == "/owner" || strings.HasPrefix(r.URL.Path, "/owner/") {
 		a.handleOwnerUI(w, r)
@@ -440,20 +390,36 @@ func classifyStartError(err error) string {
 	return "start_failed"
 }
 
-// Android can replace the app without calling Service.onDestroy. A quiet
-// child could otherwise keep the control port and the same tsnet identity
-// until its next log write. Only the app keeps stdin open as a lifetime pipe.
-func watchSupervisor() {
-	if os.Getenv("DROIDPOD_SUPERVISED") == "1" {
-		go func() {
-			_, _ = io.Copy(io.Discard, os.Stdin)
-			os.Exit(0)
-		}()
+// upResult is what a successful tsnet.Up attempt hands back.
+type upResult struct{ dnsName string }
+
+// upWithRetry runs attempt until it succeeds, backing off 3s -> 60s
+// between fast failures and reporting each failure's classified code.
+// It only returns an error if attempt returns one after the retry
+// budget is exhausted; the budget is effectively unbounded for a
+// phone service, so in practice it recovers or keeps trying quietly
+// instead of crash-looping the whole process.
+func upWithRetry(attempt func() (upResult, error), onFail func(code string, delay time.Duration), sleep func(time.Duration)) (upResult, error) {
+	delay := 3 * time.Second
+	for {
+		res, err := attempt()
+		if err == nil {
+			return res, nil
+		}
+		if onFail != nil {
+			onFail(classifyStartError(err), delay)
+		}
+		sleep(delay)
+		if delay < 60*time.Second {
+			delay *= 2
+			if delay > 60*time.Second {
+				delay = 60 * time.Second
+			}
+		}
 	}
 }
 
 func main() {
-	watchSupervisor()
 	setupAndroidNetworkEnv()
 
 	hostname := os.Getenv("TS_HOSTNAME")
@@ -483,11 +449,8 @@ func main() {
 	emit("MODE=%s", mode)
 
 	app := newApp(stateDir, localRPC, localSecret)
-	app.funnelMode = mode == modeFunnel
 	// The app passes the persisted kill-switch state, so a restart of this
 	// process never silently resumes a paused server.
-	epoch, _ := strconv.ParseInt(os.Getenv("DROIDPOD_PAUSE_EPOCH"), 10, 64)
-	app.pauseEpoch.Store(epoch)
 	app.setPaused(os.Getenv("DROIDPOD_PAUSED") == "1")
 
 	// Started before the tailnet login, which can block for hours: the app
@@ -498,27 +461,41 @@ func main() {
 	}
 	go app.serveControl(controlAddr)
 
-	srv := &tsnet.Server{
-		Hostname: hostname,
-		Dir:      stateDir,
-		AuthKey:  os.Getenv("TS_AUTHKEY"),
-		UserLogf: userLogf,
+	// Up blocks until the node is logged in. A fast Up failure (DNS,
+	// network, expired key, unwritable state) must not exit the process:
+	// exiting kills the local control server and the supervisor respawns
+	// us every few seconds in a crash loop (observed on API 29: control
+	// unreachable, listener/cert never ready). Retry in-process with
+	// backoff instead, recreating the tsnet server per attempt, so
+	// pause/revoke/diagnostics stay reachable while we recover. The long
+	// per-attempt timeout keeps a login URL from being replaced while
+	// the user may only get to tap it much later.
+	var srv *tsnet.Server
+	st, err := upWithRetry(func() (upResult, error) {
+		srv = &tsnet.Server{
+			Hostname: hostname,
+			Dir:      stateDir,
+			AuthKey:  os.Getenv("TS_AUTHKEY"),
+			UserLogf: userLogf,
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
+		defer cancel()
+		status, upErr := srv.Up(ctx)
+		if upErr != nil {
+			_ = srv.Close()
+			srv = nil
+			return upResult{}, upErr
+		}
+		return upResult{dnsName: strings.TrimSuffix(status.Self.DNSName, ".")}, nil
+	}, func(code string, delay time.Duration) {
+		emit("TS_START_ERROR=%s", code)
+		log.Printf("tsnet.Up failed (%s); retrying in %s", code, delay)
+	}, time.Sleep)
+	if err != nil {
+		log.Fatalf("tsnet.Up failed (%s)", classifyStartError(err))
 	}
 	defer srv.Close()
-
-	// Up blocks until the node is logged in. Exiting on a short timeout would
-	// restart the process and replace the login URL every few minutes, while
-	// the user may only get to tap it much later; the long timeout just makes
-	// sure a login URL that has gone stale is eventually reissued.
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
-	st, err := srv.Up(ctx)
-	cancel()
-	if err != nil {
-		code := classifyStartError(err)
-		emit("TS_START_ERROR=%s", code)
-		log.Fatalf("tsnet.Up failed (%s)", code)
-	}
-	dnsName := strings.TrimSuffix(st.Self.DNSName, ".")
+	dnsName := st.dnsName
 	app.publicBase = "https://" + dnsName
 	emit("PUBLIC_BASE=%s", app.publicBase)
 	emit("MCP_URL=%s/mcp", app.publicBase)
@@ -529,11 +506,6 @@ func main() {
 		log.Fatalf("tsnet.LocalClient failed: %v", err)
 	}
 
-	app.takeTailnetOnly = mode == modeTailnet
-	app.takeStatus = lc.Status
-	if mode == modeFunnel {
-		app.takeSTUN = "stun:stun.cloudflare.com:3478"
-	}
 	app.net.setRebind(func(ctx context.Context) error {
 		return triggerLocalRebind(ctx, lc)
 	})
@@ -557,8 +529,6 @@ func main() {
 
 	serveErr := make(chan error, 2)
 	public := limitListener(ln, maxPublicConns)
-	// Publish only once the listener and publicBase are both set.
-	app.transport.Store(&public.stats)
 	go func() { serveErr <- newPublicServer(app).Serve(public) }()
 
 	// Monitor runtime Tailscale health: detect key expiry / NeedsLogin,
@@ -566,7 +536,6 @@ func main() {
 	// still fails so BridgeService brings up a clean session.
 	watchdogCtx, watchdogCancel := context.WithCancel(context.Background())
 	defer watchdogCancel()
-	go public.stats.report(watchdogCtx)
 	wd := newTSWatchdog(
 		app.now,
 		app.net.isOnline,
@@ -605,9 +574,8 @@ func main() {
 // instead of exiting, which would tear the tsnet node down every few seconds.
 func listenFunnel(srv *tsnet.Server, lc *local.Client) net.Listener {
 	lastMsg := ""
-	cfg := publicTLSConfig(lc.GetCertificate)
 	for {
-		ln, err := srv.ListenFunnel("tcp", ":443", tsnet.FunnelTLSConfig(cfg))
+		ln, err := srv.ListenFunnel("tcp", ":443")
 		if err == nil {
 			emit("FUNNEL_LISTENING")
 			return ln
@@ -640,7 +608,7 @@ func listenTailnet(srv *tsnet.Server, lc *local.Client) net.Listener {
 			err = fmt.Errorf("could not switch Funnel off: %w", err)
 		} else {
 			var ln net.Listener
-			if ln, err = tailnetHTTPS(srv, lc); err == nil {
+			if ln, err = srv.ListenTLS("tcp", ":443"); err == nil {
 				emit("TAILNET_LISTENING")
 				return ln
 			}
@@ -651,29 +619,6 @@ func listenTailnet(srv *tsnet.Server, lc *local.Client) net.Listener {
 		}
 		time.Sleep(5 * time.Second)
 	}
-}
-
-// tsnet.ListenTLS has no ALPN option. Keep its prerequisites and private
-// listener, and supply the same certificate callback with HTTP/2 enabled.
-// Never bind the underlying socket on a physical network interface.
-func tailnetHTTPS(srv *tsnet.Server, lc *local.Client) (net.Listener, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	st, err := srv.Up(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if st.CurrentTailnet == nil || !st.CurrentTailnet.MagicDNSEnabled {
-		return nil, errors.New("tsnet: you must enable MagicDNS in the DNS page of the admin panel to proceed. See https://tailscale.com/s/https")
-	}
-	if len(st.CertDomains) == 0 {
-		return nil, errors.New("tsnet: you must enable HTTPS in the admin panel to proceed. See https://tailscale.com/s/https")
-	}
-	ln, err := srv.Listen("tcp", ":443")
-	if err != nil {
-		return nil, err
-	}
-	return tls.NewListener(ln, publicTLSConfig(lc.GetCertificate)), nil
 }
 
 // disableFunnel removes every Funnel permission from the node's serve config.

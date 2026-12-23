@@ -5,7 +5,7 @@
 # Environment (all optional):
 #   ANDROID_HOME / ANDROID_SDK_ROOT   Android SDK location
 #   JAVA_HOME                         JDK 17 or newer
-#   TARGET_ABI                        arm64-v8a (default), armeabi-v7a or x86_64;
+#   TARGET_ABI                        arm64-v8a (default) or armeabi-v7a;
 #                                     must match the libtsfunnel.so build
 #   KEYSTORE_PATH, KEYSTORE_PASS,     release signing key; without KEYSTORE_PATH
 #   KEY_ALIAS, KEY_PASS               the APK is signed with a local debug key
@@ -84,8 +84,8 @@ echo "Using JDK $(javac -version 2>&1 | awk '{print $2}'), build-tools $BT_VERSI
 # ---- Native binary -----------------------------------------------------------
 TARGET_ABI="${TARGET_ABI:-arm64-v8a}"
 case "$TARGET_ABI" in
-  arm64-v8a|armeabi-v7a|x86_64) ;;
-  *) die "TARGET_ABI must be arm64-v8a, armeabi-v7a or x86_64 (got: $TARGET_ABI)." ;;
+  arm64-v8a|armeabi-v7a) ;;
+  *) die "TARGET_ABI must be arm64-v8a or armeabi-v7a (got: $TARGET_ABI)." ;;
 esac
 
 # Reads the first 20 bytes of an ELF binary and maps little-endian
@@ -103,7 +103,6 @@ detect_elf_abi() {
     return 0
   fi
   case "$class:$data:$machine" in
-    02:01:3e00) echo "x86_64" ;;
     02:01:b700) echo "arm64-v8a" ;;
     01:01:2800) echo "armeabi-v7a" ;;
     *) echo "unsupported ELF (class=0x$class, data=0x$data, machine=0x$machine)" ;;
@@ -114,13 +113,12 @@ TSBIN="$ROOT/tsfunnel/libtsfunnel.so"
 [ -f "$TSBIN" ] || die "$TSBIN not found. Build it first:
   arm64-v8a:   (cd tsfunnel && CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -ldflags=\"-s -w\" -o libtsfunnel.so .)
   armeabi-v7a: (cd tsfunnel && CGO_ENABLED=1 GOOS=android GOARCH=arm GOARM=7 CC=<ndk>/toolchains/llvm/prebuilt/<host>/bin/armv7a-linux-androideabi28-clang go build -ldflags=\"-s -w\" -o libtsfunnel.so .)
-  x86_64:      (cd tsfunnel && CGO_ENABLED=1 GOOS=android GOARCH=amd64 CC=<ndk>/toolchains/llvm/prebuilt/<host>/bin/x86_64-linux-android28-clang go build -ldflags=\"-s -w\" -o libtsfunnel.so .)
   then re-run this script with TARGET_ABI=$TARGET_ABI"
 
 TSBIN_ABI="$(detect_elf_abi "$TSBIN")"
 if [ "$TSBIN_ABI" != "$TARGET_ABI" ]; then
   case "$TSBIN_ABI" in
-    arm64-v8a|armeabi-v7a|x86_64)
+    arm64-v8a|armeabi-v7a)
       die "$TSBIN is built for $TSBIN_ABI, but TARGET_ABI=$TARGET_ABI. Rebuild libtsfunnel.so for $TARGET_ABI or pass TARGET_ABI=$TSBIN_ABI."
       ;;
     *)
@@ -158,8 +156,15 @@ find "$BUILD/classes" -name "*.class" > "$BUILD/classes.txt"
 echo "[5/6] package classes.dex + libtsfunnel.so & zipalign..."
 cp "$BUILD/unaligned.apk" "$BUILD/with-dex.apk"
 (cd "$BUILD/dex" && zip -q -u "$BUILD/with-dex.apk" classes.dex)
-# Stored, not compressed: the binary is run from the extracted native lib dir.
-(cd "$BUILD/native" && zip -q -u -0 "$BUILD/with-dex.apk" "lib/$TARGET_ABI/libtsfunnel.so")
+# Hybrid shell: exact owner UI bundle as APK assets (same files tsfunnel
+# embeds for /owner), served to the WebView by MainActivity intercept.
+mkdir -p "$BUILD/assets"
+cp -R "$ROOT/tsfunnel/ownerui" "$BUILD/assets/ownerui"
+(cd "$BUILD" && zip -q -r -u "$BUILD/with-dex.apk" assets)
+# DEFLATE-9: extractNativeLibs=true, so Android extracts the lib to the
+# native lib dir at install; compressing cuts the APK ~62% (35MB -> 13MB)
+# with identical extracted bytes. Verified apksigner/zipalign + SHA match.
+(cd "$BUILD/native" && zip -q -u -9 "$BUILD/with-dex.apk" "lib/$TARGET_ABI/libtsfunnel.so")
 "$BT/zipalign" -f -p 4 "$BUILD/with-dex.apk" "$BUILD/aligned.apk"
 
 echo "[6/6] sign..."

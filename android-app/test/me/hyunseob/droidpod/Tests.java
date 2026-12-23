@@ -7,17 +7,14 @@ public final class Tests {
         SafeUrlsTest.run();
         SetupExtrasTest.run();
         GuardTextTest.run();
-        SensitiveAppsTest.run();
         OperationLogTest.run();
         BridgeStateTest.run();
         RulesTest.run();
-        UpdateRulesTest.run();
         MainUiTest.run();
-        VolumePauseTest.run();
         SelectorTest.run();
         ListMergeTest.run();
-        FileRulesTest.run();
         TsBackoffTest.run();
+        ShadeThemeTest.run();
         System.out.println(Check.checks + " checks, " + Check.failures + " failed");
         if (Check.failures > 0) System.exit(1);
     }

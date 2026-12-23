@@ -23,11 +23,8 @@ final class Prefs {
     public static final String KEY_PAIRING_CODE = "pairing_code";
     /** Kill switch: while true, nothing remote reaches the phone. Survives restarts. */
     public static final String KEY_PAUSED = "paused";
-    private static final String KEY_HARDWARE_PAUSE = "hardware_pause";
     /** Sensitive App Guard, on unless the user turns it off. */
     public static final String KEY_SENSITIVE_GUARD = "sensitive_guard";
-    /** The owner's protected apps, as {@link SensitiveApps#of} reads them. */
-    static final String KEY_GUARD_APPS = "guard_apps";
     /** On-screen edge glow, status label and agent cursor while an agent controls the phone, on by default. */
     public static final String KEY_SHOW_OVERLAY = "show_overlay";
     private static final String KEY_KEEP_SCREEN_ON = "keep_screen_on";
@@ -44,20 +41,11 @@ final class Prefs {
     public static final String DEFAULT_HOSTNAME = "droidpod";
     /** Set by MainActivity once the initial 5-step setup has completed at least once. */
     public static final String KEY_SETUP_COMPLETED = "setup_completed_once";
+    /** Native UI theme: "system" (default), "light" or "dark" (Shade-DS, mirrors /owner). */
+    public static final String KEY_THEME_MODE = "theme_mode";
     /** Set when the user requests a Tailscale node reset; cleared only after tsnet state is deleted. */
     static final String KEY_PENDING_TS_RESET = "pending_ts_reset";
     static final String KEY_LAST_EXIT_TS = "last_seen_exit_ts";
-    /** Whether the app asks GitHub once a day for a newer release, on by default. */
-    static final String KEY_UPDATE_CHECKS = "update_checks";
-    /** Whether a paired client with control access may start an update, on by default. */
-    static final String KEY_AGENT_UPDATES = "agent_updates";
-    /** What the last check found: a version newer than the app had then, or empty. */
-    static final String KEY_UPDATE_LATEST = "update_latest";
-    static final String KEY_UPDATE_CHECKED_AT = "update_checked_at";
-    /** The version the user was last notified about, so each is announced once. */
-    static final String KEY_UPDATE_NOTIFIED = "update_notified";
-    /** The version that handed an update to Android's installer, so the next start can say that it worked. */
-    static final String KEY_UPDATE_FROM = "update_from";
     private static volatile Pattern pairingCodePattern;
     /** The saved webhook URL and signing secret, blanked out of DroidPod's own screen like the code. */
     private static volatile String[] webhookRedactions = new String[0];
@@ -138,16 +126,6 @@ final class Prefs {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PAUSED, false);
     }
 
-    static boolean hardwarePauseEnabled(Context ctx) {
-        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_HARDWARE_PAUSE, false);
-    }
-
-    static void setHardwarePause(Context ctx, boolean enabled) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_HARDWARE_PAUSE, enabled).apply();
-        PhoneAccessibilityService service = PhoneAccessibilityService.instance;
-        if (service != null) service.updateHardwarePause();
-    }
-
     static boolean isPendingTsReset(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PENDING_TS_RESET, false);
     }
@@ -168,24 +146,6 @@ final class Prefs {
         Log.i(TAG, "sensitive_guard=" + enabled);
     }
 
-    /**
-     * The protected apps: only the owner's saved rules. Read for
-     * every check and never kept by a caller for longer than one pass, so a
-     * change counts at once and a fresh process cannot check without it.
-     */
-    static SensitiveApps sensitiveApps(Context ctx) {
-        return SensitiveApps.of(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_GUARD_APPS, ""));
-    }
-
-    /** Saves the list and brings what was worked out from the old one up to date. Only the app's own screen calls this. */
-    static void saveSensitiveApps(Context ctx, SensitiveApps list) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_GUARD_APPS, list.saved).commit();
-        NotificationBridgeService.protectedAppsChanged(ctx);
-        PhoneAccessibilityService.clearScreenshotsNow();
-        // Numbers only: which apps someone protects says a lot about them.
-        Log.i(TAG, "guard_apps added=" + list.added().size() + " allowed=" + list.allowed().size());
-    }
-
     public static boolean showOverlayEnabled(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_SHOW_OVERLAY, true);
     }
@@ -203,26 +163,6 @@ final class Prefs {
     static void setKeepScreenOn(Context ctx, boolean enabled) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_KEEP_SCREEN_ON, enabled).apply();
         if (!enabled) PhoneAccessibilityService.releaseScreenHold();
-    }
-
-    static boolean updateChecksEnabled(Context ctx) {
-        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_UPDATE_CHECKS, true);
-    }
-
-    static void setUpdateChecks(Context ctx, boolean enabled) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_UPDATE_CHECKS, enabled).apply();
-        Log.i(TAG, "update_checks=" + enabled);
-    }
-
-    static boolean agentUpdatesEnabled(Context ctx) {
-        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_AGENT_UPDATES, true);
-    }
-
-    /** Only the app's own screen calls this, so no client can give itself the right. */
-    static void setAgentUpdates(Context ctx, boolean enabled) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_AGENT_UPDATES, enabled).commit();
-        Log.i(TAG, "agent_updates=" + enabled);
-        if (!enabled) Updater.cancelAgentUpdate(null);
     }
 
     public static String webhookUrl(Context ctx) {
