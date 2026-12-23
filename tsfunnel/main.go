@@ -26,7 +26,7 @@ import (
 
 	"tailscale.com/client/local"
 	"tailscale.com/ipn"
-		"tailscale.com/ipn/ipnstate"
+	"tailscale.com/ipn/ipnstate"
 	"tailscale.com/ipn/localapi"
 	"tailscale.com/net/netmon"
 	"tailscale.com/tsnet"
@@ -822,5 +822,14 @@ func warmCertLoop(
 		if woke {
 			backoff = initialBackoff
 		}
+	}
+}
+
+func watchSupervisor() {
+	if os.Getenv("DROIDPOD_SUPERVISED") == "1" {
+		go func() {
+			_, _ = io.Copy(io.Discard, os.Stdin)
+			os.Exit(0)
+		}()
 	}
 }
