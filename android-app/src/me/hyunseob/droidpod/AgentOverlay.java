@@ -166,13 +166,16 @@ public final class AgentOverlay {
     private static final long NUDGE_HOLD_MS = 50L;
     private static final long NUDGE_BACK_MS = 180L;
     private static final long IDLE_DIM_AFTER_MS = 700L;
-    private static final float IDLE_DIM_ALPHA = 0.45f;
+    /** Idle dim floor: never below this, so the pointer stays findable (accessibility). */
+    private static final float IDLE_DIM_ALPHA = 0.72f;
     /** Afterimage behind the pointer on a fast swipe. */
     private static final long TRAIL_MS = 55L;
     private static final float TRAIL_MIN_DP_PER_MS = 1.0f;
 
     private static final int CURSOR_FILL = 0xFFEAF3FF;
-    private static final int CURSOR_OUTLINE = 0xFF1E3A5F;
+    /** Pointer rim: 12.2:1 on white; the near-white glass fill is 16.9:1+ on black.
+     *  Dual polarity keeps the pointer readable on light, dark and busy content. */
+    private static final int CURSOR_OUTLINE = 0xFF14365E;
     private static final int CURSOR_INK = 0xFF06101F;
     private static final float CURSOR_SIZE_DP = 24f;
     private static final float CURSOR_OUTLINE_DP = 1.25f;
@@ -852,6 +855,12 @@ public final class AgentOverlay {
         private final Path cursorPath = new Path();
         private final Paint cursorFill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint cursorOutline = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint cursorShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint cursorSpecular = new Paint(Paint.ANTI_ALIAS_FLAG);
+        /** Glass shaders, built once: nothing allocated while drawing. */
+        private final Shader glassShader;
+        private final Shader glassPressedShader;
+        private final Shader specularShader;
         private final Paint cursorInk = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint burstPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint trailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -928,6 +937,24 @@ public final class AgentOverlay {
             cursorInk.setStrokeJoin(Paint.Join.ROUND);
             cursorInk.setStrokeWidth(dp(CURSOR_OUTLINE_DP) * 2f + dp(1f));
             cursorInk.setColor(withAlpha(CURSOR_INK, 0.18f));
+            cursorShadow.setStyle(Paint.Style.STROKE);
+            cursorShadow.setStrokeJoin(Paint.Join.ROUND);
+            cursorSpecular.setStyle(Paint.Style.FILL);
+            // Simulated glass (API 29): true backdrop blur needs API 31+
+            // (blur-behind / RenderEffect) or per-frame screen capture, which
+            // would degrade perf and privacy. Translucent gradient + clipped
+            // specular + shape-only inner glow reads as frosted glass instead.
+            // Alpha stays >= 0.58 so the fill never washes out on busy content.
+            float gs = dp(CURSOR_SIZE_DP);
+            glassShader = new LinearGradient(0f, 0f, gs, gs,
+                    new int[] {0xF2FFFFFF, 0xD9EAF3FF, 0xB8CDE6FF, 0x94A9CFF2},
+                    new float[] {0f, 0.35f, 0.75f, 1f}, Shader.TileMode.CLAMP);
+            glassPressedShader = new LinearGradient(0f, 0f, gs, gs,
+                    new int[] {0xF2EAF3FF, 0xD9BFDBFE, 0xB893C5FD, 0x9460A5FA},
+                    new float[] {0f, 0.35f, 0.75f, 1f}, Shader.TileMode.CLAMP);
+            specularShader = new LinearGradient(0f, 0f, gs * 0.72f, gs * 0.72f,
+                    new int[] {0x8CFFFFFF, 0x33E6F4FF, 0x00D8ECFF},
+                    new float[] {0f, 0.45f, 1f}, Shader.TileMode.CLAMP);
 
             // White at the touch point, a blue rim, then nothing: reads on dark and light content.
             burstMax = dp(BURST_MAX_DP);
@@ -1598,15 +1625,29 @@ public final class AgentOverlay {
                 if (a < 0.995f) {
                     canvas.saveLayerAlpha(-dp(4f), -dp(4f), cursorExtent, cursorExtent, Math.round(255f * a));
                 }
-                // Pointer-shape inner glow only (Shifat 2026-12-24): subtle
-                // gradient + 4 feathered strokes of the SAME pointer path,
-                // clipped inside. No circle, no radial core, no border.
-                cursorFill.setShader(new LinearGradient(0f, 0f, dp(CURSOR_SIZE_DP), dp(CURSOR_SIZE_DP),
-                        new int[] {0xFFFFFFFF, 0xFFEAF3FF, 0xFFD6E8FF, 0xFFBFD9FF},
-                        new float[] {0f, 0.35f, 0.75f, 1f}, Shader.TileMode.CLAMP));
+                // Glassy pointer (Shifat 2026-12-24): translucent gradient so
+                // content shows through, clipped specular sheen, and inner
+                // glow from feathered strokes of the SAME pointer path.
+                // No circle, no radial core, no screen border. A same-shape
+                // soft shadow plus a dark-navy rim (12.2:1 on white) against
+                // the near-white fill (16.9:1 on black) keeps it accessible
+                // on light, dark and busy backgrounds.
+                float[] shadowW = {5f, 3f, 1.5f};
+                float[] shadowA = {0.06f, 0.09f, 0.13f};
+                int shadowSave = canvas.save();
+                canvas.translate(0f, dp(1.2f));
+                for (int i = 0; i < shadowW.length; i++) {
+                    cursorShadow.setStrokeWidth(dp(shadowW[i]));
+                    cursorShadow.setColor(withAlpha(0xFF0A1E3C, shadowA[i]));
+                    canvas.drawPath(cursorPath, cursorShadow);
+                }
+                canvas.restoreToCount(shadowSave);
+                cursorFill.setShader(contact > 0.5f ? glassPressedShader : glassShader);
                 canvas.drawPath(cursorPath, cursorFill);
                 int clipSave = canvas.save();
                 canvas.clipPath(cursorPath);
+                cursorSpecular.setShader(specularShader);
+                canvas.drawPath(cursorPath, cursorSpecular);
                 float glow = 0.6f + 0.4f * contact;
                 float[] widths = {6f, 3.5f, 1.8f, 0.8f};
                 int[] colors = {0xFFCFE4FF, 0xFFE1F0FF, 0xFFF2F8FF, 0xFFFFFFFF};
@@ -1617,6 +1658,10 @@ public final class AgentOverlay {
                     canvas.drawPath(cursorPath, cursorOutline);
                 }
                 canvas.restoreToCount(clipSave);
+                // Accessibility rim: pointer edge only, not a screen border.
+                cursorOutline.setStrokeWidth(dp(1.1f));
+                cursorOutline.setColor(withAlpha(CURSOR_OUTLINE, 0.92f));
+                canvas.drawPath(cursorPath, cursorOutline);
                 canvas.restoreToCount(saved);
             }
             return motion != MOTION_NONE || pressing || bursting || fadeIn < 1f || dimming;
