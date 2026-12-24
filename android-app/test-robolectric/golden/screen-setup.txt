@@ -206,10 +206,8 @@ ScrollView
               Text "Notification access" color=#FF555555 size=14
 +         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +           LinearLayout tappable
-+             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
-+             Text "Battery optimization" color=#FF111111 size=14
-+           Text "Prevents Android from freezing the server while the device sits idle." color=#FF555555 size=13 top=8
-+           Button "Allow Background Use" color=#FFF0F0F0 size=13 highlighted bg=#FF0F0F0F pad=20,0,20,0 top=12 tappable
++             Text "✓" color=#FFF0F0F0 size=11 bg=#FF0F0F0F
++             Text "Battery optimization" color=#FF555555 size=14
   ...
             LinearLayout tappable
 -             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF888888/2
