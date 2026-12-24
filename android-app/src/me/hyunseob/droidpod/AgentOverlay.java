@@ -173,6 +173,7 @@ public final class AgentOverlay {
     private static final float TRAIL_MIN_DP_PER_MS = 1.0f;
 
     private static final int CURSOR_FILL = 0xFFEAF3FF;
+    private static final float CURSOR_SIZE_DP = 24f;
 
     private static final int MOTION_NONE = 0;
     private static final int MOTION_GLIDE = 1;
