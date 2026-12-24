@@ -107,6 +107,17 @@ export default function PodShell(props: PodShellProps) {
       <div style={{ flex: 'none', height: T.Title.S.lineHeight, display: 'flex', alignItems: 'center' }}><Toggle ariaLabel={r.label} isOn={r.on} onToggle={r.onToggle} /></div>
     </div>
   );
+  // Screenshot settings live in Home's Access & Protection card,
+  // reusing the exact Shade-DS Button + tokens (no duplicate card).
+  const screenshotsRow = (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: S.L }}>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontSize: T.Title.S.fontSize, fontWeight: T.Title.S.fontWeight }}>{props.screenshots.label}</div>
+        {body(props.screenshots.body)}
+      </div>
+      <div style={{ flex: 'none', alignSelf: 'flex-start' }}><Button variant="primary" size="L" label={props.screenshots.actionLabel} onClick={props.screenshots.onAction} /></div>
+    </div>
+  );
   const ready = props.checks.filter(c => c.ok).length;
 
   return (
@@ -270,6 +281,8 @@ export default function PodShell(props: PodShellProps) {
             {toggleRow(props.guard)}
             {divider}
             {toggleRow(props.control)}
+            {divider}
+            {screenshotsRow}
           </section>
           {props.homeExtra}
         </> : page === 'settings' ? <>
@@ -336,15 +349,6 @@ export default function PodShell(props: PodShellProps) {
                 </div>
               ))}
             </div>}
-          </section>
-          <section style={card} aria-label="Screenshots">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.XL }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: T.Title.S.fontSize, fontWeight: T.Title.S.fontWeight }}>{props.screenshots.label}</div>
-                {body(props.screenshots.body)}
-              </div>
-              <div style={{ flex: 'none' }}><Button variant="primary" size="L" label={props.screenshots.actionLabel} onClick={props.screenshots.onAction} /></div>
-            </div>
           </section>
           {props.settingsExtra}
         </> : null}
