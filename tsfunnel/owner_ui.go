@@ -112,6 +112,7 @@ func (a *App) ownerState(r *http.Request, session string) map[string]any {
 		"mcp_url": a.baseURL(r) + "/mcp",
 		"control": a.controlStatus(),
 		"version": serverVersion,
+		"activity": a.activity.list(),
 	}
 	raw, err := a.callPhoneRPC(r.Context(), "owner_state", nil)
 	if err != nil {
@@ -148,7 +149,7 @@ var phoneOwnerActions = map[string]bool{
 	"set_overlay": true, "set_keep_screen": true, "set_network_mode": true,
 	"set_hostname": true, "save_webhook": true, "test_webhook": true,
 	"open_accessibility_settings": true, "open_app": true, "reset_tailscale": true,
-	"complete_setup": true, "open_notification_access": true, "request_battery": true,
+	"complete_setup": true, "check_funnel": true, "set_update_checks": true, "open_notification_access": true, "request_battery": true,
 	"open_app_info": true, "open_url": true, "set_guard_app": true, "set_hardware_pause": true,
 }
 
@@ -262,6 +263,11 @@ func (a *App) runOwnerAction(r *http.Request, body ownerActionBody) (map[string]
 			return nil, http.StatusInternalServerError, errOwnerAction("persist_failed")
 		}
 		return map[string]any{"revoked_clients": clients, "revoked_tokens": tokens}, 0, nil
+	case body.Action == "clear_activity":
+		if err := a.activity.clear(); err != nil {
+			return nil, http.StatusInternalServerError, errOwnerAction("persist_failed")
+		}
+		return map[string]any{"cleared": true}, 0, nil
 	case body.Action == "pairing_unlock":
 		return map[string]any{"cleared_failures": a.unlockPairing()}, 0, nil
 	case body.Action == "set_script_policy":

@@ -70,6 +70,17 @@ final class OwnerControl {
         out.put("ts_start_error", st.tsStartError);
         out.put("cert_provisioning", st.certProvisioning);
         out.put("cert_error", st.certError);
+        out.put("diagnostics", Diagnostics.report(ctx, st));
+        out.put("app_version", Updater.currentVersion(ctx));
+        out.put("service_running", st.serviceRunning);
+        out.put("rpc_listening", st.rpcListening);
+        out.put("control_result", st.controlResult);
+        out.put("last_status", st.lastStatus);
+        out.put("update_latest", st.updateLatest);
+        out.put("update_phase", st.updatePhase);
+        out.put("update_checks", Prefs.updateChecksEnabled(ctx));
+        out.put("activity_last_at", st.activityLastAt);
+        out.put("activity_last_client", st.activityLastClient);
         out.put("model", Build.MODEL);
         out.put("android", Build.VERSION.RELEASE);
         out.put("sdk", Build.VERSION.SDK_INT);
@@ -177,6 +188,12 @@ final class OwnerControl {
                 Intent app = new Intent(ctx, MainActivity.class);
                 app.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 ctx.startActivity(app);
+                break;
+            case "check_funnel":
+                new Thread(() -> Diagnostics.check(ctx.getApplicationContext(), BridgeState.get().childStartedAt), "droidpod-funnel-check").start();
+                break;
+            case "set_update_checks":
+                Prefs.setUpdateChecks(ctx, p.optBoolean("on"));
                 break;
             case "reset_tailscale":
                 out.put("reset_started", BridgeService.resetTailscaleNode(ctx));

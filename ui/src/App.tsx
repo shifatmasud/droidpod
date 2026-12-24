@@ -20,7 +20,7 @@ type Phone = {
   setup_completed_once?: boolean; accessibility_unbound?: boolean;
   notification_listener_granted?: boolean; auth_url?: string; setup_error?: string;
   funnel_help_url?: string; ts_start_error?: string; cert_provisioning?: boolean;
-  cert_error?: string; guard_apps?: string[]; hardware_pause?: boolean;
+  cert_error?: string; guard_apps?: string[]; hardware_pause?: boolean; diagnostics?: string; app_version?: string; service_running?: boolean; rpc_listening?: boolean; control_result?: string; last_status?: string; update_latest?: string; update_phase?: string; update_checks?: boolean; activity_last_at?: number; activity_last_client?: string;
 };
 type Control = {
   clients: { client_id: string; client_name: string; created_at: number }[];
@@ -29,7 +29,8 @@ type Control = {
   webhook: { last_status?: string; last_error?: string };
   scripts?: { name: string; description: string; approved: boolean; enabled: boolean }[];
 };
-type OwnerState = { csrf: string; mcp_url: string; control: Control; phone?: Phone; phone_error?: string; version?: string; theme_mode?: string };
+type Activity = { kind: string; tool?: string; client_name?: string; result?: string; error_code?: string; detail?: string; first_at?: number; last_at?: number; count?: number };
+type OwnerState = { activity?: Activity[]; csrf: string; mcp_url: string; control: Control; phone?: Phone; phone_error?: string; version?: string; theme_mode?: string };
 
 const MOCK: OwnerState = {
   csrf: 'mock', mcp_url: 'https://droidpod.your-tailnet.ts.net/mcp', version: '0.13.0',
@@ -48,8 +49,9 @@ const MOCK: OwnerState = {
     webhook_url: '', webhook_secret_set: false, webhook_packages: '',
     accessibility_enabled: true, notification_listener_enabled: true,
     battery_optimization_ignored: true, post_notifications_granted: true,
-    screenshot_consent: 'not_granted', model: 'SM-M025F', android: '10', sdk: 29, setup_completed_once: true,
+    screenshot_consent: 'not_granted', model: 'SM-M025F', android: '10', sdk: 29, setup_completed_once: true, diagnostics: 'DroidPod 0.13.1 · Android API 29\nUTC · 2026-12-24 10:00:00\nLocal · Public Funnel · Paused No · Service Yes · RPC Yes\nAccessibility · configured Yes · connected Yes\nListener ready Yes · certificate No', app_version: '0.13.1', service_running: true, rpc_listening: true, control_result: 'ok', last_status: 'Live', update_checks: true,
   },
+  activity: [{ kind: 'call', tool: 'phone_observe', client_name: 'Muse', result: 'ok', last_at: 1766550000000, count: 3 }, { kind: 'paired', client_name: 'Upsy', result: 'ok', last_at: 1766540000000 }],
 };
 
 const fmtCode = (c: string) => c.replace(/(\d{3})(\d{3})/, '$1 $2');
@@ -352,6 +354,28 @@ export default function App() {
             style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Error.Surface[1], color: p.Error.Content[1] }}>Stop running scripts</button>
         </section>
       )}
+      <section aria-label="Debug console" style={{ background: p.Base.Surface[2], borderRadius: 16, padding: 24 }}>
+        <h2 style={{ margin: 0, fontSize: 16 }}>Debug console</h2>
+        <p style={{ color: p.Base.Content[2], fontSize: 14 }}>{phone?.last_status || 'Status'} · v{phone?.app_version || state.version || ''} · Service {phone?.service_running ? 'running' : 'stopped'} · RPC {phone?.rpc_listening ? 'listening' : 'off'} · Control {phone?.control_result || 'unknown'}</p>
+        <pre aria-label="Diagnostics log" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', background: p.Base.Surface[1], color: p.Base.Content[1], borderRadius: 12, padding: 16, fontSize: 12, lineHeight: 1.6, maxHeight: 320, overflow: 'auto' }}>{phone?.diagnostics || 'Diagnostics unavailable until phone answers.'}</pre>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => copy('diag', phone?.diagnostics || '')} style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Base.Content[1], color: p.Base.Surface[1] }}>{copied === 'diag' ? 'Copied' : 'Copy diagnostics'}</button>
+          <button type="button" onClick={() => act({ action: 'check_funnel' }, 'Funnel check started. Refresh in a few seconds.')} style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Base.Surface[1], color: p.Base.Content[1] }}>Check Funnel</button>
+          <button type="button" onClick={() => copy('prompt', `Connect to DroidPod MCP at ${mcpUrl} and observe my phone.`)} style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Base.Surface[1], color: p.Base.Content[1] }}>Copy first prompt</button>
+        </div>
+        <h3 style={{ fontSize: 14, margin: '20px 0 8px' }}>Recent activity</h3>
+        {(state.activity ?? []).slice(0, 30).map((a, i) => (
+          <p key={i} style={{ color: p.Base.Content[2], fontSize: 13, margin: '6px 0' }}>
+            {a.last_at ? new Date(a.last_at).toLocaleString() : ''} · {a.kind}{a.tool ? ` ${a.tool}` : ''}{a.client_name ? ` · ${a.client_name}` : ''}{a.result ? ` · ${a.result}` : ''}{a.error_code ? ` · ${a.error_code}` : ''}{(a.count ?? 1) > 1 ? ` ×${a.count}` : ''}
+          </p>
+        ))}
+        {(state.activity ?? []).length === 0 && <p style={{ color: p.Base.Content[2], fontSize: 13 }}>No activity yet.</p>}
+        <button type="button" onClick={() => { if (confirm('Clear recent activity?')) void act({ action: 'clear_activity' }, 'Activity cleared.'); }} style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Error.Surface[1], color: p.Error.Content[1] }}>Clear activity</button>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 16 }}>
+          <span style={{ fontSize: 14 }}>Automatic update checks{phone?.update_latest ? ` · ${phone.update_latest} available` : ''}</span>
+          <button type="button" onClick={() => act({ action: 'set_update_checks', on: !phone?.update_checks }, 'Update checks updated.')} style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: phone?.update_checks ? p.Base.Content[1] : p.Base.Surface[1], color: phone?.update_checks ? p.Base.Surface[1] : p.Base.Content[1] }}>{phone?.update_checks ? 'On' : 'Off'}</button>
+        </div>
+      </section>
       <section aria-label="Reset Tailscale" style={{ background: p.Base.Surface[2], borderRadius: 16, padding: 24 }}>
         <h2 style={{ margin: 0, fontSize: 16 }}>Reset Tailscale node</h2>
         <p style={{ color: p.Base.Content[2], fontSize: 14 }}>Clears node keys and cached certificates, keeps permissions and paired clients, then signs in clean. Use when Tailscale is stuck connecting.</p>
