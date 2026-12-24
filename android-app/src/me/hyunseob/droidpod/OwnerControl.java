@@ -1,10 +1,12 @@
 package me.hyunseob.droidpod;
 
 import android.app.KeyguardManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
 import org.json.JSONObject;
@@ -161,7 +163,7 @@ final class OwnerControl {
                         .putBoolean(Prefs.KEY_SETUP_COMPLETED, true).apply();
                 break;
             case "open_notification_access":
-                openOnPhone(ctx, new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+                openNotificationAccess(ctx);
                 break;
             case "request_battery":
                 openOnPhone(ctx, new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
@@ -180,7 +182,7 @@ final class OwnerControl {
                 break;
             }
             case "open_accessibility_settings":
-                openOnPhone(ctx, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                openAccessibilitySettings(ctx);
                 break;
             case "open_app":
                 // Screenshot consent is granted in the app, never remotely:
@@ -208,5 +210,63 @@ final class OwnerControl {
     private static void openOnPhone(Context ctx, Intent intent) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         ctx.startActivity(intent);
+    }
+
+    private static boolean tryOpenOnPhone(Context ctx, Intent intent) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            if (ctx.getPackageManager().resolveActivity(intent, 0) == null) return false;
+            ctx.startActivity(intent);
+            return true;
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    private static Intent accessibilityIntent(Context ctx, String fragmentKey) {
+        String component = new ComponentName(ctx, PhoneAccessibilityService.class).flattenToString();
+        Intent intent = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+        intent.putExtra(Intent.EXTRA_COMPONENT_NAME, component);
+        Bundle args = new Bundle();
+        args.putString(":settings:fragment_args_key", fragmentKey);
+        intent.putExtra(":settings:show_fragment_args", args);
+        intent.putExtra(":settings:fragment_args_key", fragmentKey);
+        return intent;
+    }
+
+    private static void openAccessibilitySettings(Context ctx) {
+        String component = new ComponentName(ctx, PhoneAccessibilityService.class).flattenToString();
+        String brand = (Build.BRAND + " " + Build.MANUFACTURER).toLowerCase(java.util.Locale.ROOT);
+        // Samsung One UI: land on Installed services, not Accessibility home.
+        if (brand.contains("samsung")
+                && tryOpenOnPhone(ctx, accessibilityIntent(ctx, "com.samsung.accessibility.installed_service"))) {
+            return;
+        }
+        // Android 12+: DroidPod's own accessibility detail page when allowed.
+        if (Build.VERSION.SDK_INT >= 31) {
+            Intent detail = new Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS");
+            detail.putExtra(Intent.EXTRA_COMPONENT_NAME, component);
+            if (tryOpenOnPhone(ctx, detail)) return;
+        }
+        // Other OEMs: Accessibility with DroidPod highlighted where supported.
+        if (tryOpenOnPhone(ctx, accessibilityIntent(ctx, component))) return;
+        openOnPhone(ctx, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+    }
+
+    private static void openNotificationAccess(Context ctx) {
+        String component = new ComponentName(ctx, NotificationBridgeService.class).flattenToString();
+        // Android 11+: DroidPod's own notification-access detail page.
+        if (Build.VERSION.SDK_INT >= 30) {
+            Intent detail = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS);
+            detail.putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component);
+            if (tryOpenOnPhone(ctx, detail)) return;
+        }
+        Intent list = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+        Bundle args = new Bundle();
+        args.putString(":settings:fragment_args_key", component);
+        list.putExtra(":settings:show_fragment_args", args);
+        list.putExtra(":settings:fragment_args_key", component);
+        if (tryOpenOnPhone(ctx, list)) return;
+        openOnPhone(ctx, new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
     }
 }
