@@ -1598,29 +1598,24 @@ public final class AgentOverlay {
                 if (a < 0.995f) {
                     canvas.saveLayerAlpha(-dp(4f), -dp(4f), cursorExtent, cursorExtent, Math.round(255f * a));
                 }
-                // Pointer inner glow only: gradient fill + feathered strokes
-                // clipped inside the pointer path. No border, no circle halo,
-                // nothing drawn outside the pointer shape.
+                // Pointer-shape inner glow only (Shifat 2026-12-24): subtle
+                // gradient + 4 feathered strokes of the SAME pointer path,
+                // clipped inside. No circle, no radial core, no border.
                 cursorFill.setShader(new LinearGradient(0f, 0f, dp(CURSOR_SIZE_DP), dp(CURSOR_SIZE_DP),
-                        new int[] {0xFFFFFFFF, 0xFFE6F2FF, 0xFFBBD9FF, 0xFF86BAFA},
-                        new float[] {0f, 0.38f, 0.75f, 1f}, Shader.TileMode.CLAMP));
+                        new int[] {0xFFFFFFFF, 0xFFEAF3FF, 0xFFD6E8FF, 0xFFBFD9FF},
+                        new float[] {0f, 0.35f, 0.75f, 1f}, Shader.TileMode.CLAMP));
                 canvas.drawPath(cursorPath, cursorFill);
                 int clipSave = canvas.save();
                 canvas.clipPath(cursorPath);
-                float glow = 0.55f + 0.45f * contact;
-                for (int i = 0; i < 10; i++) {
-                    float t = i / 10f;
-                    cursorOutline.setStrokeWidth(dp(9f * (1f - t) + 1f));
-                    cursorOutline.setColor(withAlpha(i < 5 ? 0xFF6BAEFF : 0xFF9ED0FF,
-                            glow * (0.05f + 0.16f * t)));
+                float glow = 0.6f + 0.4f * contact;
+                float[] widths = {6f, 3.5f, 1.8f, 0.8f};
+                int[] colors = {0xFFCFE4FF, 0xFFE1F0FF, 0xFFF2F8FF, 0xFFFFFFFF};
+                float[] alphas = {0.04f, 0.07f, 0.12f, 0.18f};
+                for (int i = 0; i < widths.length; i++) {
+                    cursorOutline.setStrokeWidth(dp(widths[i]));
+                    cursorOutline.setColor(withAlpha(colors[i], glow * alphas[i]));
                     canvas.drawPath(cursorPath, cursorOutline);
                 }
-                // Bright core near tip, still clipped inside.
-                cursorInk.setStyle(Paint.Style.FILL);
-                cursorInk.setShader(new RadialGradient(dp(7f), dp(7f), dp(13f),
-                        new int[] {withAlpha(0xFFFFFFFF, 0.85f * glow), withAlpha(0xFF9ED0FF, 0f)},
-                        new float[] {0f, 1f}, Shader.TileMode.CLAMP));
-                canvas.drawPath(cursorPath, cursorInk);
                 canvas.restoreToCount(clipSave);
                 canvas.restoreToCount(saved);
             }
