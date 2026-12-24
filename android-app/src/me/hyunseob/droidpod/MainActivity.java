@@ -462,7 +462,7 @@ public class MainActivity extends Activity {
                         runOnUiThread(MainActivity.this::startBlackScreen);
                         break;
                     case "copy_diagnostics":
-                        runOnUiThread(() -> copy(getString(R.string.diag_title),
+                        runOnUiThread(() -> MainActivity.this.copy(getString(R.string.diag_title),
                                 Diagnostics.report(MainActivity.this, BridgeState.get()), true));
                         break;
                     case "end_take_control":
