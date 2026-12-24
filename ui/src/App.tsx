@@ -237,7 +237,7 @@ export default function App() {
   const S = shadeTokens.Space, R = shadeTokens.Radius, T = shadeTokens.Type.Readable;
   const sectionCard: React.CSSProperties = { background: p.Base.Surface[2], borderRadius: R.XL, padding: S.XL, boxSizing: 'border-box', minWidth: 0, ...getBorder1px(diffusedBorderColor(p.Base.Content[1])) };
   const sectionTitle: React.CSSProperties = { margin: 0, color: p.Base.Content[1], fontFamily: shadeFonts.Readable, fontSize: T.Title.M.fontSize, fontWeight: T.Title.M.fontWeight, lineHeight: T.Title.M.lineHeight };
-  const sectionBody: React.CSSProperties = { color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight, margin: `${S.S}px 0 ${S.L}px` };
+  const sectionBody: React.CSSProperties = { color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight, margin: `${S.XS}px 0 ${S.L}px` };
   const actionRow: React.CSSProperties = { display: 'flex', gap: S.S, flexWrap: 'wrap' };
   const splitRow: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: S.S, padding: `${S.S}px 0` };
   const rowLabel: React.CSSProperties = { color: p.Base.Content[1], fontFamily: shadeFonts.Readable, fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight };
@@ -355,7 +355,7 @@ export default function App() {
               onClick={() => act({ action: 'set_guard_app', entry, on: false }, `${entry} unprotected.`)} />
           </div>
         ))}
-        <div style={{ display: 'flex', gap: S.S, alignItems: 'center', marginTop: S.S }}>
+        <div style={{ display: 'flex', gap: S.S, alignItems: 'center', marginTop: S.M }}>
           <Input ariaLabel="Package name" value={guardEntry} placeholder="com.example.bank"
             wrapperStyle={{ flex: 1, minWidth: 0 }}
             style={{ boxSizing: 'border-box', borderRadius: R.Full, backgroundColor: p.Base.Surface[1] }}
@@ -381,7 +381,7 @@ export default function App() {
           <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="Copy first prompt"
             onClick={() => copy('prompt', `Connect to DroidPod MCP at ${mcpUrl} and observe my phone.`)} />
         </div>
-        <h3 style={{ ...sectionTitle, fontSize: T.Title.S.fontSize, lineHeight: T.Title.S.lineHeight, margin: `${S.L + S.XS}px 0 ${S.S}px` }}>Recent activity</h3>
+        <h3 style={{ ...sectionTitle, fontSize: T.Title.S.fontSize, lineHeight: T.Title.S.lineHeight, margin: `${S.L}px 0 ${S.S}px` }}>Recent activity</h3>
         {(state.activity ?? []).slice(0, 30).map((a, i) => (
           <p key={i} style={{ color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.S.fontSize, lineHeight: T.Body.S.lineHeight, margin: `${S.XS}px 0` }}>
             {a.last_at ? new Date(a.last_at).toLocaleString() : ''} · {a.kind}{a.tool ? ` ${a.tool}` : ''}{a.client_name ? ` · ${a.client_name}` : ''}{a.result ? ` · ${a.result}` : ''}{a.error_code ? ` · ${a.error_code}` : ''}{(a.count ?? 1) > 1 ? ` ×${a.count}` : ''}
