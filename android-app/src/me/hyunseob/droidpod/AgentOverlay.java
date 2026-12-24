@@ -2,6 +2,7 @@ package me.hyunseob.droidpod;
 
 import android.content.Context;
 import android.content.res.Resources;
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -855,6 +856,7 @@ public final class AgentOverlay {
         private final Shader glassShader;
         private final Shader glassPressedShader;
         private final Shader specularShader;
+        private final BlurMaskFilter[] glowBlurs;
         private final Paint burstPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint trailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         /** The burst gradient is built at its largest radius and scaled down per frame. */
@@ -922,6 +924,7 @@ public final class AgentOverlay {
             cursorFill.setColor(CURSOR_FILL);
             cursorOutline.setStyle(Paint.Style.STROKE);
             cursorOutline.setStrokeJoin(Paint.Join.ROUND);
+            glowBlurs = new BlurMaskFilter[] {new BlurMaskFilter(dp(7f), BlurMaskFilter.Blur.NORMAL), new BlurMaskFilter(dp(4.5f), BlurMaskFilter.Blur.NORMAL), new BlurMaskFilter(dp(2.5f), BlurMaskFilter.Blur.NORMAL), new BlurMaskFilter(dp(1.6f), BlurMaskFilter.Blur.NORMAL)};
             cursorSpecular.setStyle(Paint.Style.FILL);
             // Simulated glass (API 29): true backdrop blur needs API 31+
             // (blur-behind / RenderEffect) or per-frame screen capture, which
@@ -930,7 +933,7 @@ public final class AgentOverlay {
             // Alpha stays >= 0.58 so the fill never washes out on busy content.
             float gs = dp(CURSOR_SIZE_DP);
             glassShader = new LinearGradient(0f, 0f, gs, gs,
-                    new int[] {0xF2FFFFFF, 0xD9EAF3FF, 0xB8CDE6FF, 0x94A9CFF2},
+                    new int[] {0xE6FFFFFF, 0xC7EAF3FF, 0x99CDE6FF, 0x73A9CFF2},
                     new float[] {0f, 0.35f, 0.75f, 1f}, Shader.TileMode.CLAMP);
             glassPressedShader = new LinearGradient(0f, 0f, gs, gs,
                     new int[] {0xF2EAF3FF, 0xD9BFDBFE, 0xB893C5FD, 0x9460A5FA},
@@ -1621,15 +1624,21 @@ public final class AgentOverlay {
                 canvas.clipPath(cursorPath);
                 cursorSpecular.setShader(specularShader);
                 canvas.drawPath(cursorPath, cursorSpecular);
+                // Blurry feathered glow (agy params): BlurMaskFilter on
+                // same-shape clipped strokes, wide + low alpha, no sharp edge.
+                // Cheap bg-blur read: translucent glass fill (content shows
+                // through) + this blurred inner glow; true backdrop blur is
+                // API31+, capture-per-frame would degrade M02s + privacy.
                 float glow = 0.6f + 0.4f * contact;
-                float[] widths = {7f, 4f, 2f, 0.9f};
-                int[] colors = {0xFF7DB0FF, 0xFF5B9BFF, 0xFF3B82F6, 0xFF2563EB};
-                float[] alphas = {0.10f, 0.16f, 0.24f, 0.38f};
+                float[] widths = {12f, 7f, 4f, 2f};
+                float[] alphas = {0.08f, 0.12f, 0.16f, 0.14f};
                 for (int i = 0; i < widths.length; i++) {
                     cursorOutline.setStrokeWidth(dp(widths[i]));
-                    cursorOutline.setColor(withAlpha(colors[i], glow * alphas[i]));
+                    cursorOutline.setMaskFilter(glowBlurs[i]);
+                    cursorOutline.setColor(withAlpha(0xFF3B82F6, glow * alphas[i]));
                     canvas.drawPath(cursorPath, cursorOutline);
                 }
+                cursorOutline.setMaskFilter(null);
                 canvas.restoreToCount(clipSave);
                 canvas.restoreToCount(saved);
             }
