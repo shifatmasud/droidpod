@@ -204,7 +204,7 @@ ScrollView
 +           Text "4 of 5 ready" color=#FF555555 size=13
   ...
               Text "Notification access" color=#FF555555 size=14
--         LinearLayout bg=#FFF5F5F5 stroke=#1A111111/1 pad=16,14,16,16 top=10
++         LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -           LinearLayout tappable
 -             Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF1E8E3E/2
 -             Text "Battery optimization" color=#FF111111 size=14
