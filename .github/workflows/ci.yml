@@ -152,6 +152,12 @@ jobs:
               assert info.file_size > 0
           '
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: droidpod-apk-${{ matrix.abi }}
+          path: android-app/build/droidpod.apk
+          if-no-files-found: error
+
   ui:
     runs-on: ubuntu-latest
     defaults:
