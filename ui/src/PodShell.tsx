@@ -114,7 +114,7 @@ export default function PodShell(props: PodShellProps) {
       <style>{`
         html { scrollbar-gutter: stable; -webkit-tap-highlight-color: transparent; }
         * { -webkit-tap-highlight-color: transparent; }
-        button, a, input, [role="button"] { transition: background-color var(--shade-time-3x) ease, color var(--shade-time-3x) ease, opacity var(--shade-time-3x) ease, transform var(--shade-time-3x) ease; }
+        button, a, input, [role="button"] { transition: background-color var(--shade-time-3x) ease-out, color var(--shade-time-3x) ease-out, opacity var(--shade-time-3x) ease-out; }
         button:active, a:active, [role="button"]:active { -webkit-tap-highlight-color: transparent; }
         @supports not selector(::-webkit-scrollbar) {
           * { scrollbar-width: thin; scrollbar-color: var(--shade-scrollbar-thumb) transparent; }

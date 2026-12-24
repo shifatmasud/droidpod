@@ -21,6 +21,7 @@ import React, { useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useTheme } from './sub-components/theme-shim';
 import { playSound } from '../../services/soundService';
+import { STATE_LAYER_GROW_TRANSITION } from './sub-components/StateLayer';
 
 interface SegmentedTabProps {
   tabs: { id: string; title: string; icon?: React.ReactNode }[];
@@ -95,7 +96,7 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
               position: 'relative',
               zIndex: 1,
               ...theme.Type.Readable.Label.S,
-              transition: `color ${theme.time['Time.2x']} ease`,
+              transition: `color ${theme.time['Time.3x']} ease-out`,
               outline: 'none',
               whiteSpace: 'nowrap',
             }}
@@ -112,11 +113,7 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
                   boxShadow: `${theme.effects['Effect.Shadow.Drop.1']}, ${theme.border.getBorder1px(theme.Color.Base.Surface[3]).boxShadow}`,
                   zIndex: -1,
                 }}
-                transition={{
-                  type: "spring",
-                  stiffness: 400,
-                  damping: 30
-                }}
+                transition={STATE_LAYER_GROW_TRANSITION}
               />
             )}
             <span style={{ display: 'flex', alignItems: 'center', gap: theme.space['Space.S'], opacity: isActive ? 1 : 0.7 }}>

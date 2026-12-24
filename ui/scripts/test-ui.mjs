@@ -2,6 +2,11 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 const shell=readFileSync('src/PodShell.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8')+shell;
+const stateLayer=readFileSync('src/components/core/sub-components/StateLayer.tsx','utf8');
+const hoverRows=readFileSync('src/components/core/HoverPillRows.tsx','utf8');
+const button=readFileSync('src/components/core/Button.tsx','utf8');
+const segmented=readFileSync('src/components/core/SegmentedTab.tsx','utf8');
+const theme=readFileSync('src/theme.ts','utf8');
 const spacing=[...shell.matchAll(/(?:margin|padding|gap|width|height|fontSize|letterSpacing)(?:Left|Right|Top|Bottom)?\s*:\s*(\d+)/g)].map(m=>+m[1]);
 const checks={
   'exact Button/Toggle/SegmentedTab/Input': ["components/core/Button","components/core/Toggle","components/core/SegmentedTab","components/core/Input"].every(s=>shell.includes(s)),
@@ -14,6 +19,10 @@ const checks={
   'Live/Paused one row, no duplicate': shell.includes("flexWrap: 'nowrap'") && !app.includes('● Live'),
   'no bottom/footer text': !app.includes('<footer') && !app.includes('fork proposal') && !app.includes('v0.7.2'),
   '4px spacing system': spacing.every(n=>n%4===0),
+  'StateLayer ease-out grow / ease-in shrink, exactly Time 3x (300ms)': theme.includes('"3x": 300') && (stateLayer.match(/shadeTokens\.Time\["3x"\] \/ 1000/g)||[]).length===2 && stateLayer.includes("ease: 'easeOut'") && stateLayer.includes("ease: 'easeIn'"),
+  'one free StateLayer per container, reused not retriggered': stateLayer.includes('prev.length') && !stateLayer.includes('[...prev,') && hoverRows.includes('hover-state-layer-${generation}') && !/spring/.test(hoverRows),
+  'every hover surface reuses shared 300ms transition, no fast springs': [hoverRows,button,segmented].every(s=>s.includes('STATE_LAYER_GROW_TRANSITION')) && hoverRows.includes('STATE_LAYER_SHRINK_TRANSITION') && !button.includes('stiffness: 400') && !segmented.includes('stiffness: 400') && segmented.includes("theme.time['Time.3x']"),
+  'global hover CSS 300ms token, Framer owns transform': shell.includes('var(--shade-time-3x) ease-out') && !shell.includes('transform var(--shade-time-3x)'),
 };
 let fail=0; for(const [k,v] of Object.entries(checks)){console.log(v?'ok':'FAIL',k); if(!v)fail++}
 process.exit(fail?1:0);

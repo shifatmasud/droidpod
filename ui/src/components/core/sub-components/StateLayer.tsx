@@ -8,16 +8,20 @@ import { motion, AnimatePresence, useReducedMotion, type MotionValue } from 'fra
 import { useHost, useHostEvents, useHostRect } from '../../../hooks/useHost';
 import { shadeTokens } from '../../../theme';
 
-// Hover state layer (Shifat 2026-12-22): grow and shrink both exactly
-// 300ms — Shade-DS Theme.tsx Time["3x"] token, never a raw number.
-const STATE_GROW_TRANSITION = {
+// Hover StateLayer (Shifat 2026-12-24): ease-out grow, ease-in
+// shrink, both exactly 300ms — the Shade-DS Time["3x"] token, never
+// a raw number. Gentle named eases: the old ease-out-quint curve
+// reached most of its size early, so 300ms still felt too fast.
+// Exported once and reused by every hover surface (Button,
+// HoverPillRows, SegmentedTab) — no duplicate hover constants.
+export const STATE_LAYER_GROW_TRANSITION = {
   duration: shadeTokens.Time["3x"] / 1000,
-  ease: [0.22, 1, 0.36, 1] as const,
-};
-const STATE_SHRINK_TRANSITION = {
+  ease: 'easeOut',
+} as const;
+export const STATE_LAYER_SHRINK_TRANSITION = {
   duration: shadeTokens.Time["3x"] / 1000,
-  ease: [0.4, 0, 1, 1] as const,
-};
+  ease: 'easeIn',
+} as const;
 const FORCED_SPRING = { type: 'spring', stiffness: 600, damping: 34 } as const;
 
 interface LayerInstance {
@@ -89,7 +93,11 @@ export default function StateLayer({
 
   useEffect(() => {
     if (isActive && !prevActive.current) {
-      setLayers(prev => [...prev, { id: Date.now() + Math.random(), isActive: true }]);
+      // One free StateLayer per container: re-entering mid-shrink
+      // revives the same layer instead of stacking/retriggering a new one.
+      setLayers(prev => prev.length
+        ? prev.map(l => ({ ...l, isActive: true, frozenX: undefined, frozenY: undefined }))
+        : [{ id: Date.now() + Math.random(), isActive: true }]);
     } else if (!isActive && prevActive.current) {
       setLayers(prev => prev.map(l => l.isActive ? { ...l, isActive: false, frozenX: mousePos.x, frozenY: mousePos.y } : l));
     }
@@ -123,7 +131,7 @@ export default function StateLayer({
   const getLayerTransition = (active: boolean) => {
     if (reducedMotion) return { duration: 0 };
     if (transition) return transition;
-    return active ? STATE_GROW_TRANSITION : STATE_SHRINK_TRANSITION;
+    return active ? STATE_LAYER_GROW_TRANSITION : STATE_LAYER_SHRINK_TRANSITION;
   };
 
   return (
@@ -147,7 +155,7 @@ export default function StateLayer({
               }}
               initial={{ width: 0, height: 0 }}
               animate={{ width: layer.isActive ? maxDiameter : 0, height: layer.isActive ? maxDiameter : 0 }}
-              exit={{ width: 0, height: 0, transition: reducedMotion ? { duration: 0 } : (transition || STATE_SHRINK_TRANSITION) }}
+              exit={{ width: 0, height: 0, transition: reducedMotion ? { duration: 0 } : (transition || STATE_LAYER_SHRINK_TRANSITION) }}
               transition={getLayerTransition(layer.isActive)}
               onAnimationComplete={() => { if (!layer.isActive) setLayers(prev => prev.filter(l => l.id !== layer.id)); }}
             />
