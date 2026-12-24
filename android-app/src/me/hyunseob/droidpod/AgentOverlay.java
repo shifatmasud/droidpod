@@ -88,8 +88,8 @@ public final class AgentOverlay {
     /** Length of the highlight as a share of the perimeter. */
     private static final float SHIMMER_SPAN = 0.60f;
     private static final float CORE_DP = 1.5f;
-    private static final float HALO_DP = 28f;
-    private static final float HALO_HI_DP = 32f;
+    private static final float HALO_DP = 46f;
+    private static final float HALO_HI_DP = 54f;
     /** Head and tail of the highlight as shares of its length; the rest is the plateau. */
     private static final float HEAD_SOFT = 0.20f;
     private static final float TAIL_FROM = 0.42f;
@@ -105,12 +105,14 @@ public final class AgentOverlay {
     private static final float CORE_ALPHA_ACT = 0.48f;
     private static final float CORE_ALPHA_HI_HOLD = 0.40f;
     private static final float CORE_ALPHA_HI_ACT = 0.54f;
-    private static final float HALO_ALPHA_HOLD = 0.08f;
-    private static final float HALO_ALPHA_ACT = 0.13f;
-    private static final float HALO_ALPHA_HI = 0.18f;
+    private static final float HALO_ALPHA_HOLD = 0.34f;
+    private static final float HALO_ALPHA_ACT = 0.46f;
+    private static final float HALO_ALPHA_HI = 0.58f;
 
-    private static final float[] FALLBACK_HALO_DP = {18f, 10f, 5f};
-    private static final float[] FALLBACK_HALO_ALPHA = {0.09f, 0.11f, 0.12f};
+    // Feathered gradient: many cumulative strokes, exponential falloff inward.
+    // No hard band edge on API<33 (M02s) where AGSL is unavailable.
+    private static final int FALLBACK_FEATHER_STEPS = 22;
+    private static final float FALLBACK_FEATHER_DP = 46f;
     private static final int FALLBACK_SLICES = 10;
 
     // ----------------------------------------------------------------- label
@@ -156,7 +158,7 @@ public final class AgentOverlay {
     private static final float BURST_HOLD_DP = 20f;
     private static final float BURST_MAX_DP = 34f;
     private static final float BURST_HOLD_ALPHA = 0.34f;
-    private static final int CURSOR_FILL_PRESSED = 0xFF3B82F6;
+    private static final int CURSOR_FILL_PRESSED = 0xFFBFDBFE;
     /** A node long click has no finger time of its own; hold this long to tell it from a click. */
     public static final long NODE_LONG_HOLD_MS = 420L;
     private static final float NUDGE_DP = 14f;
@@ -169,7 +171,7 @@ public final class AgentOverlay {
     private static final long TRAIL_MS = 55L;
     private static final float TRAIL_MIN_DP_PER_MS = 1.0f;
 
-    private static final int CURSOR_FILL = 0xFFFFFFFF;
+    private static final int CURSOR_FILL = 0xFFEAF3FF;
     private static final int CURSOR_OUTLINE = 0xFF1E3A5F;
     private static final int CURSOR_INK = 0xFF06101F;
     private static final float CURSOR_SIZE_DP = 24f;
@@ -261,7 +263,7 @@ public final class AgentOverlay {
             + "    float coreW = " + CORE_DP + " * u;\n"
             + "    float core = 1.0 - smoothstep(coreW - 0.6 * u, coreW + 0.6 * u, d);\n"
             + "    float q = clamp(1.0 - d / (mix(" + HALO_DP + ", " + HALO_HI_DP + ", hl) * u), 0.0, 1.0);\n"
-            + "    float halo = q * q;\n"
+            + "    float halo = exp(-d / (11.0 * u)) * (0.35 + 0.65 * q);\n"
             + "    float coreA = mix(mix(" + CORE_ALPHA_HOLD + ", " + CORE_ALPHA_ACT + ", e),\n"
             + "                      mix(" + CORE_ALPHA_HI_HOLD + ", " + CORE_ALPHA_HI_ACT + ", e), hl);\n"
             + "    float haloA = mix(mix(" + HALO_ALPHA_HOLD + ", " + HALO_ALPHA_ACT + ", e), " + HALO_ALPHA_HI + ", hl);\n"
@@ -907,15 +909,13 @@ public final class AgentOverlay {
             // path starts half a stroke in: the outline's tip is the origin.
             float s = dp(CURSOR_SIZE_DP);
             float o = dp(CURSOR_OUTLINE_DP) * 0.7071f;
-            // Clean classic pointer: tall, narrow, one notch, exact tip.
-            // Height s, width 0.67s; round joins soften every corner.
+            // Symmetric kite pointer, white-bluish fill, exact tip.
+            // Symmetric about diagonal; round joins soften corners.
+            // Iteration 2: symmetric kite about the diagonal, tip = touch point.
             cursorPath.moveTo(o, o);
-            cursorPath.lineTo(o, o + 0.89f * s);
-            cursorPath.lineTo(o + 0.25f * s, o + 0.67f * s);
-            cursorPath.lineTo(o + 0.39f * s, o + s);
-            cursorPath.lineTo(o + 0.51f * s, o + 0.94f * s);
-            cursorPath.lineTo(o + 0.37f * s, o + 0.61f * s);
-            cursorPath.lineTo(o + 0.67f * s, o + 0.61f * s);
+            cursorPath.lineTo(o + 0.98f * s, o + 0.34f * s);
+            cursorPath.lineTo(o + 0.42f * s, o + 0.42f * s);
+            cursorPath.lineTo(o + 0.34f * s, o + 0.98f * s);
             cursorPath.close();
             cursorExtent = o + s + dp(4f);
             cursorFill.setStyle(Paint.Style.FILL);
@@ -1433,10 +1433,15 @@ public final class AgentOverlay {
                 edgePathLength = edgeMeasure.getLength();
             }
             float e = energy;
-            float haloGain = lerp(HALO_ALPHA_HOLD, HALO_ALPHA_ACT, e) / HALO_ALPHA_HOLD;
-            for (int i = 0; i < FALLBACK_HALO_DP.length; i++) {
-                edgeStroke.setStrokeWidth(dp(FALLBACK_HALO_DP[i]) * 2f);
-                edgeStroke.setColor(withAlpha(GLOW_BASE, FALLBACK_HALO_ALPHA[i] * haloGain * alpha));
+            float haloPeak = lerp(HALO_ALPHA_HOLD, HALO_ALPHA_ACT, e);
+            // Widest first; each narrower stroke adds a little more alpha, so
+            // cumulative alpha follows exp(-d/11dp) with no visible banding.
+            for (int i = 0; i < FALLBACK_FEATHER_STEPS; i++) {
+                float t = i / (float) FALLBACK_FEATHER_STEPS;
+                float halfDp = FALLBACK_FEATHER_DP * (1f - t);
+                float stepA = haloPeak * 0.055f * (0.35f + 0.65f * t);
+                edgeStroke.setStrokeWidth(dp(halfDp) * 2f);
+                edgeStroke.setColor(withAlpha(i > 14 ? GLOW_HI : GLOW_BASE, stepA * alpha));
                 canvas.drawPath(edgePath, edgeStroke);
             }
             float coreBase = lerp(CORE_ALPHA_HOLD, CORE_ALPHA_ACT, e);
@@ -1462,9 +1467,12 @@ public final class AgentOverlay {
                     edgeMeasure.getSegment(from, edgePathLength, segPath, true);
                     edgeMeasure.getSegment(0f, to - edgePathLength, segPath, true);
                 }
-                edgeStroke.setStrokeWidth(dp(HALO_HI_DP) * 1.2f);
-                edgeStroke.setColor(withAlpha(GLOW_HI, 0.30f * hl * alpha));
-                canvas.drawPath(segPath, edgeStroke);
+                for (int f = 0; f < 8; f++) {
+                    float ft = f / 8f;
+                    edgeStroke.setStrokeWidth(dp(54f * (1f - ft)));
+                    edgeStroke.setColor(withAlpha(GLOW_HI, 0.045f * hl * alpha * (0.4f + 0.6f * ft)));
+                    canvas.drawPath(segPath, edgeStroke);
+                }
                 edgeStroke.setStrokeWidth(dp(CORE_DP) * 2f);
                 edgeStroke.setColor(withAlpha(GLOW_CORE_HI, coreLift * hl * alpha));
                 canvas.drawPath(segPath, edgeStroke);
@@ -1639,6 +1647,13 @@ public final class AgentOverlay {
                         canvas.restoreToCount(trail);
                     }
                 }
+                // Blue blurred glow behind pointer (radial gradient, feathered).
+                int gs = canvas.save();
+                float gr = dp(28f) / burstMax;
+                canvas.scale(gr, gr);
+                burstPaint.setAlpha(Math.round(255f * 0.42f * a));
+                canvas.drawCircle(0f, 0f, burstMax, burstPaint);
+                canvas.restoreToCount(gs);
                 // The pointer lights up while it is pressed.
                 cursorFill.setColor(lerpColor(CURSOR_FILL, CURSOR_FILL_PRESSED, contact));
                 canvas.scale(scale, scale);
