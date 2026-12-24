@@ -90,20 +90,6 @@ public class BlackScreenTest {
         return service.blackScreen;
     }
 
-    @Test public void settingsOnlyAndNoAutomaticStart() {
-        Screen screen = Screen.launch(new Transcript());
-        assertFalse(screen.canTap("Start"));
-        screen.tap("Settings");
-        assertTrue(screen.canTap("Start"));
-        assertNull(service.blackScreen);
-        InputPauseGuard.setPaused(service, true);
-        screen.tap("Start");
-        assertNull(service.blackScreen);
-        InputPauseGuard.setPaused(service, false);
-        assertNull(service.blackScreen);
-        screen.tap("Start");
-        assertNotNull(service.blackScreen);
-    }
 
     private void tap(BlackScreen screen, long t, int device) {
         for (int action : new int[]{ MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP }) {

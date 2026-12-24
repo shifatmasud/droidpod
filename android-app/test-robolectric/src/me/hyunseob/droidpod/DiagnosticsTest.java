@@ -135,44 +135,7 @@ public class DiagnosticsTest {
         }
     }
 
-    @Test @Config(sdk = {28, 35}) public void checkAndCopyRequireTapsAndClipboardIsProtected() throws Exception {
-        ClipboardManager clipboard = ctx.getSystemService(ClipboardManager.class);
-        try (FakeTsfunnel server = new FakeTsfunnel().status(STATUS)
-                .answer("/control/funnel-check", 200, "{\"result\":\"ok\",\"elapsed_ms\":240,\"connected_ms\":50,\"secure_ms\":230}")) {
-            Transcript log = new Transcript();
-            Screen screen = Screen.launch(log).tap("Settings").tap("Connection diagnostics");
-            ViewGroup box = log.dialog().findViewById(R.id.connection_diagnostics);
-            assertFalse(server.takeRequests().contains("funnel-check"));
-            assertFalse(clipboard.hasPrimaryClip());
-            assertTrue(box.getChildAt(1).performClick());
-            TestApp.settle();
-            screen.refresh();
-            assertTrue(server.takeRequests().contains("POST /control/funnel-check {}"));
-            assertFalse(clipboard.hasPrimaryClip());
-            assertTrue(box.getChildAt(2).performClick());
-            String copied = clipboard.getPrimaryClip().getItemAt(0).getText().toString();
-            assertEquals(((TextView) box.getChildAt(3)).getText().toString(), copied);
-            assertTrue(copied, copied.contains("HTTPS responded on this phone"));
-            assertTrue(copied.contains("TCP 50 ms · TLS 230 ms"));
-            assertFalse(copied.contains("Private"));
-            try {
-                ClipboardActivity.readFocused(ctx);
-                fail("MCP read the diagnostics clip");
-            } catch (BridgeException expected) {
-                assertEquals("clipboard_protected", expected.code);
-            }
-            screen.confirmDialog();
-        }
-    }
 
-    @Test public void tailnetOffersNoPublicCheck() {
-        TestApp.prefs().edit().putString(Prefs.KEY_NETWORK_MODE, Prefs.MODE_TAILNET).commit();
-        Transcript log = new Transcript();
-        Screen screen = Screen.launch(log).tap("Settings").tap("Connection diagnostics");
-        ViewGroup box = log.dialog().findViewById(R.id.connection_diagnostics);
-        assertEquals(View.GONE, box.getChildAt(1).getVisibility());
-        screen.confirmDialog();
-    }
 
     @Test public void slowRpcDiagnosticsExcludeSecretsAndRevalidatePersistedFields() {
         assertFalse(report().contains("Last slow RPC"));

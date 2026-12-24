@@ -19,7 +19,7 @@ import { diffusedBorderColor, getBorder1px, getBorder1pxEdge, getShadePalette, s
 
 export type PodClient = { id: string; name: string; meta: string };
 export type PodToggleRow = { label: string; body: string; on: boolean; onToggle: () => void };
-export type PodCheck = { label: string; ok: boolean; detail?: string; actionLabel?: string; onAction?: () => void };
+export type PodCheck = { label: string; ok: boolean; detail?: string; actionLabel?: string; onAction?: () => void; waiting?: boolean; subDone?: string; subProgress?: string };
 
 export type PodShellProps = {
   name: string;
@@ -67,6 +67,11 @@ export type PodShellProps = {
     onSave: () => void; onTest: () => void; note: string;
   };
   checks: PodCheck[];
+  /* One setup first screen, identical in the phone WebView and web
+     /owner: shown until every check passes or the owner continues. */
+  setup?: { intro: string; canSkip: boolean; onContinue: () => void;
+    restricted?: { title: string; body: string; actionLabel: string; onAction: () => void };
+    tailnetHint?: { text: string; onClick: () => void } };
   settingsExtra?: React.ReactNode;
   notice?: string;
   maxWidth?: number;
@@ -75,6 +80,7 @@ export type PodShellProps = {
 export default function PodShell(props: PodShellProps) {
   const { mode, page, paused } = props;
   const [checksOpen, setChecksOpen] = useState(true);
+  const [manualStep, setManualStep] = useState(-1);
   const p = getShadePalette(mode);
   const S = shadeTokens.Space, R = shadeTokens.Radius, T = shadeTokens.Type.Readable;
   const card: React.CSSProperties = { background: p.Base.Surface[2], borderRadius: R.XL, padding: S.XL, boxSizing: 'border-box', minWidth: 0, ...getBorder1px(diffusedBorderColor(p.Base.Content[1])) };
@@ -139,7 +145,58 @@ export default function PodShell(props: PodShellProps) {
 
         {props.notice && <div role="status" style={{ ...card, padding: S.L, background: p.Success.Surface[1], color: p.Success.Content[1], fontSize: T.Body.M.fontSize }}>{props.notice}</div>}
 
-        {page === 'home' && <>
+        {props.setup && page === 'home' && ready < props.checks.length ? <>
+          <section style={card} aria-label="Finish setup">
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: S.L }}>
+              {title('Finish setup')}
+              <span style={{ color: p.Base.Content[2], fontSize: T.Body.M.fontSize, whiteSpace: 'nowrap' }}>{ready} of {props.checks.length} ready</span>
+            </div>
+            {body(props.setup.intro)}
+            {props.setup.restricted && (() => {
+              const firstTodo = props.checks.findIndex(c => !c.ok);
+              const activeIdx = manualStep >= 0 && manualStep < props.checks.length && !props.checks[manualStep].ok ? manualStep : firstTodo;
+              return activeIdx === 1 || activeIdx === 2 ? (
+                <div style={{ marginTop: S.L, background: p.Warning.Surface[1], borderRadius: R.L, padding: S.L, ...getBorder1px(diffusedBorderColor(p.Warning.Content[1], 0.35)) }}>
+                  <div style={{ color: p.Warning.Content[1], fontSize: T.Body.L.fontSize, fontWeight: T.Title.S.fontWeight }}>{props.setup.restricted.title}</div>
+                  {body(props.setup.restricted.body)}
+                  <div style={{ marginTop: S.L }}><Button variant="secondary" size="L" label={props.setup.restricted.actionLabel} onClick={props.setup.restricted.onAction} /></div>
+                </div>) : null;
+            })()}
+            <div style={{ display: 'grid', gap: S.L, marginTop: S.XL }}>
+              {props.checks.map((c, i) => {
+                const firstTodo = props.checks.findIndex(x => !x.ok);
+                const activeIdx = manualStep >= 0 && manualStep < props.checks.length && !props.checks[manualStep].ok ? manualStep : firstTodo;
+                const active = i === activeIdx;
+                return c.ok ? (
+                  <div key={c.label} style={{ display: 'flex', alignItems: 'center', gap: S.M, padding: `0 ${S.L}px` }}>
+                    <span aria-hidden="true" style={{ flex: 'none', width: S.XL + S.XS, height: S.XL + S.XS, borderRadius: R.Full, background: p.Success.Content[1], color: p.Base.Surface[1], display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Check size={S.L} weight="bold" />
+                    </span>
+                    <span style={{ color: p.Base.Content[2], fontSize: T.Body.L.fontSize }}>{c.label}</span>
+                  </div>
+                ) : (
+                  <div key={c.label} style={active
+                    ? { background: p.Base.Surface[1], borderRadius: R.L, padding: S.L, ...getBorder1px(diffusedBorderColor(p.Base.Content[1])) }
+                    : { padding: `0 ${S.L}px` }}>
+                    <button type="button" aria-expanded={active} onClick={() => setManualStep(manualStep === i ? -1 : i)}
+                      style={{ display: 'flex', alignItems: 'center', gap: S.M, background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', fontFamily: shadeFonts.Readable, textAlign: 'left' }}>
+                      <Circle size={S.XL + S.XS} weight="bold" color={active ? p.Success.Content[1] : p.Base.Content[3]} />
+                      <span style={{ color: active ? p.Base.Content[1] : p.Base.Content[2], fontSize: T.Body.L.fontSize }}>{c.label}</span>
+                    </button>
+                    {active && c.detail && <div style={{ marginLeft: S['3XL'] }}>{body(c.detail)}</div>}
+                    {active && c.subDone && <div style={{ marginLeft: S['3XL'], marginTop: S.S, color: p.Success.Content[1], fontSize: T.Body.M.fontSize }}>✓ {c.subDone}</div>}
+                    {active && c.subProgress && <div style={{ marginLeft: S['3XL'], marginTop: S.S, color: p.Base.Content[2], fontSize: T.Body.M.fontSize }}>{c.subProgress}</div>}
+                    {active && c.actionLabel && c.onAction && <div style={{ margin: `${S.L}px 0 0 ${S['3XL']}px` }}>
+                      <Button variant="primary" size="L" label={c.actionLabel} onClick={c.onAction} />
+                    </div>}
+                  </div>
+                );
+              })}
+            </div>
+            {props.setup.tailnetHint && <button type="button" onClick={props.setup.tailnetHint.onClick} style={{ marginTop: S.XL, background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.M.fontSize, textAlign: 'left' }}>{props.setup.tailnetHint.text}</button>}
+            {props.setup.canSkip && <div style={{ marginTop: S.S }}>{textLink('Continue without all permissions →', props.setup.onContinue)}</div>}
+          </section>
+        </> : page === 'home' ? <>
           <section style={banner(paused ? 'warning' : 'success')} aria-label="Status">
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: S.S, flexWrap: 'nowrap', whiteSpace: 'nowrap' }}>
@@ -212,9 +269,7 @@ export default function PodShell(props: PodShellProps) {
             </div>
           </section>
           {props.homeExtra}
-        </>}
-
-        {page === 'settings' && <>
+        </> : page === 'settings' ? <>
           <section style={card} aria-label="Network">
             {title('Network')}
             <div style={{ marginTop: S.L }}>
@@ -280,7 +335,7 @@ export default function PodShell(props: PodShellProps) {
             </div>}
           </section>
           {props.settingsExtra}
-        </>}
+        </> : null}
       </div>
     </main>
   );

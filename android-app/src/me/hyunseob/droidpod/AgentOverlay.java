@@ -35,7 +35,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Shows that a remote agent holds the screen, in a TYPE_ACCESSIBILITY_OVERLAY
  * window that never takes touch or focus:
- *   1. Edge glow. A blue line on the real display outline (per-corner radii)
+ *   1. Edge glow. A calm sage line on the real display outline (per-corner radii)
  *      with a halo falling off inward. A brighter segment travels clockwise
  *      around the whole outline at an even speed, measured along the true arc
  *      length, so it never slows in a corner and has no seam.
@@ -84,39 +84,39 @@ public final class AgentOverlay {
 
     // ------------------------------------------------------------- edge glow
     /** One lap of the highlight around the display outline. */
-    private static final long SHIMMER_PERIOD_MS = 3200L;
+    private static final long SHIMMER_PERIOD_MS = 9000L;
     /** Length of the highlight as a share of the perimeter. */
-    private static final float SHIMMER_SPAN = 0.15f;
-    private static final float CORE_DP = 2.75f;
-    private static final float HALO_DP = 18f;
-    private static final float HALO_HI_DP = 22f;
+    private static final float SHIMMER_SPAN = 0.60f;
+    private static final float CORE_DP = 1.5f;
+    private static final float HALO_DP = 28f;
+    private static final float HALO_HI_DP = 32f;
     /** Head and tail of the highlight as shares of its length; the rest is the plateau. */
     private static final float HEAD_SOFT = 0.20f;
     private static final float TAIL_FROM = 0.42f;
 
-    // The halo is a deep blue, which is what shows on a light app; the line on
-    // the edge is a lighter blue, which is what shows on a dark one. Both
-    // brighten inside the travelling highlight. The shader repeats these values.
-    private static final int GLOW_BASE = 0xFF1F6FEB;
-    private static final int GLOW_HI = 0xFF2E90FF;
-    private static final int GLOW_CORE = 0xFF3888FF;
-    private static final int GLOW_CORE_HI = 0xFF80C7FF;
-    private static final float CORE_ALPHA_HOLD = 0.46f;
-    private static final float CORE_ALPHA_ACT = 0.55f;
-    private static final float CORE_ALPHA_HI_HOLD = 0.82f;
-    private static final float CORE_ALPHA_HI_ACT = 0.90f;
-    private static final float HALO_ALPHA_HOLD = 0.32f;
-    private static final float HALO_ALPHA_ACT = 0.38f;
-    private static final float HALO_ALPHA_HI = 0.68f;
+    // Shade-goodies taste: calm sage halo, near-black pointer, colour only
+    // from the indicator itself. No loud travelling shimmer; energy lifts
+    // gently on action. The shader repeats these values.
+    private static final int GLOW_BASE = 0xFF1E8E3E;
+    private static final int GLOW_HI = 0xFF6DD78C;
+    private static final int GLOW_CORE = 0xFF2FA84F;
+    private static final int GLOW_CORE_HI = 0xFF8FE3A8;
+    private static final float CORE_ALPHA_HOLD = 0.34f;
+    private static final float CORE_ALPHA_ACT = 0.48f;
+    private static final float CORE_ALPHA_HI_HOLD = 0.40f;
+    private static final float CORE_ALPHA_HI_ACT = 0.54f;
+    private static final float HALO_ALPHA_HOLD = 0.09f;
+    private static final float HALO_ALPHA_ACT = 0.15f;
+    private static final float HALO_ALPHA_HI = 0.22f;
 
     private static final float[] FALLBACK_HALO_DP = {18f, 10f, 5f};
     private static final float[] FALLBACK_HALO_ALPHA = {0.09f, 0.11f, 0.12f};
     private static final int FALLBACK_SLICES = 10;
 
     // ----------------------------------------------------------------- label
-    private static final int LABEL_FILL = 0xFF0B1220;
-    private static final int LABEL_TEXT = 0xFFF3F7FF;
-    private static final int LABEL_DOT = 0xFF5AB0FF;
+    private static final int LABEL_FILL = 0xFF1E1E1E;
+    private static final int LABEL_TEXT = 0xFFE0E0E0;
+    private static final int LABEL_DOT = 0xFF6DD78C;
     private static final long LABEL_ENTER_MS = 260L;
     private static final long LABEL_FLIP_OUT_MS = 90L;
     private static final long LABEL_FLIP_IN_MS = 140L;
@@ -155,8 +155,8 @@ public final class AgentOverlay {
     private static final long BURST_OUT_MS = 300L;
     private static final float BURST_HOLD_DP = 20f;
     private static final float BURST_MAX_DP = 34f;
-    private static final float BURST_HOLD_ALPHA = 0.62f;
-    private static final int CURSOR_FILL_PRESSED = 0xFF8FC6FF;
+    private static final float BURST_HOLD_ALPHA = 0.34f;
+    private static final int CURSOR_FILL_PRESSED = 0xFF2FA84F;
     /** A node long click has no finger time of its own; hold this long to tell it from a click. */
     public static final long NODE_LONG_HOLD_MS = 420L;
     private static final float NUDGE_DP = 14f;
@@ -169,11 +169,11 @@ public final class AgentOverlay {
     private static final long TRAIL_MS = 55L;
     private static final float TRAIL_MIN_DP_PER_MS = 1.0f;
 
-    private static final int CURSOR_FILL = 0xFF2E86FF;
-    private static final int CURSOR_OUTLINE = 0xFFFFFFFF;
+    private static final int CURSOR_FILL = 0xFFFFFFFF;
+    private static final int CURSOR_OUTLINE = 0xFF111111;
     private static final int CURSOR_INK = 0xFF06101F;
-    private static final float CURSOR_SIZE_DP = 20f;
-    private static final float CURSOR_OUTLINE_DP = 1.75f;
+    private static final float CURSOR_SIZE_DP = 22f;
+    private static final float CURSOR_OUTLINE_DP = 1.5f;
 
     private static final int MOTION_NONE = 0;
     private static final int MOTION_GLIDE = 1;
@@ -266,8 +266,8 @@ public final class AgentOverlay {
             + "                      mix(" + CORE_ALPHA_HI_HOLD + ", " + CORE_ALPHA_HI_ACT + ", e), hl);\n"
             + "    float haloA = mix(mix(" + HALO_ALPHA_HOLD + ", " + HALO_ALPHA_ACT + ", e), " + HALO_ALPHA_HI + ", hl);\n"
             + "\n"
-            + "    float3 col = mix(float3(0.122, 0.435, 0.922), float3(0.180, 0.565, 1.0), hl);\n"
-            + "    col = mix(col, mix(float3(0.220, 0.533, 1.0), float3(0.502, 0.780, 1.0), hl), core);\n"
+            + "    float3 col = mix(float3(0.118, 0.557, 0.243), float3(0.427, 0.843, 0.549), hl);\n"
+            + "    col = mix(col, mix(float3(0.184, 0.659, 0.310), float3(0.561, 0.890, 0.659), hl), core);\n"
             + "    float a = mix(haloA * halo, coreA, core);\n"
             + "    a = clamp(a, 0.0, 1.0) * inside * uAlpha;\n"
             + "    return half4(half3(col * a), half(a));\n"
@@ -907,10 +907,14 @@ public final class AgentOverlay {
             // path starts half a stroke in: the outline's tip is the origin.
             float s = dp(CURSOR_SIZE_DP);
             float o = dp(CURSOR_OUTLINE_DP) * 0.7071f;
+            // Rounded Shade pointer: soft corners, tip stays exact.
             cursorPath.moveTo(o, o);
-            cursorPath.lineTo(o + 0.28f * s, o + 0.92f * s);
-            cursorPath.lineTo(o + 0.44f * s, o + 0.44f * s);
-            cursorPath.lineTo(o + 0.92f * s, o + 0.28f * s);
+            cursorPath.quadTo(o + 0.10f * s, o + 0.55f * s, o + 0.24f * s, o + 0.88f * s);
+            cursorPath.quadTo(o + 0.30f * s, o + 0.98f * s, o + 0.40f * s, o + 0.86f * s);
+            cursorPath.quadTo(o + 0.46f * s, o + 0.62f * s, o + 0.56f * s, o + 0.56f * s);
+            cursorPath.quadTo(o + 0.80f * s, o + 0.46f * s, o + 0.92f * s, o + 0.36f * s);
+            cursorPath.quadTo(o + 1.00f * s, o + 0.28f * s, o + 0.88f * s, o + 0.24f * s);
+            cursorPath.quadTo(o + 0.55f * s, o + 0.10f * s, o, o);
             cursorPath.close();
             cursorExtent = o + s + dp(4f);
             cursorFill.setStyle(Paint.Style.FILL);
