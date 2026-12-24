@@ -13,9 +13,10 @@ import { diffusedBorderColor, diffusedBorderStrongOpacity, getBorder1px, getBord
    Pairing code Copy/New + MCP URL Copy/Share card,
    Access & Protection (clients Revoke All/Revoke, guard toggle,
    control indicator toggle, keep-awake toggle, screenshots row).
-   Settings: Network segmented + hostname Save & Restart,
-   system checks card, notification webhook card, then device
-   extras, debug console, reset last.
+   Settings: Network segmented + hostname Save & Restart +
+   diagnostics (pre + Copy + Check, one card), system checks
+   card, notification webhook card, then device extras, debug
+   console, reset last.
    Shade-DS styling only. No bottom/footer text. */
 
 export type PodClient = { id: string; name: string; meta: string };
@@ -60,6 +61,13 @@ export type PodShellProps = {
     hostname: string;
     onHostname: (v: string) => void;
     onSaveHostname: () => void;
+  };
+  /* Diagnostics live in the Network card (BrowserPod e26ff83):
+     report + Copy + Check after the hostname divider, never in
+     the debug console. */
+  diagnostics?: {
+    text: string; copied?: boolean; onCopy: () => void;
+    checkLabel: string; onCheck: () => void;
   };
   keepScreen: PodToggleRow;
   webhook: {
@@ -306,6 +314,15 @@ export default function PodShell(props: PodShellProps) {
               </div>
               <div style={{ flex: 'none' }}><Button variant="primary" size="M" label="Save & Restart" onClick={props.network.onSaveHostname} /></div>
             </div>
+            {props.diagnostics && <>
+              {divider}
+              {fieldLabel('Diagnostics')}
+              <pre aria-label="Diagnostics log" style={{ margin: `${S.M}px 0 0`, padding: S.L, borderRadius: R.L, background: p.Base.Surface[1], color: p.Base.Content[2], fontFamily: shadeFonts.Data, fontSize: T.Body.S.fontSize, lineHeight: T.Body.M.lineHeight, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: S['13XL'] + S['3XL'], overflow: 'auto', ...getBorder1px(diffusedBorderColor(p.Base.Content[1])) }}>{props.diagnostics.text}</pre>
+              <div style={{ display: 'flex', gap: S.M, flexWrap: 'wrap', marginTop: S.L }}>
+                <Button variant="primary" size="M" label={props.diagnostics.copied ? 'Copied' : 'Copy diagnostics'} onClick={props.diagnostics.onCopy} />
+                <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label={props.diagnostics.checkLabel} onClick={props.diagnostics.onCheck} />
+              </div>
+            </>}
           </section>
 
           <section style={card} aria-label="System checks">

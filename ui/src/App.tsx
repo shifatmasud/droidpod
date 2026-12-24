@@ -284,6 +284,13 @@ export default function App() {
       onHostname: v => { touch(); setHostname(v); },
       onSaveHostname: () => act({ action: 'set_hostname', hostname }, `Hostname ${hostname} saved. Restarting DroidPod…`),
     }}
+    diagnostics={{
+      text: phone?.diagnostics || 'Diagnostics unavailable until phone answers.',
+      copied: copied === 'diag',
+      onCopy: () => copy('diag', phone?.diagnostics || ''),
+      checkLabel: 'Check Funnel',
+      onCheck: () => act({ action: 'check_funnel' }, 'Funnel check started. Refresh in a few seconds.'),
+    }}
     keepScreen={{ label: 'Keep screen on while controlling', body: 'Keeps an unlocked screen on for up to 30 seconds after each control action. Reading does not extend it. Pause releases it immediately.', on: phone?.keep_screen_on ?? true, onToggle: () => act({ action: 'set_keep_screen', on: !(phone?.keep_screen_on ?? true) }, 'Keep screen on updated.') }}
     webhook={{
       status: webhookUrl ? 'On' : 'Off',
@@ -322,7 +329,7 @@ export default function App() {
       </section>
       <section aria-label="Phone" style={sectionCard}>
         <h2 style={sectionTitle}>Phone</h2>
-        <p style={sectionBody}>Update, black screen and diagnostics run on the phone. Same screen here and in the app.</p>
+        <p style={sectionBody}>Update and black screen run on the phone. Same screen here and in the app.</p>
         <div style={splitRow}>
           <span style={rowLabel}>Volume Down pause</span>
           <Toggle ariaLabel="Volume Down pause" isOn={phone?.hardware_pause ?? false}
@@ -333,8 +340,6 @@ export default function App() {
             onClick={() => act({ action: nativeBridge() ? 'start_update' : 'open_app' }, 'Update check started on your phone.')} />
           <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="Black screen"
             onClick={() => act({ action: nativeBridge() ? 'black_screen' : 'open_app' }, 'Black screen started on your phone.')} />
-          <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="Copy diagnostics"
-            onClick={() => act({ action: nativeBridge() ? 'copy_diagnostics' : 'open_app' }, 'Diagnostics copied on your phone.')} />
           <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="End take control"
             onClick={() => act({ action: nativeBridge() ? 'end_take_control' : 'open_app' }, 'Take control ended.')} />
         </div>
@@ -372,12 +377,7 @@ export default function App() {
       <section aria-label="Debug console" style={sectionCard}>
         <h2 style={sectionTitle}>Debug console</h2>
         <p style={sectionBody}>{phone?.last_status || 'Status'} · v{phone?.app_version || state.version || ''} · Service {phone?.service_running ? 'running' : 'stopped'} · RPC {phone?.rpc_listening ? 'listening' : 'off'} · Control {phone?.control_result || 'unknown'}</p>
-        <pre aria-label="Diagnostics log" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', background: p.Base.Surface[1], color: p.Base.Content[1], borderRadius: R.L, padding: S.L, fontFamily: shadeFonts.Data, fontSize: T.Body.S.fontSize, lineHeight: T.Body.M.lineHeight, maxHeight: S['13XL'] + S['3XL'], overflow: 'auto', margin: 0, ...getBorder1px(diffusedBorderColor(p.Base.Content[1])) }}>{phone?.diagnostics || 'Diagnostics unavailable until phone answers.'}</pre>
         <div style={{ ...actionRow, marginTop: S.L }}>
-          <Button variant="primary" size="M" label={copied === 'diag' ? 'Copied' : 'Copy diagnostics'}
-            onClick={() => copy('diag', phone?.diagnostics || '')} />
-          <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="Check Funnel"
-            onClick={() => act({ action: 'check_funnel' }, 'Funnel check started. Refresh in a few seconds.')} />
           <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="Copy first prompt"
             onClick={() => copy('prompt', `Connect to DroidPod MCP at ${mcpUrl} and observe my phone.`)} />
         </div>
