@@ -262,7 +262,7 @@ export default function App() {
         ? 'Screenshot permission is on. Nothing is captured until an agent asks, and pausing or revoking access turns this off.'
         : 'This Android version needs your permission before DroidPod can take screenshots for a paired agent. Tap Enable, then confirm in the app on your phone.',
       actionLabel: phone?.screenshot_consent === 'granted' ? 'Enabled' : 'Enable screenshots',
-      onAction: () => act({ action: nativeBridge() ? 'enable_screenshots' : 'open_app' }, nativeBridge() ? 'Confirm screenshot permission.' : 'DroidPod opened on your phone. Tap Enable screenshots there.'),
+      onAction: () => act({ action: nativeBridge() ? 'enable_screenshots' : 'open_app' }, ''),
     }}
     network={{
       value: phone?.network_mode ?? 'funnel',

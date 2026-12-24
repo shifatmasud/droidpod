@@ -262,14 +262,6 @@ export default function PodShell(props: PodShellProps) {
             {toggleRow(props.guard)}
             {divider}
             {toggleRow(props.control)}
-            {divider}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.XL }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: T.Title.S.fontSize, fontWeight: T.Title.S.fontWeight }}>{props.screenshots.label}</div>
-                {body(props.screenshots.body)}
-              </div>
-              <div style={{ flex: 'none' }}><Button variant="primary" size="L" label={props.screenshots.actionLabel} onClick={props.screenshots.onAction} /></div>
-            </div>
           </section>
           {props.homeExtra}
         </> : page === 'settings' ? <>
@@ -336,6 +328,15 @@ export default function PodShell(props: PodShellProps) {
                 </div>
               ))}
             </div>}
+          </section>
+          <section style={card} aria-label="Screenshots">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.XL }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: T.Title.S.fontSize, fontWeight: T.Title.S.fontWeight }}>{props.screenshots.label}</div>
+                {body(props.screenshots.body)}
+              </div>
+              <div style={{ flex: 'none' }}><Button variant="primary" size="L" label={props.screenshots.actionLabel} onClick={props.screenshots.onAction} /></div>
+            </div>
           </section>
           {props.settingsExtra}
         </> : null}
