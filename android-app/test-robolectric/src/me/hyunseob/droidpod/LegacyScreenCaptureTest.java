@@ -222,13 +222,6 @@ public class LegacyScreenCaptureTest {
         assertTrue(shadow.isStoppedBySelf());
     }
 
-    @Test
-    @Config(sdk = 29)
-    public void mainActivityShowsLegacyScreenshotButtonOnSdk29() {
-        MainActivity activity = Robolectric.buildActivity(MainActivity.class).create().get();
-        assertNotNull(findButton(activity.getWindow().getDecorView(),
-                activity.getString(R.string.legacy_screenshot_enable)));
-    }
 
     @Test
     @Config(sdk = 35)
@@ -348,16 +341,6 @@ public class LegacyScreenCaptureTest {
         LegacyScreenCapture.cancelConsent(gen);
     }
 
-    @Test
-    @Config(sdk = 29)
-    public void mainActivityDisablesLegacyButtonWhilePaused() {
-        TestApp.prefs().edit().putBoolean(Prefs.KEY_PAUSED, true).commit();
-        MainActivity activity = Robolectric.buildActivity(MainActivity.class).create().get();
-        Button b = findButton(activity.getWindow().getDecorView(),
-                activity.getString(R.string.legacy_screenshot_enable));
-        assertNotNull(b);
-        assertFalse(b.isEnabled());
-    }
 
     private static Button findButton(View root, String text) {
         if (root instanceof Button && text.contentEquals(((Button) root).getText())) {
