@@ -203,5 +203,7 @@ jobs:
           cache: npm
           cache-dependency-path: ui/package-lock.json
       - run: npm ci
+      - name: Shade-DS design-system lint
+        run: npm run lint:ds
       - run: npm test
       - run: npm run build

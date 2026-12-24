@@ -6,6 +6,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useTheme } from './theme-shim';
 import { AnimatedCheckIcon } from './AnimatedCheckIcon';
 import { useHost, useHostEvents, useHostStyles, useHostRect } from '../../../hooks/useHost';
+import { shadeTokens } from '../../../theme';
 
 export interface SuccessLayerProps {
   isSuccess: boolean;
@@ -47,7 +48,7 @@ export default function SuccessLayer({
 
   // Calculate a safe radius that covers the entire button diagonal with a safety multiplier (2.0x)
   // matching the exact same math as the StateLayer's circle diameter boundary coverage
-  const safeRadius = rect ? Math.hypot(rect.width, rect.height) * 2 : 500;
+  const safeRadius = rect ? Math.hypot(rect.width, rect.height) * 2 : shadeTokens.Space['14XL'] + shadeTokens.Space['9XL'];
 
   const updateLivePos = (clientX: number, clientY: number) => {
     if (!activeTarget) return;
@@ -148,9 +149,10 @@ export default function SuccessLayer({
             transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 220, damping: 26, mass: 0.9 }}
             style={{
               position: 'absolute',
-              inset: -1, // Overfill by 1px to prevent micro-gaps at button edges
-              width: 'calc(100% + 2px)',
-              height: 'calc(100% + 2px)',
+              // Overfill by Space.2XS total to prevent micro-gaps at edges.
+              inset: -(shadeTokens.Space['2XS'] / 2),
+              width: `calc(100% + ${shadeTokens.Space['2XS']}px)`,
+              height: `calc(100% + ${shadeTokens.Space['2XS']}px)`,
               backgroundColor: resolvedColor,
               display: 'flex',
               alignItems: 'center',
@@ -169,7 +171,7 @@ export default function SuccessLayer({
                 ...(size === 'S' ? theme.Type.Readable.Label.S : theme.Type.Readable.Label.L)
               }}
             >
-              <AnimatedCheckIcon size={size === 'S' ? 14 : (size === 'L' ? 22 : 18)} color={theme.Color.Success.Content['1']} />
+              <AnimatedCheckIcon size={size === 'S' ? Number.parseInt(theme.Type.Readable.Label.L.fontSize, 10) : (size === 'L' ? Number.parseInt(theme.Type.Readable.Title.L.fontSize, 10) : Number.parseInt(theme.Type.Readable.Label.L.fontSize, 10) + shadeTokens.Space.XS)} color={theme.Color.Success.Content['1']} />
               <span>{label}</span>
             </div>
           </motion.div>

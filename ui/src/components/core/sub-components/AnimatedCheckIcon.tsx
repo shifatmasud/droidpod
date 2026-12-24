@@ -5,6 +5,7 @@
  */
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { shadeTokens } from '../../../theme';
 
 interface AnimatedCheckIconProps {
   size?: number;
@@ -17,7 +18,7 @@ interface AnimatedCheckIconProps {
  * Replaces standard Phosphor Check icons with a custom, high-fidelity animated SVG.
  */
 export const AnimatedCheckIcon: React.FC<AnimatedCheckIconProps> = ({ 
-  size = 16, 
+  size = shadeTokens.Space.L,
   color = 'currentColor',
   strokeWidth = 24 // Increased from default 16 for better visibility at small UI scales
 }) => {

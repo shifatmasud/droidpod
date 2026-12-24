@@ -30,23 +30,26 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
 
   const activeColor = theme.Color.Base.Content[1];
 
-  const motionX = useMotionValue(isOn ? 16 : 0);
+  // Thumb travel = exact Space.L token (track Space.3XL - thumb Space.L
+     // - Space.XS padding each side); never a raw spacing number.
+  const travel = Number.parseInt(theme.space['Space.L'], 10);
+  const motionX = useMotionValue(isOn ? travel : 0);
   const springX = useSpring(motionX, { stiffness: 220, damping: 22, mass: 1 });
 
   useEffect(() => {
-    motionX.set(isOn ? 16 : 0);
-  }, [isOn, motionX]);
+    motionX.set(isOn ? travel : 0);
+  }, [isOn, motionX, travel]);
 
-  const clampedX = useTransform(springX, v => Math.min(16, Math.max(0, v)));
-  const scaleX = useTransform(clampedX, [0, 8, 16], [1, 1.75, 1]);
+  const clampedX = useTransform(springX, v => Math.min(travel, Math.max(0, v)));
+  const scaleX = useTransform(clampedX, [0, travel / 2, travel], [1, 1.75, 1]);
 
   const trackStyle: React.CSSProperties = {
-    width: '40px',
-    height: '24px',
+    width: theme.space['Space.3XL'],
+    height: theme.space['Space.XL'],
     borderRadius: theme.radius['Radius.Full'],
     display: 'flex',
     alignItems: 'center',
-    padding: '4px',
+    padding: theme.space['Space.XS'],
     cursor: disabled ? 'not-allowed' : 'pointer',
     flexShrink: 0,
     position: 'relative',
@@ -57,9 +60,9 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
   };
 
   const thumbStyle: React.CSSProperties = {
-    width: '16px',
-    height: '16px',
-    borderRadius: '50%',
+    width: theme.space['Space.L'],
+    height: theme.space['Space.L'],
+    borderRadius: theme.radius['Radius.Full'],
     backgroundColor: theme.Color.Base.Surface[1],
     boxShadow: theme.effects['Effect.Shadow.Drop.1'],
     position: 'relative',

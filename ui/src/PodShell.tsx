@@ -4,7 +4,7 @@ import Button from './components/core/Button';
 import Input from './components/core/Input';
 import Toggle from './components/core/Toggle';
 import SegmentedTab from './components/core/SegmentedTab';
-import { diffusedBorderColor, getBorder1px, getBorder1pxEdge, getShadePalette, shadeFonts, shadeTokens, type ShadeResolvedTheme } from './theme';
+import { diffusedBorderColor, diffusedBorderStrongOpacity, getBorder1px, getBorder1pxEdge, getShadePalette, shadeFonts, shadeTokens, type ShadeResolvedTheme } from './theme';
 
 /* Unified pod UI — byte-identical in DroidPod (fork), WinPod, BrowserPod.
    Layout reuses the current DroidPod app EXACTLY:
@@ -87,7 +87,7 @@ export default function PodShell(props: PodShellProps) {
   const banner = (tone: 'warning' | 'success'): React.CSSProperties => ({
     background: tone === 'warning' ? p.Warning.Surface[1] : p.Success.Surface[1],
     borderRadius: R.XL, padding: S.XL, boxSizing: 'border-box', minWidth: 0,
-    ...getBorder1px(diffusedBorderColor(tone === 'warning' ? p.Warning.Content[1] : p.Success.Content[1], 0.35)),
+    ...getBorder1px(diffusedBorderColor(tone === 'warning' ? p.Warning.Content[1] : p.Success.Content[1], diffusedBorderStrongOpacity)),
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L,
   });
   const title = (s: string) => <h2 style={{ margin: 0, color: p.Base.Content[1], fontFamily: shadeFonts.Readable, fontSize: T.Title.M.fontSize, fontWeight: T.Title.M.fontWeight, lineHeight: T.Title.M.lineHeight }}>{s}</h2>;
@@ -95,8 +95,11 @@ export default function PodShell(props: PodShellProps) {
   const label = (s: string) => <span style={{ color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Label.L.fontSize, fontWeight: T.Label.L.fontWeight, letterSpacing: T.Label.L.letterSpacing }}>{s}</span>;
   const fieldLabel = (s: string) => <div style={{ margin: `${S.L}px 0 ${S.S}px`, color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Label.L.fontSize, fontWeight: T.Label.L.fontWeight }}>{s}</div>;
   const divider = <div aria-hidden="true" style={{ height: 0, margin: `${S.XL}px 0`, ...getBorder1pxEdge(diffusedBorderColor(p.Base.Content[1]), 'bottom') }} />;
+  // Text actions reuse the exact Shade-DS Button (tertiary), never a
+  // raw <button>: same StateLayer hover (Time.3x), no tap highlight.
   const textLink = (text: string, onClick: () => void, color: string = p.Focus.Content[1]) => (
-    <button type="button" onClick={onClick} style={{ background: 'transparent', border: 'none', padding: `${S.S}px ${S.XS}px`, margin: `-${S.S}px 0`, color, cursor: 'pointer', fontFamily: shadeFonts.Readable, fontSize: T.Label.L.fontSize, fontWeight: T.Label.L.fontWeight, whiteSpace: 'nowrap' }}>{text}</button>
+    <Button variant="tertiary" size="S" label={text} customColor={color} onClick={onClick}
+      style={{ height: 'auto', padding: `${S.S}px ${S.XS}px`, margin: `-${S.S}px 0`, color, fontFamily: shadeFonts.Readable, fontSize: T.Label.L.fontSize, fontWeight: T.Label.L.fontWeight, lineHeight: T.Label.L.lineHeight, whiteSpace: 'nowrap' }} />
   );
   const toggleRow = (r: PodToggleRow) => (
     <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.XL }}>
@@ -130,7 +133,7 @@ export default function PodShell(props: PodShellProps) {
         *::-webkit-scrollbar-thumb:hover { --scrollbar-thumb-current: var(--shade-scrollbar-thumb-hover); }
         *::-webkit-scrollbar-thumb:active { --scrollbar-thumb-current: var(--shade-scrollbar-thumb-active); }
       `}</style>
-      <div style={{ maxWidth: props.maxWidth ?? 720, width: '100%', margin: '0 auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: S.L, boxSizing: 'border-box' }}>
+      <div style={{ maxWidth: props.maxWidth ?? (S['14XL'] + S['13XL'] + S['3XL']), width: '100%', margin: '0 auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: S.L, boxSizing: 'border-box' }}>
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: S.S, padding: `${S.S}px 0` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: S.S, minWidth: 0 }}>
             <div style={{ flex: 'none', display: 'flex' }}>{props.icon}</div>
@@ -138,7 +141,7 @@ export default function PodShell(props: PodShellProps) {
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: S.S }}>
             <div style={{ flex: 'none' }}><Button variant="secondary" size="M" style={{ width: S['3XL'], height: S['3XL'], flex: 'none' }} aria-label={mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              icon={mode === 'dark' ? <Sun size={20} weight="bold" /> : <Moon size={20} weight="bold" />} onClick={props.onToggleMode} /></div>
+              icon={mode === 'dark' ? <Sun size={S.XL - S.XS} weight="bold" /> : <Moon size={S.XL - S.XS} weight="bold" />} onClick={props.onToggleMode} /></div>
             <div style={{ width: `min(${S['9XL'] + S['5XL']}px, calc(100vw - ${S['9XL'] + S['5XL'] + S['3XL'] + S.XL + S.L + S.XS}px))`, flex: 'none' }}>
               <SegmentedTab ariaLabel={`${props.name} pages`} layoutId="pod-pages" activeTab={page} onTabClick={props.onPage}
                 tabs={[{ id: 'home', title: 'Home' }, { id: 'settings', title: 'Settings' }]} />
@@ -159,7 +162,7 @@ export default function PodShell(props: PodShellProps) {
               const firstTodo = props.checks.findIndex(c => !c.ok);
               const activeIdx = manualStep >= 0 && manualStep < props.checks.length && !props.checks[manualStep].ok ? manualStep : firstTodo;
               return activeIdx === 1 || activeIdx === 2 ? (
-                <div style={{ marginTop: S.L, background: p.Warning.Surface[1], borderRadius: R.L, padding: S.L, ...getBorder1px(diffusedBorderColor(p.Warning.Content[1], 0.35)) }}>
+                <div style={{ marginTop: S.L, background: p.Warning.Surface[1], borderRadius: R.L, padding: S.L, ...getBorder1px(diffusedBorderColor(p.Warning.Content[1], diffusedBorderStrongOpacity)) }}>
                   <div style={{ color: p.Warning.Content[1], fontSize: T.Body.L.fontSize, fontWeight: T.Title.S.fontWeight }}>{props.setup.restricted.title}</div>
                   {body(props.setup.restricted.body)}
                   <div style={{ marginTop: S.L }}><Button variant="secondary" size="L" label={props.setup.restricted.actionLabel} onClick={props.setup.restricted.onAction} /></div>
@@ -181,11 +184,13 @@ export default function PodShell(props: PodShellProps) {
                   <div key={c.label} style={active
                     ? { background: p.Base.Surface[1], borderRadius: R.L, padding: S.L, ...getBorder1px(diffusedBorderColor(p.Base.Content[1])) }
                     : { padding: `0 ${S.L}px` }}>
-                    <button type="button" aria-expanded={active} onClick={() => setManualStep(manualStep === i ? -1 : i)}
-                      style={{ display: 'flex', alignItems: 'center', gap: S.M, background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', fontFamily: shadeFonts.Readable, textAlign: 'left' }}>
-                      <Circle size={S.XL + S.XS} weight="bold" color={active ? p.Success.Content[1] : p.Base.Content[3]} />
-                      <span style={{ color: active ? p.Base.Content[1] : p.Base.Content[2], fontSize: T.Body.L.fontSize }}>{c.label}</span>
-                    </button>
+                    <Button variant="tertiary" size="M" aria-expanded={active} onClick={() => setManualStep(manualStep === i ? -1 : i)}
+                      style={{ height: 'auto', padding: 0, fontFamily: shadeFonts.Readable, textAlign: 'left' }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: S.M }}>
+                        <Circle size={S.XL + S.XS} weight="bold" color={active ? p.Success.Content[1] : p.Base.Content[3]} />
+                        <span style={{ color: active ? p.Base.Content[1] : p.Base.Content[2], fontSize: T.Body.L.fontSize, lineHeight: T.Body.L.lineHeight }}>{c.label}</span>
+                      </span>
+                    </Button>
                     {active && c.detail && <div style={{ marginLeft: S['3XL'] }}>{body(c.detail)}</div>}
                     {active && c.subDone && <div style={{ marginLeft: S['3XL'], marginTop: S.S, color: p.Success.Content[1], fontSize: T.Body.M.fontSize }}>✓ {c.subDone}</div>}
                     {active && c.subProgress && <div style={{ marginLeft: S['3XL'], marginTop: S.S, color: p.Base.Content[2], fontSize: T.Body.M.fontSize }}>{c.subProgress}</div>}
@@ -196,7 +201,10 @@ export default function PodShell(props: PodShellProps) {
                 );
               })}
             </div>
-            {props.setup.tailnetHint && <button type="button" onClick={props.setup.tailnetHint.onClick} style={{ marginTop: S.XL, background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.M.fontSize, textAlign: 'left' }}>{props.setup.tailnetHint.text}</button>}
+            {props.setup.tailnetHint && <div style={{ marginTop: S.XL }}><Button variant="tertiary" size="M" customColor={p.Base.Content[2]} onClick={props.setup.tailnetHint.onClick}
+              style={{ width: '100%', height: 'auto', padding: `0 0 0 ${S.XS}px`, marginLeft: -S.XS, justifyContent: 'flex-start', color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight, textAlign: 'left', whiteSpace: 'normal' }}>
+              <span style={{ display: 'block', flex: 1, minWidth: 0, whiteSpace: 'normal', textAlign: 'left' }}>{props.setup.tailnetHint.text}</span>
+            </Button></div>}
             {props.setup.canSkip && <div style={{ marginTop: S.S }}>{textLink('Continue without all permissions →', props.setup.onContinue)}</div>}
           </section>
         </> : page === 'home' ? <>
@@ -224,7 +232,7 @@ export default function PodShell(props: PodShellProps) {
                 {textLink(props.newCodeLabel ?? 'New', props.onNewCode)}
               </div>
             </div>
-            <div style={{ fontFamily: shadeFonts.Readable, fontSize: S['3XL'], lineHeight: `${S['5XL']}px`, fontWeight: 600, letterSpacing: S.S, color: p.Base.Content[1], margin: `${S.M}px 0 ${S.S}px` }}>{props.pairingCode}</div>
+            <div style={{ fontFamily: shadeFonts.Readable, fontSize: S['3XL'], lineHeight: `${S['5XL']}px`, fontWeight: T.Title.M.fontWeight, letterSpacing: S.S, color: p.Base.Content[1], margin: `${S.M}px 0 ${S.S}px` }}>{props.pairingCode}</div>
             {body(props.pairingHelper)}
             {props.codeExtra}
             {divider}

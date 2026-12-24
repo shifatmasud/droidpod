@@ -193,6 +193,10 @@ export const diffusedBorderColor = (
   opacity: number = shadeSharedTokens.Opacity.Subtle,
 ): string => hexToRgba(hex, opacity);
 
+/** Status-banner border strength: exact preserved pod value, token-owned
+ *  here so shells never inline a raw opacity (design-system lint). */
+export const diffusedBorderStrongOpacity = 0.35;
+
 /** Default dark export (preserves backward compatibility across Starfall). */
 export const shadeTokens = {
   ...shadeDarkColors,

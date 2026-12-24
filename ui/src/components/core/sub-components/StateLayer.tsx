@@ -149,7 +149,7 @@ export default function StateLayer({
                 left: currentX,
                 top: currentY,
                 backgroundColor: color as any,
-                borderRadius: '50%',
+                borderRadius: shadeTokens.Radius.Full,
                 transform: 'translate(-50%, -50%)',
                 opacity: opacity,
               }}

@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import PodShell, { type PodClient } from './PodShell';
+import Button from './components/core/Button';
+import Input from './components/core/Input';
+import Toggle from './components/core/Toggle';
 import podIconDark from './assets/pod-icon-dark.png';
 import podIconLight from './assets/pod-icon-light.png';
-import { applyShadeTokens, getShadePalette, type ShadeResolvedTheme } from './theme';
+import { applyShadeTokens, diffusedBorderColor, getBorder1px, getShadePalette, shadeFonts, shadeTokens, type ShadeResolvedTheme } from './theme';
 
 /* DroidPod owner web UI, served by tsfunnel at /owner.
    State: GET /owner/api/state (owner session). Actions: POST
@@ -179,7 +182,7 @@ export default function App() {
 
   const p = getShadePalette(mode);
   if (!state) {
-    return <main style={{ minHeight: '100dvh', background: p.Base.Surface[1], color: p.Base.Content[2], display: 'grid', placeItems: 'center', fontFamily: 'system-ui' }}>Loading DroidPod…</main>;
+    return <main style={{ minHeight: '100dvh', background: p.Base.Surface[1], color: p.Base.Content[2], display: 'grid', placeItems: 'center', fontFamily: shadeFonts.Readable }}>Loading DroidPod…</main>;
   }
   const phone = state.phone;
   const paused = phone?.paused ?? state.control.paused;
@@ -231,9 +234,17 @@ export default function App() {
     tailnetHint: !live && !tailnetOnly ? { text: 'Want private tailnet-only access instead of Public Funnel? Switch mode in Settings →', onClick: () => setPage('settings') } : undefined,
   } : undefined;
 
+  const S = shadeTokens.Space, R = shadeTokens.Radius, T = shadeTokens.Type.Readable;
+  const sectionCard: React.CSSProperties = { background: p.Base.Surface[2], borderRadius: R.XL, padding: S.XL, boxSizing: 'border-box', minWidth: 0, ...getBorder1px(diffusedBorderColor(p.Base.Content[1])) };
+  const sectionTitle: React.CSSProperties = { margin: 0, color: p.Base.Content[1], fontFamily: shadeFonts.Readable, fontSize: T.Title.M.fontSize, fontWeight: T.Title.M.fontWeight, lineHeight: T.Title.M.lineHeight };
+  const sectionBody: React.CSSProperties = { color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight, margin: `${S.S}px 0 ${S.L}px` };
+  const actionRow: React.CSSProperties = { display: 'flex', gap: S.S, flexWrap: 'wrap' };
+  const splitRow: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: S.S, padding: `${S.S}px 0` };
+  const rowLabel: React.CSSProperties = { color: p.Base.Content[1], fontFamily: shadeFonts.Readable, fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight };
+
   return <PodShell
     name="DroidPod"
-    icon={<img src={mode === 'dark' ? podIconDark : podIconLight} alt="" width={28} height={28} style={{ borderRadius: 7, display: 'block' }} />}
+    icon={<img src={mode === 'dark' ? podIconDark : podIconLight} alt="" width={shadeTokens.Space.XL + shadeTokens.Space.XS} height={shadeTokens.Space.XL + shadeTokens.Space.XS} style={{ borderRadius: shadeTokens.Radius.M - shadeTokens.Space['2XS'] / 2, display: 'block' }} />}
     mode={mode} onToggleMode={() => {
       const next = mode === 'dark' ? 'light' : 'dark';
       setMode(next);
@@ -290,99 +301,108 @@ export default function App() {
     checks={checks}
     setup={setup}
     settingsExtra={<>
-      <section aria-label="Script policy" style={{ background: p.Base.Surface[2], borderRadius: 16, padding: 24 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>Script policy</h2>
-        <p style={{ color: p.Base.Content[2], fontSize: 14 }}>What agents may do with saved scripts. Current: {state.control.effective_script_policy.replaceAll('_', ' ')}.</p>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <section aria-label="Script policy" style={sectionCard}>
+        <h2 style={sectionTitle}>Script policy</h2>
+        <p style={sectionBody}>What agents may do with saved scripts. Current: {state.control.effective_script_policy.replaceAll('_', ' ')}.</p>
+        <div style={actionRow}>
           {['off', 'saved_only', 'run_approve_save', 'full'].map(pol => (
-            <button key={pol} type="button" onClick={() => act({ action: 'set_script_policy', script_policy: pol }, `Script policy: ${pol.replaceAll('_', ' ')}.`)}
-              style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: state.control.script_policy === pol ? p.Base.Content[1] : p.Base.Surface[1], color: state.control.script_policy === pol ? p.Base.Surface[1] : p.Base.Content[1] }}>
-              {pol.replaceAll('_', ' ')}
-            </button>
+            <Button key={pol} variant={state.control.script_policy === pol ? 'primary' : 'secondary'} size="M" customFill={state.control.script_policy === pol ? undefined : p.Base.Surface[1]}
+              label={pol.replaceAll('_', ' ')} aria-pressed={state.control.script_policy === pol}
+              onClick={() => act({ action: 'set_script_policy', script_policy: pol }, `Script policy: ${pol.replaceAll('_', ' ')}.`)} />
           ))}
         </div>
         {state.control.pairing.locked_for_ms > 0 && (
-          <p style={{ color: p.Base.Content[2], fontSize: 14 }}>
+          <p style={{ ...sectionBody, margin: `${S.L}px 0 0` }}>
             Pairing is locked after wrong codes.{' '}
-            <button type="button" onClick={() => act({ action: 'pairing_unlock' }, 'Pairing unlocked.')} style={{ background: 'none', border: 'none', color: p.Focus.Content[1], cursor: 'pointer', fontSize: 14 }}>Unlock pairing</button>
+            <Button variant="tertiary" size="S" label="Unlock pairing" customColor={p.Focus.Content[1]}
+              style={{ height: 'auto', padding: `${S.S}px ${S.XS}px`, margin: `-${S.S}px 0`, color: p.Focus.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
+              onClick={() => act({ action: 'pairing_unlock' }, 'Pairing unlocked.')} />
           </p>
         )}
       </section>
-      <section aria-label="Phone" style={{ background: p.Base.Surface[2], borderRadius: 16, padding: 24 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>Phone</h2>
-        <p style={{ color: p.Base.Content[2], fontSize: 14 }}>Update, black screen and diagnostics run on the phone. Same screen here and in the app.</p>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '8px 0' }}>
-          <span style={{ fontSize: 14 }}>Volume Down pause</span>
-          <button type="button" onClick={() => act({ action: 'set_hardware_pause', on: !phone?.hardware_pause }, phone?.hardware_pause ? 'Volume Down pause off.' : 'Volume Down pause on.')}
-            style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: phone?.hardware_pause ? p.Base.Content[1] : p.Base.Surface[1], color: phone?.hardware_pause ? p.Base.Surface[1] : p.Base.Content[1] }}>{phone?.hardware_pause ? 'On' : 'Off'}</button>
+      <section aria-label="Phone" style={sectionCard}>
+        <h2 style={sectionTitle}>Phone</h2>
+        <p style={sectionBody}>Update, black screen and diagnostics run on the phone. Same screen here and in the app.</p>
+        <div style={splitRow}>
+          <span style={rowLabel}>Volume Down pause</span>
+          <Toggle ariaLabel="Volume Down pause" isOn={phone?.hardware_pause ?? false}
+            onToggle={() => act({ action: 'set_hardware_pause', on: !phone?.hardware_pause }, phone?.hardware_pause ? 'Volume Down pause off.' : 'Volume Down pause on.')} />
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" onClick={() => act({ action: nativeBridge() ? 'start_update' : 'open_app' }, 'Update check started on your phone.')}
-            style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Base.Content[1], color: p.Base.Surface[1] }}>Check for update</button>
-          <button type="button" onClick={() => act({ action: nativeBridge() ? 'black_screen' : 'open_app' }, 'Black screen started on your phone.')}
-            style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Base.Surface[1], color: p.Base.Content[1] }}>Black screen</button>
-          <button type="button" onClick={() => act({ action: nativeBridge() ? 'copy_diagnostics' : 'open_app' }, 'Diagnostics copied on your phone.')}
-            style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Base.Surface[1], color: p.Base.Content[1] }}>Copy diagnostics</button>
-          <button type="button" onClick={() => act({ action: nativeBridge() ? 'end_take_control' : 'open_app' }, 'Take control ended.')}
-            style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Base.Surface[1], color: p.Base.Content[1] }}>End take control</button>
+        <div style={{ ...actionRow, marginTop: S.S }}>
+          <Button variant="primary" size="M" label="Check for update"
+            onClick={() => act({ action: nativeBridge() ? 'start_update' : 'open_app' }, 'Update check started on your phone.')} />
+          <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="Black screen"
+            onClick={() => act({ action: nativeBridge() ? 'black_screen' : 'open_app' }, 'Black screen started on your phone.')} />
+          <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="Copy diagnostics"
+            onClick={() => act({ action: nativeBridge() ? 'copy_diagnostics' : 'open_app' }, 'Diagnostics copied on your phone.')} />
+          <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="End take control"
+            onClick={() => act({ action: nativeBridge() ? 'end_take_control' : 'open_app' }, 'Take control ended.')} />
         </div>
       </section>
-      <section aria-label="Protected apps" style={{ background: p.Base.Surface[2], borderRadius: 16, padding: 24 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>Protected apps</h2>
-        <p style={{ color: p.Base.Content[2], fontSize: 14 }}>Apps agents can never see or control. Add a package name or prefix.</p>
+      <section aria-label="Protected apps" style={sectionCard}>
+        <h2 style={sectionTitle}>Protected apps</h2>
+        <p style={sectionBody}>Apps agents can never see or control. Add a package name or prefix.</p>
         {(phone?.guard_apps ?? []).map(entry => (
-          <div key={entry} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '8px 0' }}>
-            <span style={{ fontSize: 14 }}>{entry}</span>
-            <button type="button" onClick={() => act({ action: 'set_guard_app', entry, on: false }, `${entry} unprotected.`)}
-              style={{ background: 'none', border: 'none', color: p.Error.Content[1], cursor: 'pointer', fontSize: 14 }}>Remove</button>
+          <div key={entry} style={splitRow}>
+            <span style={rowLabel}>{entry}</span>
+            <Button variant="tertiary" size="S" label="Remove" customColor={p.Error.Content[1]}
+              style={{ height: 'auto', padding: `${S.S}px ${S.XS}px`, margin: `-${S.S}px 0`, color: p.Error.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
+              onClick={() => act({ action: 'set_guard_app', entry, on: false }, `${entry} unprotected.`)} />
           </div>
         ))}
-        <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-          <input aria-label="Package name" value={guardEntry} onChange={e => setGuardEntry(e.target.value)} placeholder="com.example.bank"
-            style={{ flex: 1, minWidth: 0, padding: '10px 14px', borderRadius: 999, border: 'none', background: p.Base.Surface[1], color: p.Base.Content[1] }} />
-          <button type="button" onClick={() => { if (guardEntry.trim()) { void act({ action: 'set_guard_app', entry: guardEntry.trim(), on: true }, `${guardEntry.trim()} protected.`); setGuardEntry(''); } }}
-            style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Base.Content[1], color: p.Base.Surface[1] }}>Protect</button>
+        <div style={{ display: 'flex', gap: S.S, alignItems: 'center', marginTop: S.S }}>
+          <Input ariaLabel="Package name" value={guardEntry} placeholder="com.example.bank"
+            wrapperStyle={{ flex: 1, minWidth: 0 }}
+            style={{ boxSizing: 'border-box', borderRadius: R.Full, backgroundColor: p.Base.Surface[1] }}
+            onChange={e => setGuardEntry(e.target.value)} />
+          <Button variant="primary" size="M" label="Protect"
+            onClick={() => { if (guardEntry.trim()) { void act({ action: 'set_guard_app', entry: guardEntry.trim(), on: true }, `${guardEntry.trim()} protected.`); setGuardEntry(''); } }} />
         </div>
       </section>
       {(state.control.scripts?.length ?? 0) > 0 && (
-        <section aria-label="Saved scripts" style={{ background: p.Base.Surface[2], borderRadius: 16, padding: 24 }}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>Saved scripts</h2>
+        <section aria-label="Saved scripts" style={sectionCard}>
+          <h2 style={sectionTitle}>Saved scripts</h2>
           {state.control.scripts!.map(sc => (
-            <p key={sc.name} style={{ color: p.Base.Content[2], fontSize: 14 }}>{sc.name} — {sc.description} ({sc.approved ? 'approved' : 'not approved'}, {sc.enabled ? 'enabled' : 'disabled'})</p>
+            <p key={sc.name} style={sectionBody}>{sc.name} — {sc.description} ({sc.approved ? 'approved' : 'not approved'}, {sc.enabled ? 'enabled' : 'disabled'})</p>
           ))}
-          <button type="button" onClick={() => act({ action: nativeBridge() ? 'stop_scripts' : 'open_app' }, 'Running scripts stopped.')}
-            style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Error.Surface[1], color: p.Error.Content[1] }}>Stop running scripts</button>
+          <Button variant="destructive" size="M" label="Stop running scripts"
+            onClick={() => act({ action: nativeBridge() ? 'stop_scripts' : 'open_app' }, 'Running scripts stopped.')} />
         </section>
       )}
-      <section aria-label="Debug console" style={{ background: p.Base.Surface[2], borderRadius: 16, padding: 24 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>Debug console</h2>
-        <p style={{ color: p.Base.Content[2], fontSize: 14 }}>{phone?.last_status || 'Status'} · v{phone?.app_version || state.version || ''} · Service {phone?.service_running ? 'running' : 'stopped'} · RPC {phone?.rpc_listening ? 'listening' : 'off'} · Control {phone?.control_result || 'unknown'}</p>
-        <pre aria-label="Diagnostics log" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', background: p.Base.Surface[1], color: p.Base.Content[1], borderRadius: 12, padding: 16, fontSize: 12, lineHeight: 1.6, maxHeight: 320, overflow: 'auto' }}>{phone?.diagnostics || 'Diagnostics unavailable until phone answers.'}</pre>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" onClick={() => copy('diag', phone?.diagnostics || '')} style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Base.Content[1], color: p.Base.Surface[1] }}>{copied === 'diag' ? 'Copied' : 'Copy diagnostics'}</button>
-          <button type="button" onClick={() => act({ action: 'check_funnel' }, 'Funnel check started. Refresh in a few seconds.')} style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Base.Surface[1], color: p.Base.Content[1] }}>Check Funnel</button>
-          <button type="button" onClick={() => copy('prompt', `Connect to DroidPod MCP at ${mcpUrl} and observe my phone.`)} style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Base.Surface[1], color: p.Base.Content[1] }}>Copy first prompt</button>
+      <section aria-label="Debug console" style={sectionCard}>
+        <h2 style={sectionTitle}>Debug console</h2>
+        <p style={sectionBody}>{phone?.last_status || 'Status'} · v{phone?.app_version || state.version || ''} · Service {phone?.service_running ? 'running' : 'stopped'} · RPC {phone?.rpc_listening ? 'listening' : 'off'} · Control {phone?.control_result || 'unknown'}</p>
+        <pre aria-label="Diagnostics log" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', background: p.Base.Surface[1], color: p.Base.Content[1], borderRadius: R.L, padding: S.L, fontFamily: shadeFonts.Data, fontSize: T.Body.S.fontSize, lineHeight: T.Body.M.lineHeight, maxHeight: S['13XL'] + S['3XL'], overflow: 'auto', margin: 0, ...getBorder1px(diffusedBorderColor(p.Base.Content[1])) }}>{phone?.diagnostics || 'Diagnostics unavailable until phone answers.'}</pre>
+        <div style={{ ...actionRow, marginTop: S.L }}>
+          <Button variant="primary" size="M" label={copied === 'diag' ? 'Copied' : 'Copy diagnostics'}
+            onClick={() => copy('diag', phone?.diagnostics || '')} />
+          <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="Check Funnel"
+            onClick={() => act({ action: 'check_funnel' }, 'Funnel check started. Refresh in a few seconds.')} />
+          <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="Copy first prompt"
+            onClick={() => copy('prompt', `Connect to DroidPod MCP at ${mcpUrl} and observe my phone.`)} />
         </div>
-        <h3 style={{ fontSize: 14, margin: '20px 0 8px' }}>Recent activity</h3>
+        <h3 style={{ ...sectionTitle, fontSize: T.Title.S.fontSize, lineHeight: T.Title.S.lineHeight, margin: `${S.L + S.XS}px 0 ${S.S}px` }}>Recent activity</h3>
         {(state.activity ?? []).slice(0, 30).map((a, i) => (
-          <p key={i} style={{ color: p.Base.Content[2], fontSize: 13, margin: '6px 0' }}>
+          <p key={i} style={{ color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.S.fontSize, lineHeight: T.Body.S.lineHeight, margin: `${S.XS}px 0` }}>
             {a.last_at ? new Date(a.last_at).toLocaleString() : ''} · {a.kind}{a.tool ? ` ${a.tool}` : ''}{a.client_name ? ` · ${a.client_name}` : ''}{a.result ? ` · ${a.result}` : ''}{a.error_code ? ` · ${a.error_code}` : ''}{(a.count ?? 1) > 1 ? ` ×${a.count}` : ''}
           </p>
         ))}
-        {(state.activity ?? []).length === 0 && <p style={{ color: p.Base.Content[2], fontSize: 13 }}>No activity yet.</p>}
-        <button type="button" onClick={() => { if (confirm('Clear recent activity?')) void act({ action: 'clear_activity' }, 'Activity cleared.'); }} style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Error.Surface[1], color: p.Error.Content[1] }}>Clear activity</button>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 16 }}>
-          <span style={{ fontSize: 14 }}>Automatic update checks{phone?.update_latest ? ` · ${phone.update_latest} available` : ''}</span>
-          <button type="button" onClick={() => act({ action: 'set_update_checks', on: !phone?.update_checks }, 'Update checks updated.')} style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: phone?.update_checks ? p.Base.Content[1] : p.Base.Surface[1], color: phone?.update_checks ? p.Base.Surface[1] : p.Base.Content[1] }}>{phone?.update_checks ? 'On' : 'Off'}</button>
+        {(state.activity ?? []).length === 0 && <p style={{ color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.S.fontSize, lineHeight: T.Body.S.lineHeight, margin: `${S.XS}px 0` }}>No activity yet.</p>}
+        <div style={{ marginTop: S.L }}>
+          <Button variant="destructive" size="M" label="Clear activity"
+            onClick={() => { if (confirm('Clear recent activity?')) void act({ action: 'clear_activity' }, 'Activity cleared.'); }} />
+        </div>
+        <div style={{ ...splitRow, paddingTop: S.L }}>
+          <span style={rowLabel}>Automatic update checks{phone?.update_latest ? ` · ${phone.update_latest} available` : ''}</span>
+          <Toggle ariaLabel="Automatic update checks" isOn={phone?.update_checks ?? false}
+            onToggle={() => act({ action: 'set_update_checks', on: !phone?.update_checks }, 'Update checks updated.')} />
         </div>
       </section>
-      <section aria-label="Reset Tailscale" style={{ background: p.Base.Surface[2], borderRadius: 16, padding: 24 }}>
-        <h2 style={{ margin: 0, fontSize: 16 }}>Reset Tailscale node</h2>
-        <p style={{ color: p.Base.Content[2], fontSize: 14 }}>Clears node keys and cached certificates, keeps permissions and paired clients, then signs in clean. Use when Tailscale is stuck connecting.</p>
-        <button type="button" onClick={() => { if (confirm('Reset the Tailscale node? DroidPod will restart and sign in clean.')) void act({ action: 'reset_tailscale' }, 'Tailscale reset started.'); }}
-          style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Error.Surface[1], color: p.Error.Content[1] }}>
-          Reset node
-        </button>
+      <section aria-label="Reset Tailscale" style={sectionCard}>
+        <h2 style={sectionTitle}>Reset Tailscale node</h2>
+        <p style={sectionBody}>Clears node keys and cached certificates, keeps permissions and paired clients, then signs in clean. Use when Tailscale is stuck connecting.</p>
+        <Button variant="destructive" size="M" label="Reset node"
+          onClick={() => { if (confirm('Reset the Tailscale node? DroidPod will restart and sign in clean.')) void act({ action: 'reset_tailscale' }, 'Tailscale reset started.'); }} />
       </section>
     </>}
   />;

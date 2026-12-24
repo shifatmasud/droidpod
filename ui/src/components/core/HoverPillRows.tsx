@@ -177,7 +177,7 @@ function useHoverLayer(pillRadius?: string | number): HoverLayer & { containerRe
         transition={reducedMotion ? { duration: 0 } : (visible ? STATE_LAYER_GROW_TRANSITION : STATE_LAYER_SHRINK_TRANSITION)}
         style={{
           position: 'absolute', left: circleX, top: circleY,
-          x: '-50%', y: '-50%', borderRadius: '50%',
+          x: '-50%', y: '-50%', borderRadius: shadeTokens.Radius.Full,
           pointerEvents: 'none',
           backgroundColor: theme.Color.Base.Content[1],
           opacity: shadeTokens.Opacity.Hover,
