@@ -44,6 +44,8 @@ final class Prefs {
     public static final String DEFAULT_HOSTNAME = "droidpod";
     /** Set by MainActivity once the initial 5-step setup has completed at least once. */
     public static final String KEY_SETUP_COMPLETED = "setup_completed_once";
+    /** Native UI theme: "system" (default), "light" or "dark" (Shade-DS, mirrors /owner). */
+    public static final String KEY_THEME_MODE = "theme_mode";
     /** Set when the user requests a Tailscale node reset; cleared only after tsnet state is deleted. */
     static final String KEY_PENDING_TS_RESET = "pending_ts_reset";
     static final String KEY_LAST_EXIT_TS = "last_seen_exit_ts";

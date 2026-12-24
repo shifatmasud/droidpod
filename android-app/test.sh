@@ -36,13 +36,13 @@ javac -encoding UTF-8 -Xlint:-options -d "$OUT" \
   "$PKG/GuardText.java" \
   "$PKG/ListMerge.java" \
   "$PKG/LocalLink.java" \
-  "$PKG/MainUi.java" \
   "$PKG/VolumePause.java" \
   "$PKG/OperationLog.java" \
   "$PKG/SafeUrls.java" \
   "$PKG/Selector.java" \
   "$PKG/SensitiveApps.java" \
   "$PKG/SetupExtras.java" \
+  "$PKG/ShadeTheme.java" \
   "$PKG/StatusIssues.java" \
   "$PKG/TsBackoff.java" \
   "$PKG/TsEvents.java" \

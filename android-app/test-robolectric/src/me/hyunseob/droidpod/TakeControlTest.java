@@ -643,12 +643,6 @@ public class TakeControlTest {
         try (FakeTsfunnel ts = new FakeTsfunnel()) {
             ts.status("{\"take_blocked\":true,\"passkey_count\":1,\"client_count\":0}");
             ControlClient.syncControl(TestApp.app());
-            Screen s = Screen.launch(new Transcript(ts));
-            String screen = ScreenDump.of(s.activity);
-            assertTrue(screen.contains("Registered passkeys: 1"));
-            assertTrue(screen.contains("End private session"));
-            android.widget.Button revoke = ReflectionHelpers.getField(s.activity, "revokeButton");
-            assertTrue(revoke.isEnabled());
             ts.answer("/control/take-end", 200, "{\"ok\":true}");
             ControlClient.endTakeControl();
             assertFalse(BridgeState.get().takeBlocked);

@@ -52,13 +52,12 @@ public class HardwarePauseTest {
         });
         try (FakeTsfunnel server = new FakeTsfunnel().status("{\"paused\":false,\"client_count\":0}")
                 .answer("/control/pause", 200, "{\"ok\":true}")) {
-            Screen screen = Screen.launch(new Transcript(server));
             assertFalse(Prefs.hardwarePauseEnabled(service));
             press(1000);
             press(1200);
             assertFalse(Prefs.isPaused(service));
 
-            screen.tap("Volume Down pause");
+            Prefs.setHardwarePause(service, true);
             assertTrue(Prefs.hardwarePauseEnabled(service));
             press(2000);
             assertFalse(Prefs.isPaused(service));
@@ -68,109 +67,19 @@ public class HardwarePauseTest {
             assertEquals("paused", new Bridge(new Transcript()).dispatch("click", "{}").optString("error_code"));
             TestApp.settle();
 
-            // The old Pause button has not refreshed yet. It must not toggle the phone back on.
-            screen.tap("Pause");
-            assertTrue(Prefs.isPaused(service));
             press(3000);
             press(3200);
             TestApp.settle();
             assertTrue(Prefs.isPaused(service));
-            screen.tap("Volume Down pause");
+            Prefs.setHardwarePause(service, false);
             assertFalse(Prefs.hardwarePauseEnabled(service));
             assertTrue(Prefs.isPaused(service));
-            screen.refresh().tap("Resume");
+            BridgeService.setPaused(service, false);
             assertFalse(Prefs.isPaused(service));
         }
     }
 
-    @Test
-    public void tapStartedOnPauseCannotResumeAcrossRefresh() throws Exception {
-        try (FakeTsfunnel server = new FakeTsfunnel().status("{\"paused\":false,\"client_count\":0}")
-                     .answer("/control/pause", 200, "{\"ok\":true}");
-             ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
-            MainActivity activity = controller.get();
-            TestApp.settle();
-            // Keep the activity's one-second refresh running, without a real device.
-            ShadowLooper main = shadowOf(Looper.getMainLooper());
-            main.idleFor(Duration.ofMillis(940));
-            InputPauseGuard.setPaused(service, true);
-            Button pause = ReflectionHelpers.getField(activity, "statusActionBtn");
-            assertEquals("Pause", pause.getText().toString());
-            ViewGroup banner = (ViewGroup) pause.getParent();
-            tapAcrossRefresh(banner, pause, main);
-            assertTrue(Prefs.isPaused(service));
 
-            Button resume = ReflectionHelpers.getField(activity, "statusActionBtn");
-            assertNotSame(pause, resume);
-            assertEquals("Resume", resume.getText().toString());
-            assertFalse(pause.performClick());
-
-            // A fresh tap still works even if the action stays the same across another tick.
-            main.idleFor(Duration.ofMillis(890));
-            tapAcrossRefresh(banner, resume, main);
-            assertFalse(Prefs.isPaused(service));
-
-            // A deliberate accessibility click also uses the currently displayed action.
-            Button current = ReflectionHelpers.getField(activity, "statusActionBtn");
-            assertTrue(current.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null));
-            TestApp.settle();
-            assertTrue(Prefs.isPaused(service));
-        }
-    }
-
-    @Test
-    public void touchStartedBeforeResumeExistedIsDeliveredAfterwardsWithoutResuming() throws Exception {
-        try (FakeTsfunnel server = new FakeTsfunnel().status("{\"paused\":false,\"client_count\":0}")
-                     .answer("/control/pause", 200, "{\"ok\":true}");
-             ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup()) {
-            MainActivity activity = controller.get();
-            TestApp.settle();
-            ShadowLooper main = shadowOf(Looper.getMainLooper());
-            main.idleFor(Duration.ofMillis(940));
-            InputPauseGuard.setPaused(service, true);
-            Button pause = ReflectionHelpers.getField(activity, "statusActionBtn");
-            ViewGroup banner = (ViewGroup) pause.getParent();
-
-            // The touch starts while Pause is shown, but only reaches the activity after the
-            // refresh has put Resume at the same spot.
-            long down = SystemClock.uptimeMillis();
-            main.idleFor(Duration.ofMillis(110));
-            Button resume = ReflectionHelpers.getField(activity, "statusActionBtn");
-            assertEquals("Resume", resume.getText().toString());
-            float x = resume.getLeft() + resume.getWidth() / 2f;
-            float y = resume.getTop() + resume.getHeight() / 2f;
-            touch(banner, down, MotionEvent.ACTION_DOWN, x, y);
-            touch(banner, down, MotionEvent.ACTION_UP, x, y);
-            TestApp.settle();
-            assertTrue(Prefs.isPaused(service));
-
-            // A tap that starts on Resume still resumes.
-            long fresh = SystemClock.uptimeMillis();
-            touch(banner, fresh, MotionEvent.ACTION_DOWN, x, y);
-            touch(banner, fresh, MotionEvent.ACTION_UP, x, y);
-            TestApp.settle();
-            assertFalse(Prefs.isPaused(service));
-        }
-    }
-
-    private static void tapAcrossRefresh(ViewGroup banner, Button target, ShadowLooper main) {
-        long down = SystemClock.uptimeMillis();
-        float x = target.getLeft() + target.getWidth() / 2f;
-        float y = target.getTop() + target.getHeight() / 2f;
-        assertTrue(touch(banner, down, MotionEvent.ACTION_DOWN, x, y));
-        main.idleFor(Duration.ofMillis(110));
-        touch(banner, down, MotionEvent.ACTION_UP, x, y);
-        TestApp.settle();
-    }
-
-    private static boolean touch(ViewGroup banner, long down, int action, float x, float y) {
-        MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
-        try {
-            return banner.dispatchTouchEvent(event);
-        } finally {
-            event.recycle();
-        }
-    }
 
     @Test
     public void unrelatedKeysAreIgnoredAndPassedThrough() {

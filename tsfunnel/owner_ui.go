@@ -139,6 +139,7 @@ type ownerActionBody struct {
 	Packages     string `json:"packages"`
 	ClientID     string `json:"client_id"`
 	ScriptPolicy string `json:"script_policy"`
+	Entry        string `json:"entry"`
 }
 
 // phoneOwnerActions are forwarded to the phone over the sealed RPC link.
@@ -147,6 +148,8 @@ var phoneOwnerActions = map[string]bool{
 	"set_overlay": true, "set_keep_screen": true, "set_network_mode": true,
 	"set_hostname": true, "save_webhook": true, "test_webhook": true,
 	"open_accessibility_settings": true, "open_app": true, "reset_tailscale": true,
+	"complete_setup": true, "open_notification_access": true, "request_battery": true,
+	"open_app_info": true, "open_url": true, "set_guard_app": true, "set_hardware_pause": true,
 }
 
 func (a *App) handleOwnerAction(w http.ResponseWriter, r *http.Request, session string) {

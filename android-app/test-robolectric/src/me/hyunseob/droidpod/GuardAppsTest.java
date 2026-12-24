@@ -368,28 +368,6 @@ public class GuardAppsTest {
 
     // ---- The screen
 
-    @Test
-    public void appsAreSwitchedInTheList() throws Exception {
-        phoneWithApps();
-        Transcript log = new Transcript();
-        Screen s = Screen.launch(log);
-        ListView rows = open(s, log);
-        assertEquals("no initial selection, no keyboard or DroidPod",
-                "[ ] Acme Chat (com.acme.chat)\n"
-                + "[ ] Acme Mail (com.acme.mail)\n"
-                + "[ ] Bitwarden (com.x8bit.bitwarden)\n"
-                + "[ ] Notes (com.example.notes)\n", text(rows));
-
-        tap(rows, "Acme Chat");
-        assertEquals(WORK, TestApp.prefs().getString(Prefs.KEY_GUARD_APPS, null));
-        assertTrue("in place, so the list does not move under the finger",
-                text(rows).startsWith("[x] Acme Chat"));
-        s.refresh();
-        assertTrue(s.canTap("Change"));
-        assertTrue(ScreenDump.of(s.activity).contains("Rules: 1\""));
-        tap(rows, "Acme Chat");
-        assertEquals("off again, without a question", "", TestApp.prefs().getString(Prefs.KEY_GUARD_APPS, null));
-    }
 
     @Test
     public void freshInstallStaysEmptyAfterSetup() {
@@ -430,177 +408,13 @@ public class GuardAppsTest {
         assertFalse(list().covers(VAULT));
     }
 
-    @Test
-    public void packageNamesAndPrefixesAreTyped() throws Exception {
-        phoneWithApps();
-        Transcript log = new Transcript();
-        Screen s = Screen.launch(log);
-        ListView rows = open(s, log);
-        EditText search = search(log);
 
-        search.setText("NOTES");
-        assertEquals("[ ] Notes (com.example.notes)\n", text(rows));
-        search.setText("no such app");
-        assertEquals("", text(rows));
-        assertEquals(View.GONE, rows.getVisibility());
 
-        search.setText(" com.acme.* ");
-        assertEquals("[ ] com.acme.* (Covers 2 installed apps)\n"
-                + "[ ] Acme Chat (com.acme.chat)\n[ ] Acme Mail (com.acme.mail)\n", text(rows));
-        tap(rows, "com.acme.*");
-        assertEquals("[x] com.acme.* (Covers 2 installed apps)\n"
-                + "[x] Acme Chat (com.acme.chat)\n[x] Acme Mail (com.acme.mail)\n", text(rows));
-        tap(rows, "Acme Mail");
-        assertEquals("com.acme.*, !com.acme.mail", TestApp.prefs().getString(Prefs.KEY_GUARD_APPS, null));
 
-        search.setText("com.other.bank");
-        assertEquals("[ ] com.other.bank (Not found on this phone)\n", text(rows));
-        tap(rows, "com.other.bank");
-        search.setText("");
-        assertTrue("typed entries stay in the list", text(rows).startsWith(
-                "[x] com.other.bank (Not found on this phone)\n[x] com.acme.* (Covers 2 installed apps)\n[x] Acme Chat"));
 
-        log.dialog().dismiss();
-        rows = open(s, log);
-        assertEquals("and are there the next time",
-                "[x] com.acme.* (Covers 2 installed apps)\n"
-                + "[x] com.other.bank (Not found on this phone)\n"
-                + "[x] Acme Chat (com.acme.chat)\n"
-                + "[ ] Acme Mail (com.acme.mail)\n"
-                + "[ ] Bitwarden (com.x8bit.bitwarden)\n"
-                + "[ ] Notes (com.example.notes)\n", text(rows));
-    }
 
-    @Test
-    public void whatEveryScreenShowsCannotBeProtected() throws Exception {
-        phoneWithApps();
-        Transcript log = new Transcript();
-        Screen s = Screen.launch(log);
-        ListView rows = open(s, log);
-        EditText search = search(log);
-        String[][] refused = {
-            {"com.android.*", "System UI"}, {SYSTEM_UI, "System UI"}, {"com.keys.board", "Keyboard"},
-            {"com.example.home.*", "Launcher"}, {"me.hyunseob.*", "DroidPod"},
-        };
-        for (String[] r : refused) {
-            search.setText(r[0]);
-            String first = text(rows).split("\n")[0];
-            assertEquals("[ ] " + r[0] + " (Can't be protected: " + r[1] + " is on every screen) disabled", first);
-        }
 
-        // The owner protected an app and made it the keyboard later: it can still be switched off.
-        save(list().protect("com.keys.board"));
-        log.dialog().dismiss();
-        rows = open(s, log);
-        assertTrue(text(rows), text(rows).contains("[x] Keyboard (com.keys.board)\n"));
-        tap(rows, "Keyboard");
-        assertFalse(list().covers("com.keys.board"));
-        assertTrue(text(rows).contains("[ ] Keyboard (Can't be protected: Keyboard is on every screen) disabled\n"));
-    }
 
-    @Test
-    public void rowsCarryTheAppsIcons() throws Exception {
-        phoneWithApps();
-        // Held back until the test has seen the row without it.
-        CountDownLatch held = new CountDownLatch(1);
-        shadowOf(TestApp.app().getPackageManager()).setApplicationIcon(WORK, new ColorDrawable(0xFF112233) {
-            @Override
-            public void draw(Canvas canvas) {
-                try {
-                    held.await();
-                } catch (InterruptedException e) {
-                    throw new IllegalStateException(e);
-                }
-                super.draw(canvas);
-            }
-        });
-        // An app whose icon cannot be drawn must not take the list down with it.
-        shadowOf(TestApp.app().getPackageManager()).setApplicationIcon("com.example.notes", new ColorDrawable(0) {
-            @Override
-            public void draw(Canvas canvas) {
-                throw new IllegalStateException("broken icon");
-            }
-        });
-        save(list().protect("com.acme.*").protect("com.other.bank"));
-        Transcript log = new Transcript();
-        Screen s = Screen.launch(log);
-        ListView rows = open(s, log);
-
-        TextView prefix = icon(rows, "com.acme.*");
-        assertEquals("*", prefix.getText().toString());
-        assertTrue("a prefix has no icon to wait for", prefix.getBackground() instanceof GradientDrawable);
-        assertTrue("a plain tile until the icon is read",
-                icon(rows, WORK).getBackground() instanceof GradientDrawable);
-        held.countDown();
-        for (String pkg : new String[] {WORK, "com.example.notes", "com.other.bank"}) {
-            long end = System.nanoTime() + 20_000_000_000L;
-            while (!(icon(rows, pkg).getBackground() instanceof BitmapDrawable)) {
-                assertTrue("no icon for " + pkg, System.nanoTime() < end);
-                Thread.sleep(10);
-                TestApp.settle();
-            }
-            Bitmap b = ((BitmapDrawable) icon(rows, pkg).getBackground()).getBitmap();
-            assertEquals("a small copy", Math.round(36 * rows.getResources().getDisplayMetrics().density), b.getWidth());
-            assertEquals("", icon(rows, pkg).getText().toString());
-        }
-
-        log.dialog().dismiss();
-        TestApp.settle();
-        ExecutorService reader = ReflectionHelpers.getField(rows.getAdapter(), "iconReader");
-        assertTrue("closing the list stops the reading", reader.isShutdown());
-        assertNull("and lets go of the icons", ReflectionHelpers.getField(s.activity, "guardAppsDialog"));
-    }
-
-    @Test
-    public void listEndsAboveTheKeyboard() {
-        phoneWithApps();
-        Transcript log = new Transcript();
-        open(Screen.launch(log), log);
-        View decor = log.dialog().getWindow().getDecorView();
-        int below = decor.getPaddingBottom();
-
-        decor.dispatchApplyWindowInsets(keyboard(600));
-        assertEquals("the button stays above the keyboard", below + 600, decor.getPaddingBottom());
-        decor.dispatchApplyWindowInsets(keyboard(0));
-        assertEquals(below, decor.getPaddingBottom());
-    }
-
-    private static WindowInsets keyboard(int height) {
-        return new WindowInsets.Builder()
-                .setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, height)).build();
-    }
-
-    private static TextView icon(ListView rows, String entry) {
-        for (int i = 0; i < rows.getAdapter().getCount(); i++) {
-            TextView icon = (TextView) ((ViewGroup) rows.getAdapter().getView(i, null, rows)).getChildAt(0);
-            if (entry.equals(icon.getTag())) return icon;
-        }
-        throw new AssertionError("no row for " + entry);
-    }
-
-    @Test
-    public void keyboardChangedWhileTheListIsOpenIsRefused() throws Exception {
-        phoneWithApps();
-        Transcript log = new Transcript();
-        ListView rows = open(Screen.launch(log), log);
-        assertTrue(text(rows).contains("[ ] Notes (com.example.notes)\n"));
-        Settings.Secure.putString(TestApp.app().getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD,
-                "com.example.notes/.Keyboard");
-        tap(rows, "Notes");
-        assertFalse(list().covers("com.example.notes"));
-        assertTrue(text(rows).contains("[ ] Notes (Can't be protected: Notes is on every screen) disabled\n"));
-    }
-
-    @Test
-    public void closingTheScreenClosesItsDialogs() throws Exception {
-        phoneWithApps();
-        Transcript log = new Transcript();
-        Screen s = Screen.launch(log);
-        ListView rows = open(s, log);
-        AlertDialog list = log.dialog();
-        ReflectionHelpers.callInstanceMethod(s.activity, "onDestroy");
-        assertFalse(list.isShowing());
-    }
 
     // ---- Helpers
 
@@ -675,22 +489,8 @@ public class GuardAppsTest {
                 "com.keys.board/.Service");
     }
 
-    private static ListView open(Screen s, Transcript log) {
-        s.tap("Change");
-        assertEquals("Protected apps", shadowOf(log.dialog()).getTitle().toString());
-        return only(ListView.class, log);
-    }
 
-    private static EditText search(Transcript log) {
-        return only(EditText.class, log);
-    }
 
-    private static <T extends View> T only(Class<T> type, Transcript log) {
-        List<T> found = new ArrayList<>();
-        collect(shadowOf(log.dialog()).getView(), type, found);
-        assertEquals(1, found.size());
-        return found.get(0);
-    }
 
     private static <T extends View> void collect(View v, Class<T> type, List<T> found) {
         if (type.isInstance(v)) found.add(type.cast(v));

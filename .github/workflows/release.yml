@@ -325,7 +325,7 @@ jobs:
               expected = f"lib/{abi}/libtsfunnel.so"
               assert libs == [expected], f"expected only {[expected]}, got {libs}"
               info = z.getinfo(expected)
-              assert info.compress_type == zipfile.ZIP_STORED, f"expected stored, got {info.compress_type}"
+              assert info.compress_type == zipfile.ZIP_DEFLATED, f"expected deflated, got {info.compress_type}"
               assert info.file_size > 0
           ' "$apk_path" "$abi"
           }

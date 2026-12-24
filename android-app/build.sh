@@ -158,8 +158,15 @@ find "$BUILD/classes" -name "*.class" > "$BUILD/classes.txt"
 echo "[5/6] package classes.dex + libtsfunnel.so & zipalign..."
 cp "$BUILD/unaligned.apk" "$BUILD/with-dex.apk"
 (cd "$BUILD/dex" && zip -q -u "$BUILD/with-dex.apk" classes.dex)
-# Stored, not compressed: the binary is run from the extracted native lib dir.
-(cd "$BUILD/native" && zip -q -u -0 "$BUILD/with-dex.apk" "lib/$TARGET_ABI/libtsfunnel.so")
+# Hybrid shell: exact owner UI bundle as APK assets (same files tsfunnel
+# embeds for /owner), served to the WebView by MainActivity intercept.
+mkdir -p "$BUILD/assets"
+cp -R "$ROOT/tsfunnel/ownerui" "$BUILD/assets/ownerui"
+(cd "$BUILD" && zip -q -r -u "$BUILD/with-dex.apk" assets)
+# DEFLATE-9: extractNativeLibs=true, so Android extracts the lib to the
+# native lib dir at install; compressing cuts the APK ~62% (35MB -> 13MB)
+# with identical extracted bytes.
+(cd "$BUILD/native" && zip -q -u -9 "$BUILD/with-dex.apk" "lib/$TARGET_ABI/libtsfunnel.so")
 "$BT/zipalign" -f -p 4 "$BUILD/with-dex.apk" "$BUILD/aligned.apk"
 
 echo "[6/6] sign..."

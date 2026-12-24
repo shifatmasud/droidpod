@@ -35,8 +35,12 @@ final class OwnerControl {
         out.put("network_mode", Prefs.networkMode(ctx));
         out.put("hostname", sp.getString(Prefs.KEY_HOSTNAME, Prefs.DEFAULT_HOSTNAME));
         out.put("sensitive_guard", Prefs.sensitiveGuardEnabled(ctx));
+        org.json.JSONArray guardApps = new org.json.JSONArray();
+        for (String entry : Prefs.sensitiveApps(ctx).added()) guardApps.put(entry);
+        out.put("guard_apps", guardApps);
         out.put("show_overlay", Prefs.showOverlayEnabled(ctx));
         out.put("keep_screen_on", Prefs.keepScreenOn(ctx));
+        out.put("hardware_pause", Prefs.hardwarePauseEnabled(ctx));
         out.put("webhook_url", Prefs.webhookUrl(ctx));
         out.put("webhook_secret_set", !Prefs.webhookSecret(ctx).isEmpty());
         out.put("webhook_packages", Prefs.webhookPackages(ctx));
@@ -55,6 +59,17 @@ final class OwnerControl {
         out.put("post_notifications_granted", postNotifs);
         out.put("screen_on", pm != null && pm.isInteractive());
         out.put("is_locked", km != null && km.isKeyguardLocked());
+        // Exact phone setup flow state, shared by phone WebView + web.
+        out.put("setup_completed_once", sp.getBoolean(Prefs.KEY_SETUP_COMPLETED, false));
+        out.put("accessibility_unbound", PhoneAccessibilityService.instance == null
+                && Boolean.TRUE.equals(AccessibilityMonitor.configured(ctx)));
+        out.put("notification_listener_granted", NotificationBridgeService.isGranted(ctx));
+        out.put("auth_url", st.authUrl);
+        out.put("setup_error", st.setupError);
+        out.put("funnel_help_url", st.funnelHelpUrl);
+        out.put("ts_start_error", st.tsStartError);
+        out.put("cert_provisioning", st.certProvisioning);
+        out.put("cert_error", st.certError);
         out.put("model", Build.MODEL);
         out.put("android", Build.VERSION.RELEASE);
         out.put("sdk", Build.VERSION.SDK_INT);
@@ -118,6 +133,41 @@ final class OwnerControl {
                 }
                 new Thread(() -> Webhooks.sendTestWebhook(ctx), "droidpod-webhook-test").start();
                 break;
+            case "set_guard_app": {
+                String entry = p.optString("entry").trim().toLowerCase(java.util.Locale.ROOT);
+                if (!SensitiveApps.isEntry(entry)) {
+                    throw BridgeException.guarded("unknown_owner_action", "Unknown owner action.");
+                }
+                SensitiveApps list = Prefs.sensitiveApps(ctx);
+                Prefs.saveSensitiveApps(ctx, p.optBoolean("on") ? list.protect(entry) : list.unprotect(entry));
+                break;
+            }
+            case "set_hardware_pause":
+                Prefs.setHardwarePause(ctx, p.optBoolean("on"));
+                break;
+            case "complete_setup":
+                ctx.getSharedPreferences(Prefs.PREFS, Context.MODE_PRIVATE).edit()
+                        .putBoolean(Prefs.KEY_SETUP_COMPLETED, true).apply();
+                break;
+            case "open_notification_access":
+                openOnPhone(ctx, new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+                break;
+            case "request_battery":
+                openOnPhone(ctx, new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        android.net.Uri.parse("package:" + ctx.getPackageName())));
+                break;
+            case "open_app_info":
+                openOnPhone(ctx, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:" + ctx.getPackageName())));
+                break;
+            case "open_url": {
+                String url = p.optString("url");
+                if (!SafeUrls.isTailscale(url)) {
+                    throw BridgeException.guarded("unknown_owner_action", "Unknown owner action.");
+                }
+                openOnPhone(ctx, new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+                break;
+            }
             case "open_accessibility_settings":
                 openOnPhone(ctx, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
                 break;

@@ -16,15 +16,20 @@ type Phone = {
   webhook_secret_set: boolean; webhook_packages: string;
   accessibility_enabled: boolean; notification_listener_enabled: boolean;
   battery_optimization_ignored: boolean; post_notifications_granted: boolean;
-  screenshot_consent?: string; model?: string; android?: string;
+  screenshot_consent?: string; model?: string; android?: string; sdk?: number;
+  setup_completed_once?: boolean; accessibility_unbound?: boolean;
+  notification_listener_granted?: boolean; auth_url?: string; setup_error?: string;
+  funnel_help_url?: string; ts_start_error?: string; cert_provisioning?: boolean;
+  cert_error?: string; guard_apps?: string[]; hardware_pause?: boolean;
 };
 type Control = {
   clients: { client_id: string; client_name: string; created_at: number }[];
   paused: boolean; script_policy: string; effective_script_policy: string;
   pairing: { failures: number; locked_for_ms: number };
   webhook: { last_status?: string; last_error?: string };
+  scripts?: { name: string; description: string; approved: boolean; enabled: boolean }[];
 };
-type OwnerState = { csrf: string; mcp_url: string; control: Control; phone?: Phone; phone_error?: string; version?: string };
+type OwnerState = { csrf: string; mcp_url: string; control: Control; phone?: Phone; phone_error?: string; version?: string; theme_mode?: string };
 
 const MOCK: OwnerState = {
   csrf: 'mock', mcp_url: 'https://droidpod.your-tailnet.ts.net/mcp', version: '0.13.0',
@@ -43,11 +48,32 @@ const MOCK: OwnerState = {
     webhook_url: '', webhook_secret_set: false, webhook_packages: '',
     accessibility_enabled: true, notification_listener_enabled: true,
     battery_optimization_ignored: true, post_notifications_granted: true,
-    screenshot_consent: 'not_granted', model: 'SM-M025F', android: '10',
+    screenshot_consent: 'not_granted', model: 'SM-M025F', android: '10', sdk: 29, setup_completed_once: true,
   },
 };
 
 const fmtCode = (c: string) => c.replace(/(\d{3})(\d{3})/, '$1 $2');
+
+/* Hybrid native shell: inside the Android app the exact same owner UI
+   runs in a WebView; window.DroidPodNative is the privileged bridge
+   (state + actions) provided by MainActivity. On the web it is absent
+   and the /owner HTTP API is used. One UI, two transports. */
+type NativeBridge = {
+  state: () => string;
+  action: (json: string) => string;
+  copy: (text: string) => void;
+  share: (text: string) => void;
+};
+const nativeBridge = (): NativeBridge | undefined =>
+  (window as unknown as { DroidPodNative?: NativeBridge }).DroidPodNative;
+const nativeTheme = (): ShadeResolvedTheme | undefined => {
+  try {
+    const b = nativeBridge();
+    if (!b) return undefined;
+    const t = (JSON.parse(b.state()) as { theme_mode?: string }).theme_mode;
+    return t === 'light' || t === 'dark' ? t : undefined;
+  } catch { return undefined; }
+};
 
 export default function App() {
   const params = new URLSearchParams(location.search);
@@ -55,15 +81,22 @@ export default function App() {
   const [mode, setMode] = useState<ShadeResolvedTheme>(
     params.get('theme') === 'light' ? 'light'
     : params.get('theme') === 'dark' ? 'dark'
-    : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    : nativeTheme()
+    ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   const [page, setPage] = useState(params.get('page') === 'settings' ? 'settings' : 'home');
-  const [state, setState] = useState<OwnerState | null>(mock ? MOCK : null);
+  const mockState: OwnerState = params.get('setup') === '1'
+    ? { ...MOCK, phone: { ...MOCK.phone!, setup_completed_once: false, sdk: 34, funnel_ready: false,
+        post_notifications_granted: true, accessibility_enabled: false,
+        notification_listener_enabled: false, battery_optimization_ignored: false } }
+    : MOCK;
+  const [state, setState] = useState<OwnerState | null>(mock ? mockState : null);
   const [notice, setNotice] = useState('');
   const [copied, setCopied] = useState('');
   const [hostname, setHostname] = useState(mock ? MOCK.phone!.hostname : '');
   const [webhookUrl, setWebhookUrl] = useState('');
   const [webhookSecret, setWebhookSecret] = useState('');
   const [webhookApps, setWebhookApps] = useState('');
+  const [guardEntry, setGuardEntry] = useState('');
   const fieldsTouched = useRef(false);
 
   useEffect(() => { applyShadeTokens(document.documentElement, mode); }, [mode]);
@@ -79,6 +112,11 @@ export default function App() {
 
   const load = useCallback(async () => {
     if (mock) return;
+    const bridge = nativeBridge();
+    if (bridge) {
+      try { apply(JSON.parse(bridge.state()) as OwnerState); } catch { /* keep last state */ }
+      return;
+    }
     try {
       const r = await fetch('/owner/api/state', { credentials: 'same-origin' });
       if (r.status === 401) { location.reload(); return; }
@@ -87,9 +125,36 @@ export default function App() {
   }, [mock, apply]);
 
   useEffect(() => { void load(); }, [load]);
+  const completedSent = useRef(false);
+  useEffect(() => {
+    const ph = state?.phone;
+    if (!ph || ph.setup_completed_once || completedSent.current) return;
+    if (ph.post_notifications_granted && ph.accessibility_enabled && ph.notification_listener_enabled
+        && ph.battery_optimization_ignored && ph.funnel_ready) {
+      completedSent.current = true;
+      void act({ action: 'complete_setup' }, 'Setup complete.');
+    }
+  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Native shell: poll bridge state so funnel/setup progress is live.
+  useEffect(() => {
+    if (!nativeBridge()) return;
+    const id = setInterval(() => { void load(); }, 2000);
+    return () => clearInterval(id);
+  }, [load]);
 
   const act = useCallback(async (body: Record<string, unknown>, done: string) => {
-    if (mock || !state) { setNotice(done); return; }
+    if (mock) { setNotice(done); return; }
+    const bridge = nativeBridge();
+    if (bridge) {
+      try {
+        const out = JSON.parse(bridge.action(JSON.stringify(body))) as { ok?: boolean; error?: string };
+        if (!out.ok) { setNotice(`That did not work: ${out.error ?? 'unknown'}`); return; }
+        setNotice(done);
+      } catch { setNotice('That did not work.'); }
+      void load();
+      return;
+    }
+    if (!state) { setNotice(done); return; }
     try {
       const r = await fetch('/owner/api/action', {
         method: 'POST', credentials: 'same-origin',
@@ -101,10 +166,12 @@ export default function App() {
       if (out.state) apply(out.state);
       setNotice(done);
     } catch { setNotice('Could not reach DroidPod. Check the phone is online.'); }
-  }, [mock, state, apply]);
+  }, [mock, state, apply, load]);
 
   const copy = async (key: string, text: string) => {
-    try { await navigator.clipboard.writeText(text); } catch { /* copy by hand */ }
+    const bridge = nativeBridge();
+    if (bridge) bridge.copy(text);
+    else try { await navigator.clipboard.writeText(text); } catch { /* copy by hand */ }
     setCopied(key); setTimeout(() => setCopied(''), 2000);
   };
 
@@ -120,11 +187,58 @@ export default function App() {
     meta: c.created_at ? `Paired ${new Date(c.created_at * 1000).toLocaleString()}` : 'Paired',
   }));
   const touch = () => { fieldsTouched.current = true; };
+  // Exact phone setup flow (MainUi): order, states, skip only when live,
+  // setup shown until completed once, then Home warning/checks take over.
+  const live = phone?.funnel_ready ?? false;
+  const tailnetOnly = (phone?.network_mode ?? 'funnel') === 'tailnet';
+  const openUrl = (url: string) => nativeBridge()
+    ? act({ action: 'open_url', url }, 'Opened.')
+    : window.open(url, '_blank', 'noopener');
+  const tsCheck = (() => {
+    const label = tailnetOnly ? 'Tailscale (Tailnet only)' : 'Tailscale & Funnel';
+    if (live) return { label, ok: true };
+    if (phone?.auth_url) return { label, ok: false, detail: 'Sign in to add this device to your Tailscale tailnet. If sign-in fails (such as an IPv6 address error), check the admin console or reset the Tailscale node in Settings.', actionLabel: 'Open Tailscale Login', onAction: () => openUrl(phone.auth_url!) };
+    if (phone?.setup_error && tailnetOnly) return { label, ok: false, detail: 'Enable MagicDNS and HTTPS certificates in the Tailscale admin console.', actionLabel: 'Open DNS Settings', onAction: () => openUrl('https://login.tailscale.com/admin/dns') };
+    if (phone?.setup_error) return { label, ok: false, detail: phone.setup_error.includes('HTTPS') ? 'HTTPS certificates are off. Enable HTTPS and Funnel in the Tailscale admin console.' : 'Funnel is not enabled for this node yet. Allow it in the Tailscale admin console.', actionLabel: 'Open Funnel Settings', onAction: () => openUrl(phone.funnel_help_url || 'https://login.tailscale.com/admin/dns') };
+    if (phone?.ts_start_error) return { label, ok: false, detail: 'Tailscale could not start. Retry or reset the Tailscale node in Settings.', actionLabel: 'Open Network Settings', onAction: () => setPage('settings') };
+    return { label, ok: false, waiting: true,
+      subDone: phone?.cert_provisioning || mcpUrl ? 'Tailscale connected' : undefined,
+      subProgress: phone?.cert_provisioning
+        ? (phone.cert_error || "Issuing HTTPS certificate via Let's Encrypt…")
+        : mcpUrl ? (tailnetOnly ? 'Starting Tailnet-only HTTPS listener…' : 'Opening Tailscale Funnel…')
+        : 'Connecting to Tailscale…' };
+  })();
+  const checks = [
+    { label: 'Notifications', ok: phone?.post_notifications_granted ?? false, detail: 'Shows the persistent status notification that keeps the server alive.', actionLabel: 'Allow Notifications', onAction: () => act({ action: nativeBridge() ? 'request_notifications' : 'open_app' }, nativeBridge() ? 'Notification permission requested.' : 'DroidPod opened on your phone. Tap Allow Notifications there.') },
+    { label: 'Accessibility service', ok: phone?.accessibility_enabled ?? false, detail: phone?.accessibility_unbound ? 'DroidPod is on in Accessibility settings, but Android has not connected it. If the problem persists, turn DroidPod off and back on there.' : 'Lets connected agents read the screen and perform taps. Turn on DroidPod Accessibility.', actionLabel: 'Open Accessibility Settings', onAction: () => act({ action: 'open_accessibility_settings' }, 'Accessibility settings opened on your phone.') },
+    { label: 'Notification access', ok: phone?.notification_listener_enabled ?? false, detail: phone?.notification_listener_granted ? 'Notification access is on, but Android has not connected DroidPod yet. If this stays, turn DroidPod Notifications off and on again.' : 'Lets agents read incoming notifications and send inline replies. Turn on DroidPod Notifications.', actionLabel: 'Open Notification Access', onAction: () => act({ action: 'open_notification_access' }, 'Notification access settings opened.') },
+    { label: 'Battery optimization', ok: phone?.battery_optimization_ignored ?? false, detail: 'Prevents Android from freezing the server while the device sits idle.', actionLabel: 'Allow Background Use', onAction: () => act({ action: 'request_battery' }, 'Battery exemption requested.') },
+    tsCheck,
+  ];
+  const doneCount = checks.filter(c => c.ok).length;
+  const setup = phone && !phone.setup_completed_once && doneCount < 5 ? {
+    intro: 'Complete these steps once to turn this phone into a standalone MCP server.',
+    canSkip: live,
+    onContinue: () => act({ action: 'complete_setup' }, 'Setup skipped. Finish it anytime in Settings.'),
+    restricted: (phone.sdk ?? 0) >= 33 && ((!phone.accessibility_enabled && !phone.accessibility_unbound) || (!phone.notification_listener_enabled && !phone.notification_listener_granted)) ? {
+      title: 'Allow restricted settings first (Android 13+)',
+      body: 'Android blocks Accessibility and Notification access for sideloaded apps. Open App info → top-right ⋮ menu → Allow restricted settings. If missing, try switching Accessibility on once and return.',
+      actionLabel: 'Open App Info',
+      onAction: () => act({ action: 'open_app_info' }, 'App info opened on your phone.'),
+    } : undefined,
+    tailnetHint: !live && !tailnetOnly ? { text: 'Want private tailnet-only access instead of Public Funnel? Switch mode in Settings →', onClick: () => setPage('settings') } : undefined,
+  } : undefined;
 
   return <PodShell
     name="DroidPod"
     icon={<img src={mode === 'dark' ? podIconDark : podIconLight} alt="" width={28} height={28} style={{ borderRadius: 7, display: 'block' }} />}
-    mode={mode} onToggleMode={() => setMode(mode === 'dark' ? 'light' : 'dark')}
+    mode={mode} onToggleMode={() => {
+      const next = mode === 'dark' ? 'light' : 'dark';
+      setMode(next);
+      // In the app the choice is persisted natively so the native
+      // screen and this shell always agree (the activity recreates).
+      nativeBridge()?.action(JSON.stringify({ action: 'set_theme_mode', mode: next }));
+    }}
     page={page} onPage={setPage} paused={paused} notice={notice || state.phone_error}
     pauseBody={paused ? 'Remote access and webhooks are off until you resume.' : 'Remote access and webhooks are on. Agents can use this phone within granted scopes.'}
     onPauseToggle={() => act({ action: 'set_paused', paused: !paused }, paused ? 'Resumed. Agents can connect again.' : 'Paused. All agent calls are refused.')}
@@ -134,7 +248,7 @@ export default function App() {
     codeCopied={copied === 'code'} onCopyCode={() => phone && copy('code', phone.pairing_code)}
     onNewCode={() => act({ action: 'rotate_pairing_code' }, 'New pairing code ready.')}
     mcpUrl={mcpUrl} urlCopied={copied === 'url'} onCopyUrl={() => copy('url', mcpUrl)}
-    onShareUrl={async () => { try { await navigator.share({ title: 'DroidPod MCP', url: mcpUrl }); } catch { copy('url', mcpUrl); } }}
+    onShareUrl={async () => { const b = nativeBridge(); if (b) { b.share(mcpUrl); return; } try { await navigator.share({ title: 'DroidPod MCP', url: mcpUrl }); } catch { copy('url', mcpUrl); } }}
     clients={clients}
     onRevoke={c => act({ action: 'revoke', client_id: c.id }, `${c.name} revoked.`)}
     onRevokeAll={() => act({ action: 'revoke_all' }, 'All clients revoked. Sign in again to keep managing.')}
@@ -146,7 +260,7 @@ export default function App() {
         ? 'Screenshot permission is on. Nothing is captured until an agent asks, and pausing or revoking access turns this off.'
         : 'This Android version needs your permission before DroidPod can take screenshots for a paired agent. Tap Enable, then confirm in the app on your phone.',
       actionLabel: phone?.screenshot_consent === 'granted' ? 'Enabled' : 'Enable screenshots',
-      onAction: () => act({ action: 'open_app' }, 'DroidPod opened on your phone. Tap Enable screenshots there.'),
+      onAction: () => act({ action: nativeBridge() ? 'enable_screenshots' : 'open_app' }, nativeBridge() ? 'Confirm screenshot permission.' : 'DroidPod opened on your phone. Tap Enable screenshots there.'),
     }}
     network={{
       value: phone?.network_mode ?? 'funnel',
@@ -171,13 +285,8 @@ export default function App() {
         ? 'A signing secret is saved. Leave the field blank to keep it.'
         : webhookUrl ? 'On. New notifications are pushed as they arrive.' : 'Off. Add a URL to push new notifications as they arrive.',
     }}
-    checks={[
-      { label: 'Notifications', ok: phone?.post_notifications_granted ?? false },
-      { label: 'Accessibility service', ok: phone?.accessibility_enabled ?? false, detail: 'Turn on DroidPod Accessibility to read and operate the screen.', actionLabel: 'Open Settings', onAction: () => act({ action: 'open_accessibility_settings' }, 'Accessibility settings opened on your phone.') },
-      { label: 'Notification access', ok: phone?.notification_listener_enabled ?? false },
-      { label: 'Battery optimization', ok: phone?.battery_optimization_ignored ?? false },
-      { label: 'Tailscale & Funnel', ok: phone?.funnel_ready ?? false },
-    ]}
+    checks={checks}
+    setup={setup}
     settingsExtra={<>
       <section aria-label="Script policy" style={{ background: p.Base.Surface[2], borderRadius: 16, padding: 24 }}>
         <h2 style={{ margin: 0, fontSize: 16 }}>Script policy</h2>
@@ -197,6 +306,52 @@ export default function App() {
           </p>
         )}
       </section>
+      <section aria-label="Phone" style={{ background: p.Base.Surface[2], borderRadius: 16, padding: 24 }}>
+        <h2 style={{ margin: 0, fontSize: 16 }}>Phone</h2>
+        <p style={{ color: p.Base.Content[2], fontSize: 14 }}>Update, black screen and diagnostics run on the phone. Same screen here and in the app.</p>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '8px 0' }}>
+          <span style={{ fontSize: 14 }}>Volume Down pause</span>
+          <button type="button" onClick={() => act({ action: 'set_hardware_pause', on: !phone?.hardware_pause }, phone?.hardware_pause ? 'Volume Down pause off.' : 'Volume Down pause on.')}
+            style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: phone?.hardware_pause ? p.Base.Content[1] : p.Base.Surface[1], color: phone?.hardware_pause ? p.Base.Surface[1] : p.Base.Content[1] }}>{phone?.hardware_pause ? 'On' : 'Off'}</button>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => act({ action: nativeBridge() ? 'start_update' : 'open_app' }, 'Update check started on your phone.')}
+            style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Base.Content[1], color: p.Base.Surface[1] }}>Check for update</button>
+          <button type="button" onClick={() => act({ action: nativeBridge() ? 'black_screen' : 'open_app' }, 'Black screen started on your phone.')}
+            style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Base.Surface[1], color: p.Base.Content[1] }}>Black screen</button>
+          <button type="button" onClick={() => act({ action: nativeBridge() ? 'copy_diagnostics' : 'open_app' }, 'Diagnostics copied on your phone.')}
+            style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Base.Surface[1], color: p.Base.Content[1] }}>Copy diagnostics</button>
+          <button type="button" onClick={() => act({ action: nativeBridge() ? 'end_take_control' : 'open_app' }, 'Take control ended.')}
+            style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Base.Surface[1], color: p.Base.Content[1] }}>End take control</button>
+        </div>
+      </section>
+      <section aria-label="Protected apps" style={{ background: p.Base.Surface[2], borderRadius: 16, padding: 24 }}>
+        <h2 style={{ margin: 0, fontSize: 16 }}>Protected apps</h2>
+        <p style={{ color: p.Base.Content[2], fontSize: 14 }}>Apps agents can never see or control. Add a package name or prefix.</p>
+        {(phone?.guard_apps ?? []).map(entry => (
+          <div key={entry} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '8px 0' }}>
+            <span style={{ fontSize: 14 }}>{entry}</span>
+            <button type="button" onClick={() => act({ action: 'set_guard_app', entry, on: false }, `${entry} unprotected.`)}
+              style={{ background: 'none', border: 'none', color: p.Error.Content[1], cursor: 'pointer', fontSize: 14 }}>Remove</button>
+          </div>
+        ))}
+        <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+          <input aria-label="Package name" value={guardEntry} onChange={e => setGuardEntry(e.target.value)} placeholder="com.example.bank"
+            style={{ flex: 1, minWidth: 0, padding: '10px 14px', borderRadius: 999, border: 'none', background: p.Base.Surface[1], color: p.Base.Content[1] }} />
+          <button type="button" onClick={() => { if (guardEntry.trim()) { void act({ action: 'set_guard_app', entry: guardEntry.trim(), on: true }, `${guardEntry.trim()} protected.`); setGuardEntry(''); } }}
+            style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Base.Content[1], color: p.Base.Surface[1] }}>Protect</button>
+        </div>
+      </section>
+      {(state.control.scripts?.length ?? 0) > 0 && (
+        <section aria-label="Saved scripts" style={{ background: p.Base.Surface[2], borderRadius: 16, padding: 24 }}>
+          <h2 style={{ margin: 0, fontSize: 16 }}>Saved scripts</h2>
+          {state.control.scripts!.map(sc => (
+            <p key={sc.name} style={{ color: p.Base.Content[2], fontSize: 14 }}>{sc.name} — {sc.description} ({sc.approved ? 'approved' : 'not approved'}, {sc.enabled ? 'enabled' : 'disabled'})</p>
+          ))}
+          <button type="button" onClick={() => act({ action: nativeBridge() ? 'stop_scripts' : 'open_app' }, 'Running scripts stopped.')}
+            style={{ padding: '10px 14px', borderRadius: 999, border: 'none', cursor: 'pointer', background: p.Error.Surface[1], color: p.Error.Content[1] }}>Stop running scripts</button>
+        </section>
+      )}
       <section aria-label="Reset Tailscale" style={{ background: p.Base.Surface[2], borderRadius: 16, padding: 24 }}>
         <h2 style={{ margin: 0, fontSize: 16 }}>Reset Tailscale node</h2>
         <p style={{ color: p.Base.Content[2], fontSize: 14 }}>Clears node keys and cached certificates, keeps permissions and paired clients, then signs in clean. Use when Tailscale is stuck connecting.</p>

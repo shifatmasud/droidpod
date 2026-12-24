@@ -440,6 +440,37 @@ func classifyStartError(err error) string {
 	return "start_failed"
 }
 
+// upResult is what a successful tsnet.Up attempt hands back.
+type upResult struct{ dnsName string }
+
+// upWithRetry runs attempt until it succeeds, backing off 3s -> 60s
+// between fast failures and reporting each failure's classified code.
+// A fast Up failure (DNS, network, expired key, unwritable state) must
+// not exit the process: exiting kills the local control server and the
+// supervisor respawns us in a crash loop (observed on API 29: control
+// unreachable, listener/cert never ready). Retrying in-process keeps
+// pause/revoke/diagnostics reachable while we recover; the supervisor's
+// own exponential backoff remains as a second layer.
+func upWithRetry(attempt func() (upResult, error), onFail func(code string, delay time.Duration), sleep func(time.Duration)) (upResult, error) {
+	delay := 3 * time.Second
+	for {
+		res, err := attempt()
+		if err == nil {
+			return res, nil
+		}
+		if onFail != nil {
+			onFail(classifyStartError(err), delay)
+		}
+		sleep(delay)
+		if delay < 60*time.Second {
+			delay *= 2
+			if delay > 60*time.Second {
+				delay = 60 * time.Second
+			}
+		}
+	}
+}
+
 // Android can replace the app without calling Service.onDestroy. A quiet
 // child could otherwise keep the control port and the same tsnet identity
 // until its next log write. Only the app keeps stdin open as a lifetime pipe.
@@ -498,27 +529,38 @@ func main() {
 	}
 	go app.serveControl(controlAddr)
 
-	srv := &tsnet.Server{
-		Hostname: hostname,
-		Dir:      stateDir,
-		AuthKey:  os.Getenv("TS_AUTHKEY"),
-		UserLogf: userLogf,
-	}
-	defer srv.Close()
-
 	// Up blocks until the node is logged in. Exiting on a short timeout would
 	// restart the process and replace the login URL every few minutes, while
-	// the user may only get to tap it much later; the long timeout just makes
-	// sure a login URL that has gone stale is eventually reissued.
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
-	st, err := srv.Up(ctx)
-	cancel()
-	if err != nil {
-		code := classifyStartError(err)
+	// the user may only get to tap it much later; the long per-attempt timeout
+	// just makes sure a login URL that has gone stale is eventually reissued.
+	// Fast failures retry in-process (upWithRetry), recreating the tsnet
+	// server per attempt, instead of crash-looping the whole process.
+	var srv *tsnet.Server
+	st, err := upWithRetry(func() (upResult, error) {
+		srv = &tsnet.Server{
+			Hostname: hostname,
+			Dir:      stateDir,
+			AuthKey:  os.Getenv("TS_AUTHKEY"),
+			UserLogf: userLogf,
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
+		defer cancel()
+		status, upErr := srv.Up(ctx)
+		if upErr != nil {
+			_ = srv.Close()
+			srv = nil
+			return upResult{}, upErr
+		}
+		return upResult{dnsName: strings.TrimSuffix(status.Self.DNSName, ".")}, nil
+	}, func(code string, delay time.Duration) {
 		emit("TS_START_ERROR=%s", code)
-		log.Fatalf("tsnet.Up failed (%s)", code)
+		log.Printf("tsnet.Up failed (%s); retrying in %s", code, delay)
+	}, time.Sleep)
+	if err != nil {
+		log.Fatalf("tsnet.Up failed (%s)", classifyStartError(err))
 	}
-	dnsName := strings.TrimSuffix(st.Self.DNSName, ".")
+	defer srv.Close()
+	dnsName := st.dnsName
 	app.publicBase = "https://" + dnsName
 	emit("PUBLIC_BASE=%s", app.publicBase)
 	emit("MCP_URL=%s/mcp", app.publicBase)
