@@ -66,7 +66,22 @@ jobs:
         with:
           packages: "platforms;android-36 build-tools;36.0.0"
 
-      - name: Build APK (debug-signed)
+      # One stable signing key for every APK: a fresh debug key per runner
+      # makes each build refuse to install over the previous one.
+      - name: Decode the stable signing keystore
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/stable.keystore"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/stable.keystore" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build APK (stable-signed)
+        env:
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./android-app/build.sh
 
       # The activity and the services, run on the JVM under Robolectric.
@@ -135,11 +150,28 @@ jobs:
           fi
           echo "$result" | grep -F "built for $TARGET_ABI, but TARGET_ABI=arm64-v8a"
 
-      - name: Build APK (debug-signed)
+      # One stable signing key for every APK: a fresh debug key per runner
+      # makes each build refuse to install over the previous one.
+      - name: Decode the stable signing keystore
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/stable.keystore"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/stable.keystore" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build APK (stable-signed)
+        env:
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./android-app/build.sh
 
       - name: Verify APK ABI and DEFLATE-compressed native library
         run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs android-app/build/droidpod.apk \
+            | grep -F "Signer #1 certificate SHA-256 digest: 0691b1a8f4de3b64078a5c51c4944572ec91778858465708b15d0f0d8985626c"
           "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging android-app/build/droidpod.apk \
             | grep -Fx "native-code: '$TARGET_ABI'"
           python3 -c '
