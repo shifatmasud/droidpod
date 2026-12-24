@@ -1372,7 +1372,7 @@ public final class AgentOverlay {
             float lap = ((now - shownAt) % SHIMMER_PERIOD_MS) / (float) SHIMMER_PERIOD_MS;
             float head = (headOrigin + lap * perimeter) % perimeter;
 
-            drawEdge(canvas, w, h, alpha, head);
+            // No screen border glow (Shifat 2026-12-24): pointer inner glow only.
             boolean labelMoving = drawLabel(canvas, now, alpha);
             boolean cursorMoving = drawCursor(canvas, now, dt, alpha);
 
@@ -1589,81 +1589,39 @@ public final class AgentOverlay {
             float fadeIn = clamp01((now - curShownAt) / (float) CURSOR_FADE_MS);
             float a = masterAlpha * fadeIn * curDim;
 
-            // The click burst, under the pointer. It follows the tip while the contact is
-            // down (a swipe drags it along) and is left behind to spread out on release.
-            boolean bursting = false;
-            if (burstOn) {
-                float r;
-                float ba;
-                if (now < burstRelease) {
-                    burstX = posX;
-                    burstY = posY;
-                    float k = easeOutCubic((now - burstStart) / (float) BURST_GROW_MS);
-                    r = dp(BURST_HOLD_DP) * lerp(0.35f, 1f, k);
-                    ba = BURST_HOLD_ALPHA * clamp01(k * 1.6f);
-                    bursting = true;
-                } else {
-                    float t = (now - burstRelease) / (float) BURST_OUT_MS;
-                    if (t >= 1f) {
-                        burstOn = false;
-                        r = 0f;
-                        ba = 0f;
-                    } else {
-                        // A tap released before the grow finished spreads from where it got to.
-                        float grown = easeOutCubic(Math.min(1f,
-                                (burstRelease - burstStart) / (float) BURST_GROW_MS));
-                        float r0 = dp(BURST_HOLD_DP) * lerp(0.35f, 1f, grown);
-                        r = lerp(r0, burstMax, easeOutCubic(t));
-                        float fade = 1f - t;
-                        ba = BURST_HOLD_ALPHA * Math.max(grown, 0.6f) * fade * fade;
-                        bursting = true;
-                    }
-                }
-                float bAlpha = ba * masterAlpha * fadeIn;
-                if (r > 0.5f && bAlpha > 0.004f) {
-                    int bs = canvas.save();
-                    canvas.translate(burstX - locOnScreen[0], burstY - locOnScreen[1]);
-                    float s = r / burstMax;
-                    canvas.scale(s, s);
-                    burstPaint.setAlpha(Math.round(255f * bAlpha));
-                    canvas.drawCircle(0f, 0f, burstMax, burstPaint);
-                    canvas.restoreToCount(bs);
-                }
-            }
-
+            boolean bursting = burstOn && now < burstRelease + BURST_OUT_MS;
+            if (!bursting) burstOn = false;
             if (a > 0.004f) {
                 int saved = canvas.save();
                 canvas.translate(x, y);
-                if (trailOn && motion == MOTION_DRAG) {
-                    // The stretch covered in the last TRAIL_MS, fading toward its tail.
-                    float len = (float) Math.hypot(mx1 - mx0, my1 - my0)
-                            * Math.min(now - mStart, TRAIL_MS) / mDur;
-                    if (len > 1f) {
-                        int trail = canvas.save();
-                        canvas.rotate(trailAngleDeg);
-                        canvas.scale(len, 1f);
-                        trailPaint.setAlpha(Math.round(255f * a));
-                        canvas.drawRect(-1f, -dp(1.75f), 0f, dp(1.75f), trailPaint);
-                        canvas.restoreToCount(trail);
-                    }
-                }
-                // Blue blurred glow behind pointer (radial gradient, feathered).
-                int gs = canvas.save();
-                float gr = dp(28f) / burstMax;
-                canvas.scale(gr, gr);
-                burstPaint.setAlpha(Math.round(255f * 0.42f * a));
-                canvas.drawCircle(0f, 0f, burstMax, burstPaint);
-                canvas.restoreToCount(gs);
-                // The pointer lights up while it is pressed.
-                cursorFill.setColor(lerpColor(CURSOR_FILL, CURSOR_FILL_PRESSED, contact));
                 canvas.scale(scale, scale);
                 if (a < 0.995f) {
-                    // One layer, so the outline does not show through the fill when dimmed.
                     canvas.saveLayerAlpha(-dp(4f), -dp(4f), cursorExtent, cursorExtent, Math.round(255f * a));
                 }
-                canvas.drawPath(cursorPath, cursorInk);
-                canvas.drawPath(cursorPath, cursorOutline);
+                // Pointer inner glow only: gradient fill + feathered strokes
+                // clipped inside the pointer path. No border, no circle halo,
+                // nothing drawn outside the pointer shape.
+                cursorFill.setShader(new LinearGradient(0f, 0f, dp(CURSOR_SIZE_DP), dp(CURSOR_SIZE_DP),
+                        new int[] {0xFFFFFFFF, 0xFFE6F2FF, 0xFFBBD9FF, 0xFF86BAFA},
+                        new float[] {0f, 0.38f, 0.75f, 1f}, Shader.TileMode.CLAMP));
                 canvas.drawPath(cursorPath, cursorFill);
+                int clipSave = canvas.save();
+                canvas.clipPath(cursorPath);
+                float glow = 0.55f + 0.45f * contact;
+                for (int i = 0; i < 10; i++) {
+                    float t = i / 10f;
+                    cursorOutline.setStrokeWidth(dp(9f * (1f - t) + 1f));
+                    cursorOutline.setColor(withAlpha(i < 5 ? 0xFF6BAEFF : 0xFF9ED0FF,
+                            glow * (0.05f + 0.16f * t)));
+                    canvas.drawPath(cursorPath, cursorOutline);
+                }
+                // Bright core near tip, still clipped inside.
+                cursorInk.setStyle(Paint.Style.FILL);
+                cursorInk.setShader(new RadialGradient(dp(7f), dp(7f), dp(13f),
+                        new int[] {withAlpha(0xFFFFFFFF, 0.85f * glow), withAlpha(0xFF9ED0FF, 0f)},
+                        new float[] {0f, 1f}, Shader.TileMode.CLAMP));
+                canvas.drawPath(cursorPath, cursorInk);
+                canvas.restoreToCount(clipSave);
                 canvas.restoreToCount(saved);
             }
             return motion != MOTION_NONE || pressing || bursting || fadeIn < 1f || dimming;
