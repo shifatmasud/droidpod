@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import PodShell, { type PodClient } from './PodShell';
+import PodShell, { agentSetupPrompt, agentFirstPrompt, agentPromptHint, type PodClient } from './PodShell';
 import Button from './components/core/Button';
 import Input from './components/core/Input';
 import Toggle from './components/core/Toggle';
@@ -262,6 +262,14 @@ export default function App() {
     onNewCode={() => act({ action: 'rotate_pairing_code' }, 'New pairing code ready.')}
     mcpUrl={mcpUrl} urlCopied={copied === 'url'} onCopyUrl={() => copy('url', mcpUrl)}
     onShareUrl={async () => { const b = nativeBridge(); if (b) { b.share(mcpUrl); return; } try { await navigator.share({ title: 'DroidPod MCP', url: mcpUrl }); } catch { copy('url', mcpUrl); } }}
+    agentPrompt={{
+      hint: agentPromptHint(clients.length > 0, (phone?.network_mode ?? 'funnel') === 'tailnet'),
+      label: clients.length > 0 ? 'Copy first prompt' : 'Copy setup prompt',
+      copied: copied === 'prompt',
+      onCopy: () => copy('prompt', clients.length > 0
+        ? agentFirstPrompt({ device: 'my Android phone', pod: 'DroidPod', statusTool: 'phone_status', skill: 'https://raw.githubusercontent.com/shifatmasud/droidpod/main/SKILL.md', demo: 'Calculator' })
+        : agentSetupPrompt({ device: 'my Android phone', pod: 'DroidPod', url: mcpUrl, guide: 'https://raw.githubusercontent.com/shifatmasud/droidpod/main/docs/agent-setup.md', tailnet: (phone?.network_mode ?? 'funnel') === 'tailnet', scopes: 'phone:read phone:control', statusTool: 'phone_status', skill: 'https://raw.githubusercontent.com/shifatmasud/droidpod/main/SKILL.md' })),
+    }}
     clients={clients}
     onRevoke={c => act({ action: 'revoke', client_id: c.id }, `${c.name} revoked.`)}
     onRevokeAll={() => act({ action: 'revoke_all' }, 'All clients revoked. Sign in again to keep managing.')}
@@ -377,10 +385,6 @@ export default function App() {
       <section aria-label="Debug console" style={sectionCard}>
         <h2 style={sectionTitle}>Debug console</h2>
         <p style={sectionBody}>{phone?.last_status || 'Status'} · v{phone?.app_version || state.version || ''} · Service {phone?.service_running ? 'running' : 'stopped'} · RPC {phone?.rpc_listening ? 'listening' : 'off'} · Control {phone?.control_result || 'unknown'}</p>
-        <div style={{ ...actionRow, marginTop: S.L }}>
-          <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="Copy first prompt"
-            onClick={() => copy('prompt', `Connect to DroidPod MCP at ${mcpUrl} and observe my phone.`)} />
-        </div>
         <h3 style={{ ...sectionTitle, fontSize: T.Title.S.fontSize, lineHeight: T.Title.S.lineHeight, margin: `${S.L}px 0 ${S.S}px` }}>Recent activity</h3>
         {(state.activity ?? []).slice(0, 30).map((a, i) => (
           <p key={i} style={{ color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.S.fontSize, lineHeight: T.Body.S.lineHeight, margin: `${S.XS}px 0` }}>
