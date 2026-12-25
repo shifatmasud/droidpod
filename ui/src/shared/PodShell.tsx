@@ -82,7 +82,7 @@ export type PodShellProps = {
   onRevokeAll: () => void;
   guard: PodToggleRow;
   control: PodToggleRow;
-  screenshots: { label: string; body: string; actionLabel: string; onAction: () => void };
+  screenshots: { label: string; body: string; actionLabel: string; onAction: () => void; done?: boolean };
   homeExtra?: React.ReactNode;
   network: {
     value: string;
@@ -122,6 +122,9 @@ export default function PodShell(props: PodShellProps) {
   const { mode, page, paused } = props;
   const [checksChoice, setChecksChoice] = useState<boolean | null>(null);
   const [manualStep, setManualStep] = useState(-1);
+  // Progressive disclosure: advanced detail stays collapsed until asked.
+  const [diagOpen, setDiagOpen] = useState(false);
+  const [webhookMore, setWebhookMore] = useState(() => !!props.webhook.apps);
   const p = getShadePalette(mode);
   const S = shadeTokens.Space, R = shadeTokens.Radius, T = shadeTokens.Type.Readable;
   const card: React.CSSProperties = { background: p.Base.Surface[2], borderRadius: R.XL, padding: S.XL, boxSizing: 'border-box', minWidth: 0, ...getBorder1px(diffusedBorderColor(p.Base.Content[1])) };
@@ -156,10 +159,13 @@ export default function PodShell(props: PodShellProps) {
         <div style={{ fontSize: T.Title.S.fontSize, fontWeight: T.Title.S.fontWeight }}>{props.screenshots.label}</div>
         {body(props.screenshots.body)}
       </div>
-      <div style={{ flex: 'none', alignSelf: 'flex-start' }}><Button variant="primary" size="L" label={props.screenshots.actionLabel} onClick={props.screenshots.onAction} /></div>
+      {!props.screenshots.done && <div style={{ flex: 'none', alignSelf: 'flex-start' }}><Button variant="primary" size="L" label={props.screenshots.actionLabel} onClick={props.screenshots.onAction} /></div>}
     </div>
   );
   const ready = props.checks.filter(c => c.ok).length;
+  const firstTodo = props.checks.findIndex(c => !c.ok);
+  const activeStep = manualStep >= 0 && manualStep < props.checks.length && !props.checks[manualStep].ok ? manualStep : firstTodo;
+  const restrictedVisible = !!props.setup?.restricted && (activeStep === 1 || activeStep === 2);
   // Quiet when ready, expanded when action is needed; tap overrides.
   const checksOpen = checksChoice ?? ready < props.checks.length;
   const setChecksOpen = (v: boolean) => setChecksChoice(v);
@@ -213,21 +219,15 @@ export default function PodShell(props: PodShellProps) {
               <span style={{ color: p.Base.Content[2], fontSize: T.Body.M.fontSize, whiteSpace: 'nowrap' }}>{ready} of {props.checks.length} ready</span>
             </div>
             {body(props.setup.intro)}
-            {props.setup.restricted && (() => {
-              const firstTodo = props.checks.findIndex(c => !c.ok);
-              const activeIdx = manualStep >= 0 && manualStep < props.checks.length && !props.checks[manualStep].ok ? manualStep : firstTodo;
-              return activeIdx === 1 || activeIdx === 2 ? (
+            {restrictedVisible && props.setup.restricted && (
                 <div style={{ marginTop: S.L, background: p.Warning.Surface[1], borderRadius: R.L, padding: S.L, ...getBorder1px(diffusedBorderColor(p.Warning.Content[1], diffusedBorderStrongOpacity)) }}>
                   <div style={{ color: p.Warning.Content[1], fontSize: T.Body.L.fontSize, fontWeight: T.Title.S.fontWeight }}>{props.setup.restricted.title}</div>
                   {body(props.setup.restricted.body)}
-                  <div style={{ marginTop: S.L }}><Button variant="secondary" size="L" label={props.setup.restricted.actionLabel} onClick={props.setup.restricted.onAction} /></div>
-                </div>) : null;
-            })()}
+                  <div style={{ marginTop: S.L }}><Button variant="primary" size="L" label={props.setup.restricted.actionLabel} onClick={props.setup.restricted.onAction} /></div>
+                </div>)}
             <div style={{ display: 'grid', gap: S.L, marginTop: S.L }}>
               {props.checks.map((c, i) => {
-                const firstTodo = props.checks.findIndex(x => !x.ok);
-                const activeIdx = manualStep >= 0 && manualStep < props.checks.length && !props.checks[manualStep].ok ? manualStep : firstTodo;
-                const active = i === activeIdx;
+                const active = i === activeStep;
                 return c.ok ? (
                   <div key={c.label} style={{ display: 'flex', alignItems: 'center', gap: S.M, padding: `0 ${S.L}px` }}>
                     <span aria-hidden="true" style={{ flex: 'none', width: S.XL + S.XS, height: S.XL + S.XS, borderRadius: R.Full, background: p.Success.Content[1], color: p.Base.Surface[1], display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -250,7 +250,7 @@ export default function PodShell(props: PodShellProps) {
                     {active && c.subDone && <div style={{ marginLeft: S['3XL'], marginTop: S.S, color: p.Success.Content[1], fontSize: T.Body.M.fontSize }}>✓ {c.subDone}</div>}
                     {active && c.subProgress && <div style={{ marginLeft: S['3XL'], marginTop: S.S, color: p.Base.Content[2], fontSize: T.Body.M.fontSize }}>{c.subProgress}</div>}
                     {active && c.actionLabel && c.onAction && <div style={{ margin: `${S.L}px 0 0 ${S['3XL']}px` }}>
-                      <Button variant="primary" size="L" label={c.actionLabel} onClick={c.onAction} />
+                      <Button variant={restrictedVisible ? 'secondary' : 'primary'} size="L" label={c.actionLabel} onClick={c.onAction} />
                     </div>}
                   </div>
                 );
@@ -352,12 +352,17 @@ export default function PodShell(props: PodShellProps) {
             </div>
             {props.diagnostics && <>
               {divider}
-              {fieldLabel('Diagnostics', 0)}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L }}>
+                {fieldLabel('Diagnostics', 0)}
+                {textLink(diagOpen ? 'Hide' : 'Show', () => setDiagOpen(!diagOpen))}
+              </div>
+              {diagOpen && <>
               <pre aria-label="Diagnostics log" style={{ margin: 0, padding: S.L, borderRadius: R.L, background: p.Base.Surface[1], color: p.Base.Content[2], fontFamily: shadeFonts.Data, fontSize: T.Body.S.fontSize, lineHeight: T.Body.M.lineHeight, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: S['13XL'] + S['3XL'], overflow: 'auto', ...getBorder1px(diffusedBorderColor(p.Base.Content[1])) }}>{props.diagnostics.text}</pre>
               <div style={{ display: 'flex', gap: S.M, flexWrap: 'wrap', marginTop: S.M }}>
-                <Button variant="primary" size="M" label={props.diagnostics.copied ? 'Copied' : 'Copy diagnostics'} onClick={props.diagnostics.onCopy} />
+                <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label={props.diagnostics.copied ? 'Copied' : 'Copy diagnostics'} onClick={props.diagnostics.onCopy} />
                 <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label={props.diagnostics.checkLabel} onClick={props.diagnostics.onCheck} />
               </div>
+              </>}
             </>}
           </section>
 
@@ -396,14 +401,17 @@ export default function PodShell(props: PodShellProps) {
             {body(props.webhook.body)}
             {fieldLabel('Webhook URL')}
             <Input style={{ boxSizing: 'border-box' }} ariaLabel="Webhook URL" value={props.webhook.url} placeholder="https://example.com/hook" onChange={e => props.webhook.onUrl(e.target.value)} />
+            <div style={{ marginTop: S.L }}>{textLink(webhookMore ? 'Hide options' : 'More options', () => setWebhookMore(!webhookMore))}</div>
+            {webhookMore && <>
             {fieldLabel('Signing secret (optional)')}
             <Input style={{ boxSizing: 'border-box' }} ariaLabel="Signing secret" type="password" value={props.webhook.secret} placeholder="Signs each delivery with HMAC-SHA256" onChange={e => props.webhook.onSecret(e.target.value)} />
             {fieldLabel('Apps filter (optional)')}
             <Input style={{ boxSizing: 'border-box' }} ariaLabel="Apps filter" value={props.webhook.apps} placeholder="com.whatsapp, com.kakao.talk" onChange={e => props.webhook.onApps(e.target.value)} />
             <div style={{ marginTop: S.XS }}>{body('Leave blank to send every app allowed by Sensitive App Guard.')}</div>
+            </>}
             <div style={{ display: 'flex', gap: S.M, marginTop: S.L }}>
               <div style={{ flex: 1 }}><Button variant="primary" size="L" style={{ width: '100%' }} label="Save" onClick={props.webhook.onSave} /></div>
-              <div style={{ flex: 1 }}><Button variant="outline" size="L" style={{ width: '100%' }} label="Send Test" onClick={props.webhook.onTest} /></div>
+              {props.webhook.status === 'On' && <div style={{ flex: 1 }}><Button variant="outline" size="L" style={{ width: '100%' }} label="Send Test" onClick={props.webhook.onTest} /></div>}
             </div>
             <div style={{ marginTop: S.S }}>{body(props.webhook.note)}</div>
           </section>

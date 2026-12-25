@@ -60,6 +60,7 @@ export default function App() {
   const [webhookApps, setWebhookApps] = useState('');
   const [guardEntry, setGuardEntry] = useState('');
   const [sentryDsn, setSentryDsn] = useState('');
+  const [activityOpen, setActivityOpen] = useState(false);
   const fieldsTouched = useRef(false);
 
   useEffect(() => { applyShadeTokens(document.documentElement, mode); }, [mode]);
@@ -218,6 +219,7 @@ export default function App() {
         ? 'Screenshot permission is on. Nothing is captured until an agent asks, and pausing or revoking access turns this off.'
         : 'This Android version needs your permission before DroidPod can take screenshots for a paired agent. Tap Enable, then confirm in the app on your phone.',
       actionLabel: phone?.screenshot_consent === 'granted' ? 'Enabled' : 'Enable screenshots',
+      done: phone?.screenshot_consent === 'granted',
       onAction: () => act({ action: nativeBridge() ? 'enable_screenshots' : 'open_app' }, ''),
     }}
     network={{
@@ -322,7 +324,13 @@ export default function App() {
       <section aria-label="Debug console" style={sectionCard}>
         <h2 style={sectionTitle}>Debug console</h2>
         <p style={sectionBody}>{phone?.last_status || 'Status'} · v{phone?.app_version || state.version || ''} · Service {phone?.service_running ? 'running' : 'stopped'} · RPC {phone?.rpc_listening ? 'listening' : 'off'} · Control {phone?.control_result || 'unknown'}</p>
-        <h3 style={{ ...sectionTitle, fontSize: T.Title.S.fontSize, lineHeight: T.Title.S.lineHeight, margin: `${S.L}px 0 ${S.S}px` }}>Recent activity</h3>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L, margin: `${S.L}px 0 ${S.S}px` }}>
+          <h3 style={{ ...sectionTitle, fontSize: T.Title.S.fontSize, lineHeight: T.Title.S.lineHeight, margin: 0 }}>Recent activity</h3>
+          <Button variant="tertiary" size="S" label={activityOpen ? 'Hide' : 'Show'} customColor={p.Focus.Content[1]}
+            style={{ height: 'auto', padding: `${S.S}px ${S.XS}px`, margin: `-${S.S}px 0`, color: p.Focus.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
+            onClick={() => setActivityOpen(!activityOpen)} />
+        </div>
+        {activityOpen && <>
         {(state.activity ?? []).slice(0, 30).map((a, i) => (
           <p key={i} style={{ color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.S.fontSize, lineHeight: T.Body.S.lineHeight, margin: `${S.XS}px 0` }}>
             {a.last_at ? new Date(a.last_at).toLocaleString() : ''} · {a.kind}{a.tool ? ` ${a.tool}` : ''}{a.client_name ? ` · ${a.client_name}` : ''}{a.result ? ` · ${a.result}` : ''}{a.error_code ? ` · ${a.error_code}` : ''}{(a.count ?? 1) > 1 ? ` ×${a.count}` : ''}
@@ -333,6 +341,7 @@ export default function App() {
           <Button variant="destructive" size="M" label="Clear activity"
             onClick={() => { if (confirm('Clear recent activity?')) void act({ action: 'clear_activity' }, 'Activity cleared.'); }} />
         </div>
+        </>}
         <div style={{ ...splitRow, paddingTop: S.L }}>
           <span style={rowLabel}>Automatic update checks{phone?.update_latest ? ` · ${phone.update_latest} available` : ''}</span>
           <Toggle ariaLabel="Automatic update checks" isOn={phone?.update_checks ?? false}
@@ -347,6 +356,7 @@ export default function App() {
           <Toggle ariaLabel="Send crash reports" isOn={phone?.sentry_enabled ?? false}
             onToggle={() => act({ action: 'save_sentry', on: !phone?.sentry_enabled, dsn: sentryDsn }, phone?.sentry_enabled ? 'Crash reports off.' : 'Crash reports on.')} />
         </div>
+        {(phone?.sentry_enabled || phone?.sentry_dsn_set) ? <>
         <div style={{ margin: `${S.L}px 0 ${S.S}px`, color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Label.L.fontSize, fontWeight: T.Label.L.fontWeight }}>Sentry DSN</div>
         <Input style={{ boxSizing: 'border-box' }} ariaLabel="Sentry DSN" type="password" value={sentryDsn}
           placeholder={phone?.sentry_dsn_set ? 'Saved — leave blank to keep it' : 'https://…@o….ingest.sentry.io/…'}
@@ -359,6 +369,7 @@ export default function App() {
               onClick={() => { setSentryDsn(''); void act({ action: 'save_sentry', on: false, dsn: '', clear_dsn: true }, 'Sentry DSN removed. Crash reports off.'); }} />
           )}
         </div>
+        </> : <p style={{ ...sectionBody, margin: `${S.L}px 0 0` }}>Turn it on to add your Sentry DSN.</p>}
       </section>
       <section aria-label="Reset Tailscale" style={sectionCard}>
         <h2 style={sectionTitle}>Reset Tailscale node</h2>
