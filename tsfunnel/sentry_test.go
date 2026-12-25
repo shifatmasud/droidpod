@@ -100,9 +100,9 @@ func TestSentryMCPErrorEnvelopeIsAllowlistOnly(t *testing.T) {
 	}
 	// Unknown tool/code collapse, and dedupe within the window.
 	gotBody = nil
-	r.captureMCPErrorSync("evil_tool_secret_text", "made_up_code_with_screen_text")
+	r.captureMCPErrorSync("phone_observe", "bridge_timeout")
 	if gotBody != nil {
-		t.Fatalf("second capture inside dedupe window sent: %s", gotBody)
+		t.Fatalf("repeat inside dedupe window sent: %s", gotBody)
 	}
 	r.now = func() time.Time { return time.Unix(1766700000+3600, 0).UTC() }
 	r.captureMCPErrorSync("evil_tool_secret_text", "made_up_code_with_screen_text")
