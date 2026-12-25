@@ -87,7 +87,9 @@ func TestDeviceFlow(t *testing.T) {
 		t.Fatal("manual entry missing")
 	}
 	page := verifyDevice(t, s, form, false, 200)
-	if strings.Contains(page, poll.Get("device_code")) || !strings.Contains(page, form.Get("user_code")) || !strings.Contains(page, scopeRead) || strings.Contains(page, scopeControl) {
+	// No scope named defaults to full read+write (same as /oauth/authorize),
+	// pre-selected on consent so the owner can narrow to read-only.
+	if strings.Contains(page, poll.Get("device_code")) || !strings.Contains(page, form.Get("user_code")) || !strings.Contains(page, `value="`+scopeFull+`" checked`) || !strings.Contains(page, `value="`+scopeRead+`"`) {
 		t.Fatal("incorrect consent page")
 	}
 	clock.t = clock.t.Add(deviceInterval)
@@ -107,12 +109,12 @@ func TestDeviceFlow(t *testing.T) {
 	deviceError(t, s, poll, "invalid_grant")
 	poll.Set("client_id", c.ClientID)
 	status, out := exchange(t, s, poll)
-	if status != 200 || out["scope"] != scopeRead || mcpStatus(t, s, out["access_token"].(string)) != 200 {
+	if status != 200 || out["scope"] != scopeFull || mcpStatus(t, s, out["access_token"].(string)) != 200 {
 		t.Fatal("device token failed")
 	}
 	deviceError(t, s, poll, "expired_token")
 	status, out = exchange(t, s, url.Values{"grant_type": {"refresh_token"}, "client_id": {c.ClientID}, "refresh_token": {out["refresh_token"].(string)}})
-	if status != 200 || out["scope"] != scopeRead {
+	if status != 200 || out["scope"] != scopeFull {
 		t.Fatal("refresh failed")
 	}
 	a.revokeAll()

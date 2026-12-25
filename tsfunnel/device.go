@@ -51,17 +51,18 @@ func (a *App) handleDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, secret, sent := clientCredentials(r, form)
-	scope := scopeRead
+	// Same default as /oauth/authorize (normalizeScope): no scope named
+	// means full read+write, shown pre-selected on the consent page where
+	// the owner can narrow to read-only. Explicit phone:read stays read-only.
 	for _, s := range strings.Fields(form.Get("scope")) {
 		switch s {
-		case scopeRead:
-		case scopeControl:
-			scope = scopeFull
+		case scopeRead, scopeControl:
 		default:
 			oauthError(w, 400, "invalid_scope", "")
 			return
 		}
 	}
+	scope := normalizeScope(form.Get("scope"))
 	a.mu.Lock()
 	if a.isPaused() {
 		a.mu.Unlock()
