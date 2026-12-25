@@ -211,7 +211,7 @@ func TestDeviceFlowDownscoping(t *testing.T) {
 	// Full request shows scope choice without initial autofocus and lets the owner narrow to read-only.
 	poll, form := deviceRequest(t, s, url.Values{"client_id": {c.ClientID}, "scope": {scopeFull}}, 200)
 	page := verifyDevice(t, s, form, false, 200)
-	if !strings.Contains(page, `name="grant_scope"`) || !strings.Contains(page, `value="`+scopeFull+`" checked`) || strings.Contains(page, "autofocus") {
+	if !strings.Contains(page, `name="grant_scope"`) || !strings.Contains(page, `value="`+scopeRead+`" checked`) || strings.Contains(page, "autofocus") {
 		t.Fatalf("device full consent page missing scope selector or has initial autofocus:\n%s", page)
 	}
 	// Duplicate or unknown grant_scope and duplicate deny fail closed with 400.

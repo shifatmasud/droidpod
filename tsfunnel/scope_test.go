@@ -12,14 +12,14 @@ import (
 
 func TestNormalizeScope(t *testing.T) {
 	cases := map[string]string{
-		"":                             scopeFull,
+		"":                             scopeRead,
 		"phone:read phone:control":     scopeFull,
 		"phone:control":                scopeFull,
 		"phone:control phone:read":     scopeFull,
 		"phone:read":                   scopeRead,
 		"  phone:read  ":               scopeRead,
 		"phone:read offline_access":    scopeRead,
-		"openid profile":               scopeFull,
+		"openid profile":               scopeRead,
 		"phone:read <b>phone:root</b>": scopeRead,
 	}
 	for raw, want := range cases {
@@ -30,9 +30,14 @@ func TestNormalizeScope(t *testing.T) {
 	if scopeAllowsControl(scopeRead) {
 		t.Error("a read-only scope allows control")
 	}
-	for _, stored := range []string{"", scopeFull, scopeControl, "something-else"} {
+	for _, stored := range []string{scopeFull, scopeControl} {
 		if !scopeAllowsControl(stored) {
-			t.Errorf("stored scope %q lost control; only an explicit read-only grant may", stored)
+			t.Errorf("stored scope %q lost control", stored)
+		}
+	}
+	for _, stored := range []string{"", "something-else"} {
+		if scopeAllowsControl(stored) {
+			t.Errorf("stored scope %q allows control; no-scope must default read-only", stored)
 		}
 	}
 }
@@ -129,6 +134,9 @@ func TestScopeIsGrantedShownAndKept(t *testing.T) {
 	issue := func(scope string) (access, refresh, granted string) {
 		t.Helper()
 		form := authorizeForm(clientID, testCode)
+		if strings.Contains(scope, scopeControl) {
+			form.Set("grant_scope", scopeFull) // owner actively approves control
+		}
 		if scope == "" {
 			form.Del("scope")
 		} else {
@@ -198,7 +206,7 @@ func TestScopeIsGrantedShownAndKept(t *testing.T) {
 	// No scope at all, and the scope every current client sends, both keep
 	// full access. The bridge is not running in this test, so a call that is
 	// let through fails later, with another code.
-	for _, scope := range []string{"", "phone:read phone:control"} {
+	for _, scope := range []string{"phone:read phone:control"} {
 		access, _, granted := issue(scope)
 		if granted != scopeFull {
 			t.Errorf("scope %q granted %q, want %q", scope, granted, scopeFull)
@@ -247,7 +255,7 @@ func TestResolveGrantedScope(t *testing.T) {
 		req, chosen, want string
 		ok                bool
 	}{
-		{scopeFull, "", scopeFull, true},
+		{scopeFull, "", scopeRead, true},
 		{scopeFull, scopeFull, scopeFull, true},
 		{scopeFull, scopeRead, scopeRead, true},
 		{scopeFull, "  " + scopeRead + "  ", scopeRead, true},

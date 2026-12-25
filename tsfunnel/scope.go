@@ -14,8 +14,8 @@ const (
 
 // normalizeScope turns a requested scope into what DroidPod will grant and
 // show on the consent page. Values it does not know are dropped. A request
-// that names neither scope gets full access, which is what a client that
-// sends no scope has always been given.
+// that names neither scope defaults to read-only: control is only ever
+// granted when explicitly requested and actively approved by the owner.
 func normalizeScope(raw string) string {
 	read, control := false, false
 	for _, s := range strings.Fields(raw) {
@@ -26,9 +26,10 @@ func normalizeScope(raw string) string {
 			control = true
 		}
 	}
-	if control || !read {
+	if control {
 		return scopeFull
 	}
+	_ = read
 	return scopeRead
 }
 
@@ -41,15 +42,16 @@ func scopeAllowsControl(stored string) bool {
 }
 
 // resolveGrantedScope returns the scope to grant for a request whose
-// normalized scope is requested, given an optional owner choice from the
-// consent form. The owner may narrow a full request to read-only
-// (RFC 6749 §3.3), can never widen a read-only request, and any unrecognized
-// non-empty choice is rejected rather than falling back to full access.
+// normalized scope is requested, given the owner's choice from the consent
+// form. The owner may narrow a full request to read-only (RFC 6749 §3.3),
+// can never widen a read-only request, and any unrecognized non-empty choice
+// is rejected. No choice defaults to read-only: control always needs an
+// active owner pick on the consent page.
 func resolveGrantedScope(requested, chosen string) (string, bool) {
 	req := normalizeScope(requested)
 	chosen = strings.TrimSpace(chosen)
 	if chosen == "" {
-		return req, true
+		return scopeRead, true
 	}
 	switch chosen {
 	case scopeRead:

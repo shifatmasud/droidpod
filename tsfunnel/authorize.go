@@ -414,10 +414,10 @@ func renderConsent(w http.ResponseWriter, status int, cat *catalog, d consentDat
 			}
 		}
 		if scopeAllowsControl(d.Scope) {
-			fullChecked, readChecked := " checked", ""
-			if d.ReadOnly {
-				fullChecked, readChecked = "", " checked"
-			}
+			// Safe default: read-only is pre-selected; the owner must
+			// actively pick full control to grant it.
+			fullChecked, readChecked := "", " checked"
+			_ = d.ReadOnly
 			b.WriteString(`<fieldset class="scopes"><legend>` + esc(cat.T("scope_choose_label")) + `</legend>`)
 			b.WriteString(`<label class="opt"><input type="radio" name="grant_scope" value="` + scopeFull + `"` + fullChecked + `><span><span class="opt-t">` + esc(cat.T("scope_full_title")) + `<code>` + scopeFull + `</code></span><span class="opt-d">` + esc(cat.T("scope_full_desc")) + `</span></span></label>`)
 			b.WriteString(`<label class="opt"><input type="radio" name="grant_scope" value="` + scopeRead + `"` + readChecked + `><span><span class="opt-t">` + esc(cat.T("scope_read_title")) + `<code>` + scopeRead + `</code></span><span class="opt-d">` + esc(cat.T("scope_read_desc")) + `</span></span></label>`)
