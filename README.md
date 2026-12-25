@@ -225,7 +225,7 @@ Translations of the Android app UI, OAuth consent pages, and website are also we
 
 Please report vulnerabilities through a private GitHub security advisory, as described in [SECURITY.md](SECURITY.md).
 
-MCP Registry: `io.github.HyunSeob/droidpod`
+MCP Registry: `io.github.shifatmasud/droidpod`
 
 [![HyunSeob/droidpod MCP server](https://glama.ai/mcp/servers/HyunSeob/droidpod/badges/score.svg)](https://glama.ai/mcp/servers/HyunSeob/droidpod)
 

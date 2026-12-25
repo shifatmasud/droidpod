@@ -83,6 +83,11 @@ public class DiagnosticsTest {
         try (FakeTsfunnel server = new FakeTsfunnel().status(STATUS)) {
             ControlClient.syncControl(ctx);
         }
+        // A background poll queued before the disconnect may still land after
+        // it and mark the sample current again. Let it finish first, then
+        // read the last observation it left, so the failed sync below is the
+        // one that decides the report.
+        TestApp.settle();
         long last = BridgeState.get().controlOkAt;
         assertTrue(last > 1000);
         ControlClient.syncControl(ctx);

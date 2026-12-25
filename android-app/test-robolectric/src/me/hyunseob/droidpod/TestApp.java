@@ -163,24 +163,45 @@ final class TestApp {
      * it cannot end; then this waits only until the request has arrived.
      */
     static void settle() {
-        shadowOf(Looper.getMainLooper()).idle();
         FakeTsfunnel fake = FakeTsfunnel.current;
         if (fake != null && fake.holding()) {
+            shadowOf(Looper.getMainLooper()).idle();
             fake.awaitHeld();
-        } else {
-            try {
-                for (Thread t : Thread.getAllStackTraces().keySet()) {
-                    for (String name : ACTIVITY_THREADS) {
-                        if (!t.getName().equals(name)) continue;
-                        t.join(20_000);
-                        if (t.isAlive()) throw new AssertionError(name + " did not finish");
-                    }
-                }
-            } catch (InterruptedException e) {
-                throw new RuntimeException(e);
-            }
+            shadowOf(Looper.getMainLooper()).idle();
+            drainPools();
+            shadowOf(Looper.getMainLooper()).idle();
+            return;
+        }
+        // Idling the main thread can queue pool work (the activity's refresh
+        // tick polls control), and pool work can post back to the main thread.
+        // One pass of each therefore leaves the last queued poll running into
+        // the next test, where it can still reach that test's fake tsfunnel
+        // and flip state after the test's own sync. Repeat until a whole
+        // round queues nothing new, and end on a drain, not an idle.
+        for (int round = 0; round < 3; round++) {
+            shadowOf(Looper.getMainLooper()).idle();
+            joinActivityThreads();
+            drainPools();
         }
         shadowOf(Looper.getMainLooper()).idle();
+        drainPools();
+    }
+
+    private static void joinActivityThreads() {
+        try {
+            for (Thread t : Thread.getAllStackTraces().keySet()) {
+                for (String name : ACTIVITY_THREADS) {
+                    if (!t.getName().equals(name)) continue;
+                    t.join(20_000);
+                    if (t.isAlive()) throw new AssertionError(name + " did not finish");
+                }
+            }
+        } catch (InterruptedException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static void drainPools() {
         for (String pool : new String[] {"controlPool", "webhookPool", "updatePool"}) {
             Class<?> owner = pool.equals("controlPool") ? ControlClient.class
                     : pool.equals("webhookPool") ? Webhooks.class : Updater.class;
@@ -191,7 +212,6 @@ final class TestApp {
                 throw new RuntimeException("the app's " + pool + " did not finish", e);
             }
         }
-        shadowOf(Looper.getMainLooper()).idle();
     }
 
     /** A BridgeService that Android has not started: its methods can be called, nothing runs in the background. */
