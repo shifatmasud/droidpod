@@ -54,6 +54,9 @@ final class ControlClient {
                 String dsn = Prefs.sentryDsn(app);
                 String key = enabled + "|" + dsn.hashCode();
                 if (key.equals(lastSentryPush)) return;
+                // Off with no DSN is already tsfunnel's state (env launch
+                // config): nothing to push until the owner changes it.
+                if (!enabled && dsn.isEmpty() && lastSentryPush.isEmpty()) return;
                 control("POST", "/control/sentry",
                         new JSONObject().put("enabled", enabled).put("dsn", dsn));
                 lastSentryPush = key;
