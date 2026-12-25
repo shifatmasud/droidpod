@@ -1,12 +1,12 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-const shell=readFileSync('src/PodShell.tsx','utf8');
+const shell=readFileSync('src/shared/PodShell.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8')+shell;
-const stateLayer=readFileSync('src/components/core/sub-components/StateLayer.tsx','utf8');
-const hoverRows=readFileSync('src/components/core/HoverPillRows.tsx','utf8');
-const button=readFileSync('src/components/core/Button.tsx','utf8');
-const segmented=readFileSync('src/components/core/SegmentedTab.tsx','utf8');
-const theme=readFileSync('src/theme.ts','utf8');
+const stateLayer=readFileSync('src/shared/components/core/sub-components/StateLayer.tsx','utf8');
+const hoverRows=readFileSync('src/shared/components/core/HoverPillRows.tsx','utf8');
+const button=readFileSync('src/shared/components/core/Button.tsx','utf8');
+const segmented=readFileSync('src/shared/components/core/SegmentedTab.tsx','utf8');
+const theme=readFileSync('src/shared/theme.ts','utf8');
 const spacing=[...shell.matchAll(/(?:margin|padding|gap|width|height|fontSize|letterSpacing)(?:Left|Right|Top|Bottom)?\s*:\s*(\d+)/g)].map(m=>+m[1]);
 const checks={
   'exact Button/Toggle/SegmentedTab/Input': ["components/core/Button","components/core/Toggle","components/core/SegmentedTab","components/core/Input"].every(s=>shell.includes(s)),
@@ -27,6 +27,7 @@ const checks={
   'every hover surface reuses shared 300ms transition, no fast springs': [hoverRows,button,segmented].every(s=>s.includes('STATE_LAYER_GROW_TRANSITION')) && hoverRows.includes('STATE_LAYER_SHRINK_TRANSITION') && !button.includes('stiffness: 400') && !segmented.includes('stiffness: 400') && segmented.includes("theme.time['Time.3x']"),
   'pod standard locked: 24 card padding, 24 card gap, Phosphor icons': shell.includes('padding: S.XL') && shell.includes('gap: S.XL') && theme.includes('XL: 24') && shell.includes("from '@phosphor-icons/react'") && ['Sun','Moon','Check','Circle'].every(s=>shell.includes(s)),
   'crash reports card reuses familiar patterns, off by default copy': ['Crash reports (Sentry)','Off by default','Send crash reports','Sentry DSN','save_sentry','sentry_dsn_set','never screen text, typed text, clipboard, files or tokens'].every(s=>app.includes(s)) && app.indexOf('Crash reports (Sentry)') < app.indexOf('Reset Tailscale node'),
+  '100% shared surface: shared imports no platform, App is adapter+wiring only': !shell.includes('platform/') && !theme.includes('platform/') && app.includes("from './platform/adapter'") && app.includes("from './shared/PodShell'") && !app.includes('DroidPodNative') && !app.includes('/owner/api/'),
   'global hover CSS 300ms token, Framer owns transform': shell.includes('var(--shade-time-3x) ease-out') && !shell.includes('transform var(--shade-time-3x)'),
 };
 let fail=0; for(const [k,v] of Object.entries(checks)){console.log(v?'ok':'FAIL',k); if(!v)fail++}

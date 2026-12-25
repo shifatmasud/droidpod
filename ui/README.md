@@ -13,4 +13,6 @@ Wired (fork): tsfunnel serves this React app at /owner (embedded from tsfunnel/o
 
 Landing: fork only via Muse browser GitHub; zip must be adapted onto current fork main (local tree is older), CI + armeabi APK prerelease, uninstall official first + re-pair (debug signature).
 
-Design-system lint: `npm run lint:ds` (CI `ui` job) fails on hardcoded colors, spacing, plain CSS borders (except `none` resets; use `getBorder1px`/`getBorder1pxEdge`/`getOutline2px`), literal fonts, and raw `<button>`/`<input>` outside `src/components/core/**`. Raw values live only in `src/theme.ts` (+ its `theme-shim.ts` adapter); pages/shells reuse Button/Input/Toggle/SegmentedTab and `shadeTokens`.
+Design-system lint: `npm run lint:ds` (CI `ui` job) fails on hardcoded colors, spacing, plain CSS borders (except `none` resets; use `getBorder1px`/`getBorder1pxEdge`/`getOutline2px`), literal fonts, and raw `<button>`/`<input>` outside `src/shared/components/core/**`. Raw values live only in `src/shared/theme.ts` (+ its `theme-shim.ts` adapter); pages/shells reuse Button/Input/Toggle/SegmentedTab and `shadeTokens`.
+
+Shared package: `src/shared/` is 100% of the visual surface (tokens/components/copy/states), copied byte-for-byte by WinPod/BrowserPod. Pod-specific code is only `src/platform/adapter.ts` (transport/native) + `src/App.tsx` wiring. See `../docs/pod-ui-standard.md`.

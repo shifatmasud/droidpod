@@ -14,7 +14,7 @@
  *                  fontSize/borderRadius/letterSpacing/inset/etc.
  *                  Use shadeTokens.Space/Radius/Type/Height (theme.ts)
  *                  or the theme-shim equivalents in core components.
- *   4. raw controls <button>/<input> outside src/components/core/**
+ *   4. raw controls <button>/<input> outside src/shared/components/core/**
  *                  (the reusable Shade-DS primitives define them once;
  *                  pages/shells must reuse Button/Input/Toggle/
  *                  SegmentedTab). <select>/<textarea> anywhere: add a
@@ -22,7 +22,7 @@
  *   5. fonts       literal fontFamily values (use shadeFonts tokens).
  *
  * Token files (the only place raw values may live):
- *   src/theme.ts, src/components/core/sub-components/theme-shim.ts
+ *   src/shared/theme.ts, src/shared/components/core/sub-components/theme-shim.ts
  * index.html may carry a meta theme-color hex only when that exact
  * value exists in theme.ts (pre-JS browser chrome).
  *
@@ -35,8 +35,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const TOKEN_FILES = new Set([
-  'src/theme.ts',
-  'src/components/core/sub-components/theme-shim.ts',
+  'src/shared/theme.ts',
+  'src/shared/components/core/sub-components/theme-shim.ts',
 ]);
 const NAMED_COLORS = [
   'white', 'black', 'red', 'blue', 'green', 'yellow', 'purple',
@@ -89,7 +89,7 @@ export function lintSource(rawSrc, relPath, tokenHexes = new Set()) {
   if (TOKEN_FILES.has(relPath)) return violations;
   const src = stripComments(rawSrc);
   const lines = src.split('\n');
-  const isCore = relPath.startsWith('src/components/core/');
+  const isCore = relPath.startsWith('src/shared/components/core/');
   const isHtml = relPath.endsWith('.html');
   const push = (line, rule, text) =>
     violations.push({ file: relPath, line, rule, text: text.trim().slice(0, 160) });
@@ -186,7 +186,7 @@ function selfTest() {
 if (process.argv.includes('--self-test')) {
   selfTest();
 } else {
-  const themeSrc = readFileSync(join(root, 'src/theme.ts'), 'utf8');
+  const themeSrc = readFileSync(join(root, 'src/shared/theme.ts'), 'utf8');
   const tokenHexes = new Set(
     [...themeSrc.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0].toLowerCase()));
   const files = [...collect(join(root, 'src')), join(root, 'index.html')];
@@ -198,7 +198,7 @@ if (process.argv.includes('--self-test')) {
   if (all.length) {
     console.error(`Shade-DS lint: ${all.length} violation(s)\n`);
     for (const v of all) console.error(`${v.file}:${v.line} [${v.rule}] ${v.text}`);
-    console.error('\nFix by reusing Shade-DS tokens/components (src/theme.ts, src/components/core/*).');
+    console.error('\nFix by reusing Shade-DS tokens/components (src/shared/theme.ts, src/shared/components/core/*).');
     process.exit(1);
   }
   console.log(`Shade-DS lint ok: 0 violations in ${files.length} UI files`);

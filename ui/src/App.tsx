@@ -1,16 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import PodShell, { agentSetupPrompt, agentFirstPrompt, agentPromptHint, type PodClient } from './PodShell';
-import Button from './components/core/Button';
-import Input from './components/core/Input';
-import Toggle from './components/core/Toggle';
+import PodShell, { agentSetupPrompt, agentFirstPrompt, agentPromptHint, type PodClient } from './shared/PodShell';
+import Button from './shared/components/core/Button';
+import Input from './shared/components/core/Input';
+import Toggle from './shared/components/core/Toggle';
+import { createDroidPodAdapter } from './platform/adapter';
 import podIconDark from './assets/pod-icon-dark.png';
 import podIconLight from './assets/pod-icon-light.png';
-import { applyShadeTokens, diffusedBorderColor, getBorder1px, getShadePalette, shadeFonts, shadeTokens, type ShadeResolvedTheme } from './theme';
+import { applyShadeTokens, diffusedBorderColor, getBorder1px, getShadePalette, shadeFonts, shadeTokens, type ShadeResolvedTheme } from './shared/theme';
 
-/* DroidPod owner web UI, served by tsfunnel at /owner.
-   State: GET /owner/api/state (owner session). Actions: POST
-   /owner/api/action with the session CSRF token. ?mock=1 renders sample
-   data for screenshots/design only; real use never mocks. */
+/* DroidPod owner UI: shared visual surface (src/shared) + platform
+   adapter transport (src/platform) + this wiring (which checks and
+   extras DroidPod passes to PodShell). ?mock=1 renders sample data
+   for screenshots/design only; real use never mocks. */
 
 type Phone = {
   paused: boolean; pairing_code: string; mcp_url: string; funnel_ready: boolean;
@@ -59,34 +60,19 @@ const MOCK: OwnerState = {
 
 const fmtCode = (c: string) => c.replace(/(\d{3})(\d{3})/, '$1 $2');
 
-/* Hybrid native shell: inside the Android app the exact same owner UI
-   runs in a WebView; window.DroidPodNative is the privileged bridge
-   (state + actions) provided by MainActivity. On the web it is absent
-   and the /owner HTTP API is used. One UI, two transports. */
-type NativeBridge = {
-  state: () => string;
-  action: (json: string) => string;
-  copy: (text: string) => void;
-  share: (text: string) => void;
-};
-const nativeBridge = (): NativeBridge | undefined =>
-  (window as unknown as { DroidPodNative?: NativeBridge }).DroidPodNative;
-const nativeTheme = (): ShadeResolvedTheme | undefined => {
-  try {
-    const b = nativeBridge();
-    if (!b) return undefined;
-    const t = (JSON.parse(b.state()) as { theme_mode?: string }).theme_mode;
-    return t === 'light' || t === 'dark' ? t : undefined;
-  } catch { return undefined; }
-};
-
+/* Platform adapter only: transport/native bridge live in
+   platform/adapter.ts; everything visual is src/shared. */
 export default function App() {
+  const csrfRef = useRef<string | undefined>(undefined);
+  const adapterRef = useRef(createDroidPodAdapter<OwnerState>(() => csrfRef.current));
+  const adapter = adapterRef.current;
+  const nativeBridge = () => adapter.isNative() ? true : undefined;
   const params = new URLSearchParams(location.search);
   const mock = params.get('mock') === '1';
   const [mode, setMode] = useState<ShadeResolvedTheme>(
     params.get('theme') === 'light' ? 'light'
     : params.get('theme') === 'dark' ? 'dark'
-    : nativeTheme()
+    : adapter.initialTheme()
     ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   const [page, setPage] = useState(params.get('page') === 'settings' ? 'settings' : 'home');
   const mockState: OwnerState = params.get('setup') === '1'
@@ -118,17 +104,11 @@ export default function App() {
 
   const load = useCallback(async () => {
     if (mock) return;
-    const bridge = nativeBridge();
-    if (bridge) {
-      try { apply(JSON.parse(bridge.state()) as OwnerState); } catch { /* keep last state */ }
-      return;
-    }
     try {
-      const r = await fetch('/owner/api/state', { credentials: 'same-origin' });
-      if (r.status === 401) { location.reload(); return; }
-      apply(await r.json());
+      const s = await adapter.loadState();
+      if (s) apply(s);
     } catch { setNotice('Could not reach DroidPod. Check the phone is online.'); }
-  }, [mock, apply]);
+  }, [mock, apply]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { void load(); }, [load]);
   const completedSent = useRef(false);
@@ -150,34 +130,20 @@ export default function App() {
 
   const act = useCallback(async (body: Record<string, unknown>, done: string) => {
     if (mock) { setNotice(done); return; }
-    const bridge = nativeBridge();
-    if (bridge) {
-      try {
-        const out = JSON.parse(bridge.action(JSON.stringify(body))) as { ok?: boolean; error?: string };
-        if (!out.ok) { setNotice(`That did not work: ${out.error ?? 'unknown'}`); return; }
-        setNotice(done);
-      } catch { setNotice('That did not work.'); }
-      void load();
-      return;
-    }
-    if (!state) { setNotice(done); return; }
+    csrfRef.current = state?.csrf;
     try {
-      const r = await fetch('/owner/api/action', {
-        method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF': state.csrf },
-        body: JSON.stringify(body),
-      });
-      const out = await r.json().catch(() => ({}));
-      if (!r.ok) { setNotice(out.error ? `That did not work: ${out.error}` : 'That did not work.'); return; }
-      if (out.state) apply(out.state);
-      setNotice(done);
+      const out = await adapter.act(body);
+      if (out.error) { setNotice(`That did not work: ${out.error}`); }
+      else {
+        setNotice(done);
+        if (out.state) { apply(out.state); return; }
+      }
     } catch { setNotice('Could not reach DroidPod. Check the phone is online.'); }
-  }, [mock, state, apply, load]);
+    void load();
+  }, [mock, state, apply, load]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const copy = async (key: string, text: string) => {
-    const bridge = nativeBridge();
-    if (bridge) bridge.copy(text);
-    else try { await navigator.clipboard.writeText(text); } catch { /* copy by hand */ }
+    await adapter.copy(text);
     setCopied(key); setTimeout(() => setCopied(''), 2000);
   };
 
@@ -251,7 +217,7 @@ export default function App() {
       setMode(next);
       // In the app the choice is persisted natively so the native
       // screen and this shell always agree (the activity recreates).
-      nativeBridge()?.action(JSON.stringify({ action: 'set_theme_mode', mode: next }));
+      adapter.setThemeMode(next);
     }}
     page={page} onPage={setPage} paused={paused} notice={notice || state.phone_error}
     pauseBody={paused ? 'Remote access and webhooks are off until you resume.' : 'Remote access and webhooks are on. Agents can use this phone within granted scopes.'}
@@ -262,7 +228,7 @@ export default function App() {
     codeCopied={copied === 'code'} onCopyCode={() => phone && copy('code', phone.pairing_code)}
     onNewCode={() => act({ action: 'rotate_pairing_code' }, 'New pairing code ready.')}
     mcpUrl={mcpUrl} urlCopied={copied === 'url'} onCopyUrl={() => copy('url', mcpUrl)}
-    onShareUrl={async () => { const b = nativeBridge(); if (b) { b.share(mcpUrl); return; } try { await navigator.share({ title: 'DroidPod MCP', url: mcpUrl }); } catch { copy('url', mcpUrl); } }}
+    onShareUrl={() => adapter.share('DroidPod MCP', mcpUrl)}
     agentPrompt={{
       hint: agentPromptHint(clients.length > 0, (phone?.network_mode ?? 'funnel') === 'tailnet'),
       label: clients.length > 0 ? 'Copy first prompt' : 'Copy setup prompt',

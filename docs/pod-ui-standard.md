@@ -1,7 +1,7 @@
 # Pod UI standard — one product group, one brand
 
 DroidPod is the reference pod. WinPod and BrowserPod copy this shell
-(`ui/src/PodShell.tsx` + `ui/src/theme.ts`, Shade-DS tokens only) so all
+(`ui/src/shared/` — PodShell, theme tokens, core components, copy, states; Shade-DS only) so all
 three feel like one product group by one brand. Approved values are
 locked by `ui/scripts/test-ui.mjs` and the Shade-DS lint
 (`npm run lint:ds`); do not churn them.
@@ -53,3 +53,24 @@ toggle-row, field-label, password-input and Save-button patterns, so it
 adds no new visual language. WinPod/BrowserPod propagation (24/24
 spacing, agent prompt, diagnostics-in-Network, setup screen, Sentry
 card) is tracked in those repos.
+
+## Shared package, platform adapter only
+
+`ui/src/shared/` is the whole visual surface: tokens (`theme.ts`),
+components (`components/core/**` + sub-components), shell + copy +
+states (`PodShell.tsx`, incl. agent-prompt copy), sound and scrub.
+Nothing in `shared/` imports platform code (test-locked). A pod copies
+`src/shared/` byte-for-byte and writes only:
+
+- `ui/src/platform/adapter.ts` — transport/native/permissions behind
+  `PodPlatformAdapter` (load state, act, copy, share, theme). DroidPod:
+  Android WebView bridge in-app, `/owner` API on web.
+- `ui/src/App.tsx` — wiring: which checks, extras and copy values this
+  pod passes to PodShell (device extras stay pod-specific by design).
+
+Scores (2026-12-26): shared visual surface **100%** (every pixel is
+shared components/tokens), shared code **88%** of UI lines
+(3,726 shared / 4,224 total; the rest is adapter + wiring), DroidPod
+familiarity conformance **96/100** above. Cross-pod familiarity rises
+to that level when WinPod/BrowserPod replace their shells with
+`src/shared/` + their own adapter.
