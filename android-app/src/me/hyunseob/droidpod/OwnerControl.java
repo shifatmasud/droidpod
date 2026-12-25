@@ -250,9 +250,24 @@ final class OwnerControl {
         String component = new ComponentName(ctx, PhoneAccessibilityService.class).flattenToString();
         String brand = (Build.BRAND + " " + Build.MANUFACTURER).toLowerCase(java.util.Locale.ROOT);
         // Samsung One UI: land on Installed services, not Accessibility home.
-        if (brand.contains("samsung")
-                && tryOpenOnPhone(ctx, accessibilityIntent(ctx, "com.samsung.accessibility.installed_service"))) {
-            return;
+        // The fragment_args_key alone only highlights a preference, and One UI
+        // ignores that key, so it opened Accessibility home (seen on Galaxy
+        // M02s, Android 10). Samsung exports a dedicated activity for the
+        // installed-services list; try it first, then the highlight route.
+        if (brand.contains("samsung")) {
+            Intent installed = new Intent(Intent.ACTION_MAIN);
+            installed.setComponent(new ComponentName("com.android.settings",
+                    "com.android.settings.Settings$AccessibilityInstalledServiceActivity"));
+            installed.putExtra(Intent.EXTRA_COMPONENT_NAME, component);
+            Bundle args = new Bundle();
+            args.putString(":settings:fragment_args_key", component);
+            installed.putExtra(":settings:show_fragment_args", args);
+            installed.putExtra(":settings:fragment_args_key", component);
+            if (tryOpenOnPhone(ctx, installed)) return;
+            if (tryOpenOnPhone(ctx,
+                    accessibilityIntent(ctx, "com.samsung.accessibility.installed_service"))) {
+                return;
+            }
         }
         // Android 12+: DroidPod's own accessibility detail page when allowed.
         if (Build.VERSION.SDK_INT >= 31) {
