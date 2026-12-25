@@ -10,8 +10,7 @@ import { applyShadeTokens, diffusedBorderColor, getBorder1px, getShadePalette, s
 
 /* DroidPod owner UI: shared visual surface (src/shared) + platform
    adapter transport (src/platform) + this wiring (which checks and
-   extras DroidPod passes to PodShell). ?mock=1 renders sample data
-   for screenshots/design only; real use never mocks. */
+   extras DroidPod passes to PodShell). Real state only: no mock/demo mode. */
 
 type Phone = {
   paused: boolean; pairing_code: string; mcp_url: string; funnel_ready: boolean;
@@ -36,28 +35,6 @@ type Control = {
 type Activity = { kind: string; tool?: string; client_name?: string; result?: string; error_code?: string; detail?: string; first_at?: number; last_at?: number; count?: number };
 type OwnerState = { activity?: Activity[]; csrf: string; mcp_url: string; control: Control; phone?: Phone; phone_error?: string; version?: string; theme_mode?: string };
 
-const MOCK: OwnerState = {
-  csrf: 'mock', mcp_url: 'https://droidpod.your-tailnet.ts.net/mcp', version: '0.13.0',
-  control: {
-    paused: false, script_policy: 'saved_only', effective_script_policy: 'saved_only',
-    pairing: { failures: 0, locked_for_ms: 0 }, webhook: {},
-    clients: [
-      { client_id: 'muse-1', client_name: 'Muse', created_at: 1765600000 },
-      { client_id: 'upsy', client_name: 'Upsy', created_at: 1766000000 },
-    ],
-  },
-  phone: {
-    paused: false, pairing_code: '482913', mcp_url: 'https://droidpod.your-tailnet.ts.net/mcp',
-    funnel_ready: true, network_mode: 'funnel', hostname: 'droidpod',
-    sensitive_guard: true, show_overlay: true, keep_screen_on: true,
-    webhook_url: '', webhook_secret_set: false, webhook_packages: '',
-    accessibility_enabled: true, notification_listener_enabled: true,
-    battery_optimization_ignored: true, post_notifications_granted: true,
-    screenshot_consent: 'not_granted', model: 'SM-M025F', android: '10', sdk: 29, setup_completed_once: true, diagnostics: 'DroidPod 0.13.1 · Android API 29\nUTC · 2026-12-24 10:00:00\nLocal · Public Funnel · Paused No · Service Yes · RPC Yes\nAccessibility · configured Yes · connected Yes\nListener ready Yes · certificate No', app_version: '0.13.1', service_running: true, rpc_listening: true, control_result: 'ok', last_status: 'Live', update_checks: true,
-  },
-  activity: [{ kind: 'call', tool: 'phone_observe', client_name: 'Muse', result: 'ok', last_at: 1766550000000, count: 3 }, { kind: 'paired', client_name: 'Upsy', result: 'ok', last_at: 1766540000000 }],
-};
-
 const fmtCode = (c: string) => c.replace(/(\d{3})(\d{3})/, '$1 $2');
 
 /* Platform adapter only: transport/native bridge live in
@@ -68,22 +45,16 @@ export default function App() {
   const adapter = adapterRef.current;
   const nativeBridge = () => adapter.isNative() ? true : undefined;
   const params = new URLSearchParams(location.search);
-  const mock = params.get('mock') === '1';
   const [mode, setMode] = useState<ShadeResolvedTheme>(
     params.get('theme') === 'light' ? 'light'
     : params.get('theme') === 'dark' ? 'dark'
     : adapter.initialTheme()
     ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   const [page, setPage] = useState(params.get('page') === 'settings' ? 'settings' : 'home');
-  const mockState: OwnerState = params.get('setup') === '1'
-    ? { ...MOCK, phone: { ...MOCK.phone!, setup_completed_once: false, sdk: 34, funnel_ready: false,
-        post_notifications_granted: true, accessibility_enabled: false,
-        notification_listener_enabled: false, battery_optimization_ignored: false } }
-    : MOCK;
-  const [state, setState] = useState<OwnerState | null>(mock ? mockState : null);
+  const [state, setState] = useState<OwnerState | null>(null);
   const [notice, setNotice] = useState('');
   const [copied, setCopied] = useState('');
-  const [hostname, setHostname] = useState(mock ? MOCK.phone!.hostname : '');
+  const [hostname, setHostname] = useState('');
   const [webhookUrl, setWebhookUrl] = useState('');
   const [webhookSecret, setWebhookSecret] = useState('');
   const [webhookApps, setWebhookApps] = useState('');
@@ -103,12 +74,11 @@ export default function App() {
   }, []);
 
   const load = useCallback(async () => {
-    if (mock) return;
     try {
       const s = await adapter.loadState();
       if (s) apply(s);
     } catch { setNotice('Could not reach DroidPod. Check the phone is online.'); }
-  }, [mock, apply]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [apply]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { void load(); }, [load]);
   const completedSent = useRef(false);
@@ -129,7 +99,6 @@ export default function App() {
   }, [load]);
 
   const act = useCallback(async (body: Record<string, unknown>, done: string) => {
-    if (mock) { setNotice(done); return; }
     csrfRef.current = state?.csrf;
     try {
       const out = await adapter.act(body);
@@ -140,7 +109,7 @@ export default function App() {
       }
     } catch { setNotice('Could not reach DroidPod. Check the phone is online.'); }
     void load();
-  }, [mock, state, apply, load]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [state, apply, load]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const copy = async (key: string, text: string) => {
     await adapter.copy(text);
