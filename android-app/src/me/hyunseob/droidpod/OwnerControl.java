@@ -81,6 +81,8 @@ final class OwnerControl {
         out.put("update_latest", st.updateLatest);
         out.put("update_phase", st.updatePhase);
         out.put("update_checks", Prefs.updateChecksEnabled(ctx));
+        out.put("sentry_enabled", Prefs.sentryEnabled(ctx));
+        out.put("sentry_dsn_set", !Prefs.sentryDsn(ctx).isEmpty());
         out.put("activity_last_at", st.activityLastAt);
         out.put("activity_last_client", st.activityLastClient);
         out.put("model", Build.MODEL);
@@ -197,6 +199,16 @@ final class OwnerControl {
             case "set_update_checks":
                 Prefs.setUpdateChecks(ctx, p.optBoolean("on"));
                 break;
+            case "save_sentry": {
+                String dsn = p.optString("dsn").trim();
+                if (!dsn.isEmpty() && !SentryScrub.looksLikeDsn(dsn)) {
+                    throw BridgeException.guarded("invalid_sentry_dsn",
+                            "That Sentry DSN cannot be used.");
+                }
+                Prefs.saveSentry(ctx, p.optBoolean("on"), dsn, p.optBoolean("clear_dsn"));
+                ControlClient.pushSentry(ctx);
+                break;
+            }
             case "reset_tailscale":
                 out.put("reset_started", BridgeService.resetTailscaleNode(ctx));
                 break;

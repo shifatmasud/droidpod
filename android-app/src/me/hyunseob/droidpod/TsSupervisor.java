@@ -115,6 +115,12 @@ final class TsSupervisor {
                     synchronized (networkPushLock) {
                         lastPushedNetworkKey = netSnap.key();
                     }
+                    // Sentry: owner opt-in + own DSN, off by default.
+                    if (Prefs.sentryEnabled(svc)) env.put("DROIDPOD_SENTRY_OPT_IN", "1");
+                    else env.remove("DROIDPOD_SENTRY_OPT_IN");
+                    String sentryDsn = Prefs.sentryDsn(svc);
+                    if (!sentryDsn.isEmpty()) env.put("SENTRY_DSN", sentryDsn);
+                    else env.remove("SENTRY_DSN");
                     if (authKey != null && !authKey.isEmpty()) {
                         env.put("TS_AUTHKEY", authKey);
                     }

@@ -18,6 +18,7 @@ public final class Tests {
         FileRulesTest.run();
         TsBackoffTest.run();
         ShadeThemeTest.run();
+        SentryScrubTest.run();
         System.out.println(Check.checks + " checks, " + Check.failures + " failed");
         if (Check.failures > 0) System.exit(1);
     }

@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -146,6 +147,9 @@ type App struct {
 	net            *networkManager
 	watchdog       atomic.Pointer[tsWatchdog]
 	transport      atomic.Pointer[transportStats]
+	// sentry is opt-in crash/MCP-error reporting (sentry.go); off unless
+	// the owner saved a DSN and turned it on.
+	sentry *sentryReporter
 	funnelMode     bool
 	checkingFunnel atomic.Bool
 }
@@ -275,6 +279,7 @@ func newApp(stateDir, localRPCURL, localSecret string) *App {
 	a.webhooks = newWebhookSender(func() bool { return a.isPaused() || a.take.blocked() })
 	a.webhooks.take = &a.take
 	a.lease = newScreenLease(func() time.Time { return a.now() })
+	a.sentry = newSentryReporter()
 	a.net = newNetworkManager(func() time.Time { return a.now() })
 	a.loadState()
 	if a.state.TakeBlocked || os.Getenv("DROIDPOD_TAKE_BLOCKED") == "1" {
@@ -335,6 +340,15 @@ func (a *App) authenticateBearer(r *http.Request) (rpcCaller, bool) {
 }
 
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	defer func() {
+		if rec := recover(); rec != nil {
+			// Crash report is allowlist-only (own function names); the
+			// panic value and request never leave the phone.
+			go a.sentry.captureCrash(string(debug.Stack()))
+			log.Printf("[HTTP] recovered panic")
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "internal_error"})
+		}
+	}()
 	if r.URL.Path == "/take" || strings.HasPrefix(r.URL.Path, "/take/") {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -520,6 +534,13 @@ func main() {
 	epoch, _ := strconv.ParseInt(os.Getenv("DROIDPOD_PAUSE_EPOCH"), 10, 64)
 	app.pauseEpoch.Store(epoch)
 	app.setPaused(os.Getenv("DROIDPOD_PAUSED") == "1")
+	// Sentry: DSN from the owner's config/env, opt-in separate and off
+	// by default. A bad DSN only disables reporting; never log it.
+	if dsn := os.Getenv("SENTRY_DSN"); dsn != "" {
+		if err := app.sentry.configure(os.Getenv("DROIDPOD_SENTRY_OPT_IN") == "1", dsn); err != nil {
+			log.Printf("[Sentry] disabled: %v", err)
+		}
+	}
 
 	// Started before the tailnet login, which can block for hours: the app
 	// must be able to pause and revoke whatever state this process is in.

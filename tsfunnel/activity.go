@@ -138,7 +138,7 @@ var activityCodes = func() map[string]bool {
 		"script_disabled", "script_not_approved", "script_not_found", "script_policy_blocked",
 		"script_save_failed", "set_text_failed", "stale_input", "stale_node", "stale_screenshot", "storage_error", "storage_permission_required", "unknown_action", "unknown_selection", "unknown_tool",
 		"unsupported", "update_agents_off", "update_cancelled", "update_check_failed", "update_not_official",
-		"invalid_hostname", "invalid_webhook_url", "unknown_owner_action", "webhook_off", "update_permission_missing", "update_running", "wait_timeout", "wake_failed", activityOtherCode,
+		"invalid_hostname", "invalid_sentry_dsn", "invalid_webhook_url", "unknown_owner_action", "webhook_off", "update_permission_missing", "update_running", "wait_timeout", "wake_failed", activityOtherCode,
 	} {
 		m[c] = true
 	}
@@ -685,6 +685,11 @@ func (a *App) startCall(ctx context.Context, name string, args map[string]any) (
 			e.Detail = optString(args, "action")
 		}
 		a.activity.add(e)
+		// Opt-in Sentry: server-side MCP failures only, allowlisted
+		// tool + code, nothing from the call itself (sentry.go).
+		if e.Result != activityOK && sentryReportableCodes[e.ErrorCode] {
+			a.sentry.captureMCPError(e.Tool, e.ErrorCode)
+		}
 	}
 }
 

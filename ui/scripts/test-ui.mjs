@@ -25,6 +25,8 @@ const checks={
   'StateLayer ease-out grow / ease-in shrink, exactly Time 3x (300ms)': theme.includes('"3x": 300') && (stateLayer.match(/shadeTokens\.Time\["3x"\] \/ 1000/g)||[]).length===2 && stateLayer.includes("ease: 'easeOut'") && stateLayer.includes("ease: 'easeIn'"),
   'one free StateLayer per container, reused not retriggered': stateLayer.includes('prev.length') && !stateLayer.includes('[...prev,') && hoverRows.includes('hover-state-layer-${generation}') && !/spring/.test(hoverRows),
   'every hover surface reuses shared 300ms transition, no fast springs': [hoverRows,button,segmented].every(s=>s.includes('STATE_LAYER_GROW_TRANSITION')) && hoverRows.includes('STATE_LAYER_SHRINK_TRANSITION') && !button.includes('stiffness: 400') && !segmented.includes('stiffness: 400') && segmented.includes("theme.time['Time.3x']"),
+  'pod standard locked: 24 card padding, 24 card gap, Phosphor icons': shell.includes('padding: S.XL') && shell.includes('gap: S.XL') && theme.includes('XL: 24') && shell.includes("from '@phosphor-icons/react'") && ['Sun','Moon','Check','Circle'].every(s=>shell.includes(s)),
+  'crash reports card reuses familiar patterns, off by default copy': ['Crash reports (Sentry)','Off by default','Send crash reports','Sentry DSN','save_sentry','sentry_dsn_set','never screen text, typed text, clipboard, files or tokens'].every(s=>app.includes(s)) && app.indexOf('Crash reports (Sentry)') < app.indexOf('Reset Tailscale node'),
   'global hover CSS 300ms token, Framer owns transform': shell.includes('var(--shade-time-3x) ease-out') && !shell.includes('transform var(--shade-time-3x)'),
 };
 let fail=0; for(const [k,v] of Object.entries(checks)){console.log(v?'ok':'FAIL',k); if(!v)fail++}

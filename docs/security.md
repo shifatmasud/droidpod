@@ -200,6 +200,8 @@ DroidPod can replace itself with a newer release, started by you in the app or b
 - **TLS ends on the phone.** Tailscale's Funnel servers relay the encrypted stream and do not hold the
   certificate key. No DroidPod server exists; nothing is sent to the author.
   New versions are looked up on GitHub (see [updates](#updates)).
+- **Crash reports are off by default.** If you turn them on, only crash and MCP error codes go to
+  your own Sentry project — never screen, typed or clipboard text. See [Crash reports](sentry.md).
 - **A webhook sends notification content off the phone,** to the URL you configured and nowhere else. It is
   off until you enter a URL. See [Notification webhook](webhook.md) for exactly what is sent.
 - **Tokens** live in the app's private storage, as SHA-256 hashes: the state file holds nothing that can be

@@ -12,6 +12,7 @@ public final class DroidPodApplication extends Application {
         // Run before any service, even when Android starts us without an activity.
         initializeGuard(getSharedPreferences(Prefs.PREFS, MODE_PRIVATE));
         Diagnostics.appStarted(this);
+        SentryReporter.install(this);
     }
 
     static void initializeGuard(SharedPreferences prefs) {

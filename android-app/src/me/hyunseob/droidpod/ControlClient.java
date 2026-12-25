@@ -40,12 +40,37 @@ final class ControlClient {
         });
     }
 
+    private static volatile String lastSentryPush = "";
+    private static volatile long lastSentryChild = -1;
+
+    /** Pushes the owner's Sentry opt-in + DSN to tsfunnel over the sealed
+     *  link, so a Settings change counts without a restart. The DSN is
+     *  config for the owner's own project; it is never logged. */
+    static void pushSentry(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        controlPool.execute(() -> {
+            try {
+                boolean enabled = Prefs.sentryEnabled(app);
+                String dsn = Prefs.sentryDsn(app);
+                String key = enabled + "|" + dsn.hashCode();
+                if (key.equals(lastSentryPush)) return;
+                control("POST", "/control/sentry",
+                        new JSONObject().put("enabled", enabled).put("dsn", dsn));
+                lastSentryPush = key;
+            } catch (Exception ignored) {
+                // tsfunnel may be restarting; syncControl retries on poll.
+            }
+        });
+    }
+
     /** Reads tsfunnel's state and makes its pause flag match the preference. */
     static synchronized void syncControl(Context ctx) {
         BridgeState before = BridgeState.get();
         long started = before.childStartedAt;
         try {
             JSONObject st = control("GET", "/control/status", null);
+            if (started != lastSentryChild) { lastSentryChild = started; lastSentryPush = ""; }
+            pushSentry(ctx);
             InputPauseGuard state = InputPauseGuard.capture(ctx);
             // A pause and resume between polls still invalidates existing scripts.
             if (st.optBoolean("paused", false) != state.pausedAtArrival

@@ -199,6 +199,7 @@ and capture restrictions still apply. Closing the tab keeps agents blocked.
 | [Setup and troubleshooting](docs/setup.md) | Permissions, Tailscale policy, client setup, Device Flow and updates |
 | [MCP tools](docs/tools.md) | All 27 tools, selectors, list reading, scripts, screen trees, action results and safety checks |
 | [Notification webhook](docs/webhook.md) | App filters, payloads and signature verification |
+| [Crash reports](docs/sentry.md) | Opt-in Sentry reporting to your own project, off by default |
 | [Security and privacy](docs/security.md) | OAuth scopes, pairing, token lifetime and data protection |
 | [Development](docs/development.md) | Architecture, tests, APK builds, signing and releases |
 | [Agent setup guide](docs/agent-setup.md) | Walk a user through pairing and verify the connection |

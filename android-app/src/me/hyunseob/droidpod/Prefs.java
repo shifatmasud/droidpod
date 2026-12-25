@@ -60,6 +60,10 @@ final class Prefs {
     static final String KEY_UPDATE_NOTIFIED = "update_notified";
     /** The version that handed an update to Android's installer, so the next start can say that it worked. */
     static final String KEY_UPDATE_FROM = "update_from";
+    /** Opt-in Sentry crash/MCP-error reporting, off by default. Owner config only. */
+    static final String KEY_SENTRY_ENABLED = "sentry_enabled";
+    /** The owner's own Sentry DSN. Empty means reporting cannot run. Never logged. */
+    static final String KEY_SENTRY_DSN = "sentry_dsn";
     private static volatile Pattern pairingCodePattern;
     /** The saved webhook URL and signing secret, blanked out of DroidPod's own screen like the code. */
     private static volatile String[] webhookRedactions = new String[0];
@@ -128,6 +132,8 @@ final class Prefs {
         for (String secret : webhookRedactions) {
             if (s.contains(secret)) s = s.replace(secret, "[hidden]");
         }
+        String dsn = sentryRedaction;
+        if (!dsn.isEmpty() && s.contains(dsn)) s = s.replace(dsn, "[hidden]");
         return redactPairingCode(s);
     }
 
@@ -225,6 +231,36 @@ final class Prefs {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_AGENT_UPDATES, enabled).commit();
         Log.i(TAG, "agent_updates=" + enabled);
         if (!enabled) Updater.cancelAgentUpdate(null);
+    }
+
+    static boolean sentryEnabled(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_SENTRY_ENABLED, false);
+    }
+
+    static String sentryDsn(Context ctx) {
+        String dsn = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_SENTRY_DSN, "");
+        rememberSentryForRedaction(dsn);
+        return dsn;
+    }
+
+    /** Only the owner screen calls this. An empty DSN keeps the saved one
+     *  unless clearDsn is explicit, like the webhook secret. */
+    static void saveSentry(Context ctx, boolean enabled, String dsn, boolean clearDsn) {
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String next = clearDsn ? "" : (dsn == null || dsn.trim().isEmpty()
+                ? sp.getString(KEY_SENTRY_DSN, "") : dsn.trim());
+        sp.edit().putBoolean(KEY_SENTRY_ENABLED, enabled)
+                .putString(KEY_SENTRY_DSN, next).apply();
+        rememberSentryForRedaction(next);
+        Log.i(TAG, "sentry_enabled=" + enabled + " dsn_set=" + !next.isEmpty());
+    }
+
+    private static volatile String sentryRedaction = "";
+
+    private static void rememberSentryForRedaction(String dsn) {
+        sentryRedaction = dsn != null && dsn.length() >= 4 ? dsn : "";
     }
 
     public static String webhookUrl(Context ctx) {

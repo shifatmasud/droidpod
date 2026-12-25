@@ -336,6 +336,27 @@ func (a *App) controlHandler() http.Handler {
 		}
 		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "paused": a.isPaused()})
 	})
+	mux.HandleFunc("/control/sentry", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeControlJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method_not_allowed"})
+			return
+		}
+		var body struct {
+			Enabled *bool  `json:"enabled"`
+			DSN     string `json:"dsn"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil || body.Enabled == nil {
+			writeControlJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "enabled (boolean) is required"})
+			return
+		}
+		// Owner opt-in only, over the sealed link. The DSN is config,
+		// never logged and never echoed back.
+		if err := a.sentry.configure(*body.Enabled, body.DSN); err != nil {
+			writeControlJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid_sentry_dsn"})
+			return
+		}
+		writeControlJSON(w, http.StatusOK, map[string]any{"ok": true, "sentry_enabled": a.sentry.enabled()})
+	})
 	mux.HandleFunc("/control/pairing_unlock", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			writeControlJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method_not_allowed"})

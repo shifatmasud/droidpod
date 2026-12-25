@@ -137,6 +137,8 @@ type ownerActionBody struct {
 	URL          string `json:"url"`
 	Secret       string `json:"secret"`
 	ClearSecret  bool   `json:"clear_secret"`
+	DSN          string `json:"dsn"`
+	ClearDSN     bool   `json:"clear_dsn"`
 	Packages     string `json:"packages"`
 	ClientID     string `json:"client_id"`
 	ScriptPolicy string `json:"script_policy"`
@@ -151,6 +153,7 @@ var phoneOwnerActions = map[string]bool{
 	"open_accessibility_settings": true, "open_app": true, "reset_tailscale": true,
 	"complete_setup": true, "check_funnel": true, "set_update_checks": true, "open_notification_access": true, "request_battery": true,
 	"open_app_info": true, "open_url": true, "set_guard_app": true, "set_hardware_pause": true,
+	"save_sentry": true,
 }
 
 func (a *App) handleOwnerAction(w http.ResponseWriter, r *http.Request, session string) {
@@ -233,6 +236,8 @@ func (a *App) runOwnerAction(r *http.Request, body ownerActionBody) (map[string]
 		params["secret"] = body.Secret
 		params["clear_secret"] = body.ClearSecret
 		params["packages"] = body.Packages
+		params["dsn"] = body.DSN
+		params["clear_dsn"] = body.ClearDSN
 		raw, err := a.callPhoneRPC(r.Context(), "owner_action", params)
 		if err != nil {
 			return nil, http.StatusBadGateway, err

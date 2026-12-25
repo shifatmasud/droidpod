@@ -23,7 +23,7 @@ type Phone = {
   setup_completed_once?: boolean; accessibility_unbound?: boolean;
   notification_listener_granted?: boolean; auth_url?: string; setup_error?: string;
   funnel_help_url?: string; ts_start_error?: string; cert_provisioning?: boolean;
-  cert_error?: string; guard_apps?: string[]; hardware_pause?: boolean; diagnostics?: string; app_version?: string; service_running?: boolean; rpc_listening?: boolean; control_result?: string; last_status?: string; update_latest?: string; update_phase?: string; update_checks?: boolean; activity_last_at?: number; activity_last_client?: string;
+  cert_error?: string; guard_apps?: string[]; hardware_pause?: boolean; diagnostics?: string; app_version?: string; service_running?: boolean; rpc_listening?: boolean; control_result?: string; last_status?: string; update_latest?: string; update_phase?: string; update_checks?: boolean; sentry_enabled?: boolean; sentry_dsn_set?: boolean; activity_last_at?: number; activity_last_client?: string;
 };
 type Control = {
   clients: { client_id: string; client_name: string; created_at: number }[];
@@ -102,6 +102,7 @@ export default function App() {
   const [webhookSecret, setWebhookSecret] = useState('');
   const [webhookApps, setWebhookApps] = useState('');
   const [guardEntry, setGuardEntry] = useState('');
+  const [sentryDsn, setSentryDsn] = useState('');
   const fieldsTouched = useRef(false);
 
   useEffect(() => { applyShadeTokens(document.documentElement, mode); }, [mode]);
@@ -400,6 +401,27 @@ export default function App() {
           <span style={rowLabel}>Automatic update checks{phone?.update_latest ? ` · ${phone.update_latest} available` : ''}</span>
           <Toggle ariaLabel="Automatic update checks" isOn={phone?.update_checks ?? false}
             onToggle={() => act({ action: 'set_update_checks', on: !phone?.update_checks }, 'Update checks updated.')} />
+        </div>
+      </section>
+      <section aria-label="Crash reports" style={sectionCard}>
+        <h2 style={sectionTitle}>Crash reports (Sentry)</h2>
+        <p style={sectionBody}>Off by default. When on, DroidPod sends only crash and MCP error codes to your own Sentry project — never screen text, typed text, clipboard, files or tokens.</p>
+        <div style={splitRow}>
+          <span style={rowLabel}>Send crash reports</span>
+          <Toggle ariaLabel="Send crash reports" isOn={phone?.sentry_enabled ?? false}
+            onToggle={() => act({ action: 'save_sentry', on: !phone?.sentry_enabled, dsn: sentryDsn }, phone?.sentry_enabled ? 'Crash reports off.' : 'Crash reports on.')} />
+        </div>
+        <div style={{ margin: `${S.L}px 0 ${S.S}px`, color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Label.L.fontSize, fontWeight: T.Label.L.fontWeight }}>Sentry DSN</div>
+        <Input style={{ boxSizing: 'border-box' }} ariaLabel="Sentry DSN" type="password" value={sentryDsn}
+          placeholder={phone?.sentry_dsn_set ? 'Saved — leave blank to keep it' : 'https://…@o….ingest.sentry.io/…'}
+          onChange={e => { touch(); setSentryDsn(e.target.value); }} />
+        <div style={{ ...actionRow, marginTop: S.L }}>
+          <Button variant="primary" size="M" label="Save"
+            onClick={() => act({ action: 'save_sentry', on: phone?.sentry_enabled ?? false, dsn: sentryDsn }, 'Sentry DSN saved.')} />
+          {phone?.sentry_dsn_set && (
+            <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="Remove DSN"
+              onClick={() => { setSentryDsn(''); void act({ action: 'save_sentry', on: false, dsn: '', clear_dsn: true }, 'Sentry DSN removed. Crash reports off.'); }} />
+          )}
         </div>
       </section>
       <section aria-label="Reset Tailscale" style={sectionCard}>
