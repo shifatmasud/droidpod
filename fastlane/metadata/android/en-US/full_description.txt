@@ -1,0 +1,1 @@
+DroidPod is a standalone Android MCP server. Pair your own agent with a code, control access with scopes, pause or revoke anytime. Open source (MIT), no ads, no analytics trackers; Sentry is opt-in and off by default.
