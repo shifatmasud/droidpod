@@ -18,7 +18,9 @@ on:
     # 09:23 in Korea, so that a failed release is seen during the day.
     - cron: "23 0 * * *"
   push:
+    branches: [main]
     tags: ["v*"]
+    paths-ignore: ["docs/**", "**/*.md"]
   workflow_dispatch:
     inputs:
       bump:
@@ -43,6 +45,7 @@ concurrency:
 
 jobs:
   plan:
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Release DroidPod')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -63,7 +66,7 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          BUMP: ${{ inputs.bump || 'auto' }}
+          BUMP: ${{ inputs.bump || (github.event_name == 'push' && github.ref == 'refs/heads/main' && 'patch') || 'auto' }}
         run: |
           set -euo pipefail
 
