@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <mask id="droidpod-head-mask-dark" maskUnits="userSpaceOnUse">
+      <rect width="1024" height="1024" fill="#FFFFFF"/>
+      <circle cx="366" cy="462" r="34" fill="#000000"/>
+      <circle cx="658" cy="462" r="34" fill="#000000"/>
+    </mask>
+  </defs>
+  <g id="background">
+    <rect width="1024" height="1024" rx="230" fill="#101216"/>
+  </g>
+  <g id="foreground">
+    <g id="head" mask="url(#droidpod-head-mask-dark)">
+      <path d="M252 196 L338 306" stroke="#F4F6F9" stroke-width="36" stroke-linecap="round"/>
+      <path d="M772 196 L686 306" stroke="#F4F6F9" stroke-width="36" stroke-linecap="round"/>
+      <path d="M182 592 A330 340 0 0 1 842 592 Q512 640 182 592 Z" fill="#F4F6F9"/>
+    </g>
+    <g id="bowl">
+      <path d="M112 568 C112 762 242 876 424 876 L600 876 C782 876 912 762 912 568 C912 536 878 524 842 546 C716 602 308 602 182 546 C146 524 112 536 112 568 Z" fill="#3A3F4A"/>
+    </g>
+    <g id="pill">
+      <rect x="436" y="670" width="152" height="64" rx="32" fill="#6DD78C"/>
+    </g>
+  </g>
+</svg>
