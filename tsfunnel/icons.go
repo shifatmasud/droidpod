@@ -10,8 +10,8 @@ import (
 const (
 	serverTitle          = "DroidPod"
 	serverDescription    = "Turn a spare Android phone into a remote MCP server. Read screens, operate apps, reply to alerts."
-	serverWebsiteURL     = "https://hyunseob.github.io/droidpod/"
-	defaultServerIconURL = "https://hyunseob.github.io/droidpod/assets/droidpod-icon.png"
+	serverWebsiteURL     = "https://shifatmasud.github.io/droidpod/"
+	defaultServerIconURL = "https://shifatmasud.github.io/droidpod/assets/droidpod-icon.png"
 )
 
 //go:embed assets/droidpod-icon.png

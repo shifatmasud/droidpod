@@ -21,13 +21,13 @@
           "sizes": [
             "512x512"
           ],
-          "src": "https://hyunseob.github.io/droidpod/assets/droidpod-icon.png"
+          "src": "https://shifatmasud.github.io/droidpod/assets/droidpod-icon.png"
         }
       ],
       "name": "droidpod",
       "title": "DroidPod",
       "version": "0.14.0",
-      "websiteUrl": "https://hyunseob.github.io/droidpod/"
+      "websiteUrl": "https://shifatmasud.github.io/droidpod/"
     }
   }
 }
