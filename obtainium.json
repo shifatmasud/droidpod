@@ -1,0 +1,12 @@
+{
+  "apps": [
+    {
+      "id": "me.hyunseob.droidpod",
+      "url": "https://github.com/shifatmasud/droidpod",
+      "author": "shifatmasud",
+      "name": "DroidPod",
+      "additionalSettings": "{\"apkFilterRegEx\": \"droidpod-v[0-9.]+\\\\.apk$\", \"expectedCertHashes\": \"06:91:B1:A8:F4:DE:3B:64:07:8A:5C:51:C4:94:45:72:EC:91:77:88:58:46:57:08:B1:5D:0F:0D:89:85:62:6C\"}"
+    }
+  ],
+  "settings": null
+}
