@@ -53,6 +53,7 @@ export default function App() {
   const [page, setPage] = useState(params.get('page') === 'settings' ? 'settings' : 'home');
   const [state, setState] = useState<OwnerState | null>(null);
   const [notice, setNotice] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
   const [copied, setCopied] = useState('');
   const [hostname, setHostname] = useState('');
   const [webhookUrl, setWebhookUrl] = useState('');
@@ -77,8 +78,9 @@ export default function App() {
   const load = useCallback(async () => {
     try {
       const s = await adapter.loadState();
-      if (s) apply(s);
-    } catch { setNotice('Could not reach DroidPod. Check the phone is online.'); }
+      if (s) { setLoadFailed(false); apply(s); }
+      else setLoadFailed(true);
+    } catch { setLoadFailed(true); setNotice('Could not reach DroidPod. Check the phone is online.'); }
   }, [apply]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { void load(); }, [load]);
@@ -119,7 +121,12 @@ export default function App() {
 
   const p = getShadePalette(mode);
   if (!state) {
-    return <main style={{ minHeight: '100dvh', background: p.Base.Surface[1], color: p.Base.Content[2], display: 'grid', placeItems: 'center', fontFamily: shadeFonts.Readable }}>Loading DroidPod…</main>;
+    return <main style={{ minHeight: '100dvh', background: p.Base.Surface[1], color: p.Base.Content[2], display: 'grid', placeItems: 'center', fontFamily: shadeFonts.Readable, padding: shadeTokens.Space.XL, boxSizing: 'border-box', textAlign: 'center' }}>
+      {loadFailed
+        ? <div><p style={{ margin: `0 0 ${shadeTokens.Space.L}px` }}>Could not reach DroidPod. Check the phone is online.</p>
+            <Button variant="primary" size="M" label="Retry" onClick={() => { setLoadFailed(false); void load(); }} /></div>
+        : 'Loading DroidPod…'}
+    </main>;
   }
   const phone = state.phone;
   const paused = phone?.paused ?? state.control.paused;

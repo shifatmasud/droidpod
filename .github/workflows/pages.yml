@@ -21,6 +21,8 @@ concurrency:
 
 jobs:
   deploy:
+    # Pages is not enabled on forks; without this every docs push fails there.
+    if: github.repository == 'HyunSeob/droidpod'
     runs-on: ubuntu-latest
     permissions:
       contents: read

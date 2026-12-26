@@ -151,7 +151,7 @@ var phoneOwnerActions = map[string]bool{
 	"set_overlay": true, "set_keep_screen": true, "set_network_mode": true,
 	"set_hostname": true, "save_webhook": true, "test_webhook": true,
 	"open_accessibility_settings": true, "open_app": true, "reset_tailscale": true,
-	"complete_setup": true, "check_funnel": true, "set_update_checks": true, "open_notification_access": true, "request_battery": true,
+	"complete_setup": true, "check_funnel": true, "set_update_checks": true, "set_agent_updates": true, "open_notification_access": true, "request_battery": true,
 	"open_app_info": true, "open_url": true, "set_guard_app": true, "set_hardware_pause": true,
 	"save_sentry": true,
 }
