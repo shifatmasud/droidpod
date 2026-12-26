@@ -23,10 +23,10 @@ type Phone = {
   setup_completed_once?: boolean; accessibility_unbound?: boolean;
   notification_listener_granted?: boolean; auth_url?: string; setup_error?: string;
   funnel_help_url?: string; ts_start_error?: string; cert_provisioning?: boolean;
-  cert_error?: string; guard_apps?: string[]; hardware_pause?: boolean; diagnostics?: string; app_version?: string; service_running?: boolean; rpc_listening?: boolean; control_result?: string; last_status?: string; update_latest?: string; update_phase?: string; update_checks?: boolean; sentry_enabled?: boolean; sentry_dsn_set?: boolean; activity_last_at?: number; activity_last_client?: string;
+  cert_error?: string; guard_apps?: string[]; hardware_pause?: boolean; diagnostics?: string; app_version?: string; service_running?: boolean; rpc_listening?: boolean; control_result?: string; last_status?: string; update_latest?: string; update_phase?: string; update_checks?: boolean; agent_updates?: boolean; sentry_enabled?: boolean; sentry_dsn_set?: boolean; activity_last_at?: number; activity_last_client?: string;
 };
 type Control = {
-  clients: { client_id: string; client_name: string; created_at: number }[];
+  clients: { client_id: string; client_name: string; created_at: number; scopes?: string }[];
   paused: boolean; script_policy: string; effective_script_policy: string;
   pairing: { failures: number; locked_for_ms: number };
   webhook: { last_status?: string; last_error?: string };
@@ -124,9 +124,10 @@ export default function App() {
   const phone = state.phone;
   const paused = phone?.paused ?? state.control.paused;
   const mcpUrl = phone?.mcp_url || state.mcp_url;
+  const scopeLabel = (s?: string) => s && !s.includes('phone:control') ? 'Read only · phone:read' : 'Read + write (full access) · phone:read phone:control';
   const clients: PodClient[] = state.control.clients.map(c => ({
     id: c.client_id, name: c.client_name,
-    meta: c.created_at ? `Paired ${new Date(c.created_at * 1000).toLocaleString()}` : 'Paired',
+    meta: `${scopeLabel(c.scopes)}${c.created_at ? ` · Paired ${new Date(c.created_at * 1000).toLocaleString()}` : ''}`,
   }));
   const touch = () => { fieldsTouched.current = true; };
   // Exact phone setup flow (MainUi): order, states, skip only when live,
@@ -210,7 +211,7 @@ export default function App() {
     clients={clients}
     onRevoke={c => act({ action: 'revoke', client_id: c.id }, `${c.name} revoked.`)}
     onRevokeAll={() => act({ action: 'revoke_all' }, 'All clients revoked. Sign in again to keep managing.')}
-    accessExtra={<div><div style={{ fontSize: T.Title.S.fontSize, fontWeight: T.Title.S.fontWeight }}>Default access</div><p style={{ margin: `${S.XS}px 0 0`, color: p.Base.Content[2], fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight }}>Read + write (full access) by default. Pick read-only on the consent page when pairing to narrow one agent.</p></div>}
+    accessExtra={<div><div style={{ fontSize: T.Title.S.fontSize, fontWeight: T.Title.S.fontWeight }}>Default access</div><p style={{ margin: `${S.XS}px 0 0`, color: p.Base.Content[2], fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight }}>Read + write (full access) · phone:read phone:control by default. Pick Read only · phone:read on the consent page when pairing to narrow one agent. Each connected client above shows the scope it actually holds.</p></div>}
     guard={{ label: 'Protect sensitive apps', body: 'Blocks banking, 2FA authenticators, password managers, and wallets', on: phone?.sensitive_guard ?? true, onToggle: () => act({ action: 'set_guard', on: !(phone?.sensitive_guard ?? true) }, 'Sensitive app guard updated.') }}
     control={{ label: 'Control indicator', body: 'Shows a glowing screen border, a status label, and a cursor that glides to each tap and swipe while an agent is in control. Inputs wait up to 0.3 s for the cursor.', on: phone?.show_overlay ?? true, onToggle: () => act({ action: 'set_overlay', on: !(phone?.show_overlay ?? true) }, 'Control indicator updated.') }}
     screenshots={{
@@ -277,6 +278,12 @@ export default function App() {
       <section aria-label="Phone" style={sectionCard}>
         <h2 style={sectionTitle}>Phone</h2>
         <p style={sectionBody}>Update and black screen run on the phone. Same screen here and in the app.</p>
+        <div style={splitRow}>
+          <span style={rowLabel}>Let agents update DroidPod</span>
+          <Toggle ariaLabel="Let agents update DroidPod" isOn={phone?.agent_updates ?? true}
+            onToggle={() => act({ action: 'set_agent_updates', on: !(phone?.agent_updates ?? true) }, phone?.agent_updates === false ? 'Agents may update DroidPod.' : 'Agents cannot update DroidPod.')} />
+        </div>
+        <p style={{ ...sectionBody, margin: `0 0 ${S.S}px` }}>On by default. A paired full-access agent may install a newer signed release; turning this off stops an agent update already under way.</p>
         <div style={splitRow}>
           <span style={rowLabel}>Volume Down pause</span>
           <Toggle ariaLabel="Volume Down pause" isOn={phone?.hardware_pause ?? false}

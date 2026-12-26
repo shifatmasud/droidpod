@@ -72,11 +72,11 @@ button:disabled{opacity:.48;cursor:default}
 <section>
 <aside><img src="assets/install-qr.png" width="144" height="144" alt="QR code for this install page" data-i18n-alt="install_qr_alt"><div><strong data-i18n="install_qr_title">Scan on Android</strong><p data-i18n="install_qr_body">Install on the phone your agent will use. Keep this page open on your computer.</p></div></aside>
 <p id="version-note" data-i18n="install_version_note">Choose v0.7.0 or later for Device Flow. Avoid v0.5.0, which is missing security fixes.</p>
-<a id="download" href="https://github.com/HyunSeob/droidpod/releases/latest" data-i18n="install_download_fallback">View release on GitHub</a>
-<p id="info"><span id="info-prefix" data-i18n="install_info_fallback">Choose the .apk file under Assets. </span><a href="https://github.com/HyunSeob/droidpod/releases/latest" data-i18n="install_release_notes">Release notes &amp; checksums</a></p>
+<a id="download" href="https://github.com/shifatmasud/droidpod/releases/latest" data-i18n="install_download_fallback">View release on GitHub</a>
+<p id="info"><span id="info-prefix" data-i18n="install_info_fallback">Choose the .apk file under Assets. </span><a href="https://github.com/shifatmasud/droidpod/releases/latest" data-i18n="install_release_notes">Release notes &amp; checksums</a></p>
 <ol>
 <li><strong data-i18n="install_step1_title">Open the APK</strong><p data-i18n="install_step1_body">Allow installs from your browser if prompted. Tap Install, then open DroidPod.</p>
-<details id="arm32-help"><summary data-i18n="install_arm32_summary">App won’t install? (32-bit phone)</summary><p id="arm32-body">Older 32-bit ARM phones need the <code>armeabi-v7a</code> APK from <a href="https://github.com/HyunSeob/droidpod/releases/latest">GitHub Releases</a>.</p></details></li>
+<details id="arm32-help"><summary data-i18n="install_arm32_summary">App won’t install? (32-bit phone)</summary><p id="arm32-body">Older 32-bit ARM phones need the <code>armeabi-v7a</code> APK from <a href="https://github.com/shifatmasud/droidpod/releases/latest">GitHub Releases</a>.</p></details></li>
 <li><strong data-i18n="install_step2_title">Finish the five checks</strong><p data-i18n="install_step2_body">Grant access in the app and sign in to Tailscale. Keep Public Funnel for cloud agents like Muse or Grok Bot. Wait for Live.</p>
 <details><summary data-i18n="install_restricted_summary">Android blocked a setting?</summary><p data-i18n="install_restricted_body">Try enabling Accessibility once. Go back to App info → ⋮ → Allow restricted settings, then retry the blocked step.</p></details></li>
 </ol>
@@ -165,7 +165,7 @@ function renderArm32() {
     const sourceText = I18n.t('install_arm32_source_link') || 'build it from source';
     const makeSourceLink = () => {
       const a = makeEl('a', sourceText);
-      a.href = 'https://github.com/HyunSeob/droidpod/blob/main/docs/development.md#build-from-source';
+      a.href = 'https://github.com/shifatmasud/droidpod/blob/main/docs/development.md#build-from-source';
       return a;
     };
     if (I18n.t('install_arm32_unavailable')) {
@@ -190,7 +190,7 @@ function renderArm32() {
     abi: () => makeEl('code', 'armeabi-v7a'),
     link: () => {
       const a = makeEl('a', 'GitHub Releases');
-      a.href = 'https://github.com/HyunSeob/droidpod/releases/latest';
+      a.href = 'https://github.com/shifatmasud/droidpod/releases/latest';
       return a;
     }
   });
@@ -268,9 +268,9 @@ I18n.init({
 });
 
 // Keep the release page usable without JavaScript or when GitHub rate limits requests.
-const RELEASE_DOWNLOAD_PREFIX = 'https://github.com/HyunSeob/droidpod/releases/download/';
+const RELEASE_DOWNLOAD_PREFIX = 'https://github.com/shifatmasud/droidpod/releases/download/';
 if (download.href.startsWith('https://github.com/')) {
-  fetch('https://api.github.com/repos/HyunSeob/droidpod/releases/latest')
+  fetch('https://api.github.com/repos/shifatmasud/droidpod/releases/latest')
     .then(response => response.json())
     .then(release => {
       if (!release || !Array.isArray(release.assets) || release.tag_name === 'v0.5.0') return;

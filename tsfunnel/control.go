@@ -27,6 +27,9 @@ type controlClient struct {
 	ClientID   string `json:"client_id"`
 	ClientName string `json:"client_name"`
 	CreatedAt  int64  `json:"created_at"`
+	// Scopes is the widest scope any live token of this client holds,
+	// normalized the way enforcement reads it (full or read-only).
+	Scopes string `json:"scopes"`
 }
 
 type controlStatus struct {
@@ -145,8 +148,14 @@ func (a *App) controlStatus() controlStatus {
 	if a.scripts != nil {
 		st.Scripts = a.scripts.list()
 	}
+	scopes := map[string]string{}
+	for _, t := range a.state.Tokens {
+		if normalizeScope(t.Scope) == scopeFull || scopes[t.ClientID] == "" {
+			scopes[t.ClientID] = normalizeScope(t.Scope)
+		}
+	}
 	for id := range a.connectedLocked() {
-		c := controlClient{ClientID: id, ClientName: id}
+		c := controlClient{ClientID: id, ClientName: id, Scopes: scopes[id]}
 		if rec, ok := a.state.Clients[id]; ok {
 			c.CreatedAt = rec.CreatedAt
 			if rec.ClientName != "" {

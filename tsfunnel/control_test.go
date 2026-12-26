@@ -147,7 +147,7 @@ func TestControlStatusCountsConnectedClients(t *testing.T) {
 		t.Fatalf("clients = %v, want the one paired client", clients)
 	}
 	c, _ := clients[0].(map[string]any)
-	if c["client_id"] != paired || c["client_name"] != "Test Client" || c["created_at"] == float64(0) {
+	if c["client_id"] != paired || c["client_name"] != "Test Client" || c["created_at"] == float64(0) || c["scopes"] != scopeFull {
 		t.Errorf("client entry = %v", c)
 	}
 }

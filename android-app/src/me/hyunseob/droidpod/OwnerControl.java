@@ -81,6 +81,7 @@ final class OwnerControl {
         out.put("update_latest", st.updateLatest);
         out.put("update_phase", st.updatePhase);
         out.put("update_checks", Prefs.updateChecksEnabled(ctx));
+        out.put("agent_updates", Prefs.agentUpdatesEnabled(ctx));
         out.put("sentry_enabled", Prefs.sentryEnabled(ctx));
         out.put("sentry_dsn_set", !Prefs.sentryDsn(ctx).isEmpty());
         out.put("activity_last_at", st.activityLastAt);
@@ -198,6 +199,9 @@ final class OwnerControl {
                 break;
             case "set_update_checks":
                 Prefs.setUpdateChecks(ctx, p.optBoolean("on"));
+                break;
+            case "set_agent_updates":
+                Prefs.setAgentUpdates(ctx, p.optBoolean("on"));
                 break;
             case "save_sentry": {
                 String dsn = p.optString("dsn").trim();

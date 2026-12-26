@@ -16,7 +16,7 @@ final class UpdateRules {
     private UpdateRules() {
     }
 
-    static final String RELEASES = "https://github.com/HyunSeob/droidpod/releases";
+    static final String RELEASES = "https://github.com/shifatmasud/droidpod/releases";
     /** Redirects to the latest release that is neither a draft nor a pre-release. Unlike GitHub's API, it has no hourly limit per address. */
     static final String LATEST = RELEASES + "/latest";
     static final String SUMS_FILE = "SHA256SUMS.txt";
@@ -26,7 +26,7 @@ final class UpdateRules {
      * refuses an update signed with any other key than the installed app's, so
      * a copy with another certificate cannot be updated from the releases.
      */
-    static final String RELEASE_CERT = "4ac24d82b120ff2c75f68c7191f7e5bad95e6a05c17b830f05cb9021e6604c60";
+    static final String RELEASE_CERT = "0691b1a8f4de3b64078a5c51c4944572ec91778858465708b15d0f0d8985626c";
 
     // What an update is doing, as BridgeState.updatePhase and phone_status.update.state say it.
     static final String IDLE = "idle";

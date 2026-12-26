@@ -7,9 +7,9 @@
 <p align="center"><strong>Give your AI agent a real phone.</strong><br>One APK. No PC. No root.</p>
 
 <p align="center">
-  <a href="https://github.com/HyunSeob/droidpod/actions/workflows/ci.yml"><img src="https://github.com/HyunSeob/droidpod/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/HyunSeob/droidpod/releases"><img src="https://img.shields.io/github/v/release/HyunSeob/droidpod?sort=semver" alt="Release"></a>
-  <a href="https://github.com/HyunSeob/droidpod/stargazers"><img src="https://img.shields.io/github/stars/HyunSeob/droidpod" alt="GitHub stars"></a>
+  <a href="https://github.com/shifatmasud/droidpod/actions/workflows/ci.yml"><img src="https://github.com/shifatmasud/droidpod/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/shifatmasud/droidpod/releases"><img src="https://img.shields.io/github/v/release/shifatmasud/droidpod?sort=semver" alt="Release"></a>
+  <a href="https://github.com/shifatmasud/droidpod/stargazers"><img src="https://img.shields.io/github/stars/shifatmasud/droidpod" alt="GitHub stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Android-9%2B%20%C2%B7%20arm64%20%2F%20armeabi--v7a%20%2F%20x86__64-3DDC84" alt="Android 9+ arm64, armeabi-v7a and x86_64">
   <img src="https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2B%20OAuth%202.0-8A2BE2" alt="MCP Streamable HTTP + OAuth 2.0">
@@ -19,13 +19,13 @@ Turn a spare Android phone into a remote MCP server. Your agent can open native 
 read the screen and reply to notifications.
 
 <p align="center">
-  <a href="https://hyunseob.github.io/droidpod/install.html"><strong>Install &amp; connect</strong></a> ·
-  <a href="https://hyunseob.github.io/droidpod/?scene=apps#stage">Explore all three demos</a> ·
+  <a href="https://shifatmasud.github.io/droidpod/install.html"><strong>Install &amp; connect</strong></a> ·
+  <a href="https://shifatmasud.github.io/droidpod/?scene=apps#stage">Explore all three demos</a> ·
   <a href="#documentation">Documentation</a>
 </p>
 
 <p align="center">
-  <a href="https://hyunseob.github.io/droidpod/?scene=apps#stage"><img src="docs/assets/booking-demo.gif" width="704" alt="Simulated demo of an agent finding a dinner reservation and sharing the time, address and map in a WhatsApp family chat"></a><br>
+  <a href="https://shifatmasud.github.io/droidpod/?scene=apps#stage"><img src="docs/assets/booking-demo.gif" width="704" alt="Simulated demo of an agent finding a dinner reservation and sharing the time, address and map in a WhatsApp family chat"></a><br>
   <em>Simulated demo · An agent finds a dinner reservation and shares it in a WhatsApp family chat.</em>
 </p>
 
@@ -67,12 +67,12 @@ and a client that supports remote MCP over Streamable HTTP with OAuth.
 > review [what an agent can access](#security-and-privacy) before pairing.
 
 <p align="center">
-  <a href="https://hyunseob.github.io/droidpod/install.html"><img src="docs/assets/install-qr.png" width="164" alt="Scan on Android to install DroidPod"></a><br>
-  <strong>Scan on Android to install</strong> · <a href="https://github.com/HyunSeob/droidpod/releases/latest">GitHub Releases</a>
+  <a href="https://shifatmasud.github.io/droidpod/install.html"><img src="docs/assets/install-qr.png" width="164" alt="Scan on Android to install DroidPod"></a><br>
+  <strong>Scan on Android to install</strong> · <a href="https://github.com/shifatmasud/droidpod/releases/latest">GitHub Releases</a>
 </p>
 
-1. **Install the APK.** Scan the QR code or open [Install & connect](https://hyunseob.github.io/droidpod/install.html)
-   on the phone. For `x86_64`, choose the `-x86_64.apk` file when you [download the APK and checksums](https://github.com/HyunSeob/droidpod/releases/latest).
+1. **Install the APK.** Scan the QR code or open [Install & connect](https://shifatmasud.github.io/droidpod/install.html)
+   on the phone. For `x86_64`, choose the `-x86_64.apk` file when you [download the APK and checksums](https://github.com/shifatmasud/droidpod/releases/latest).
 2. **Complete the in-app checks.** Allow notifications, Accessibility and notification access,
    then exempt DroidPod from battery optimization. On Android 13+, you may need
    **App info → ⋮ → Allow restricted settings** first.
@@ -218,7 +218,7 @@ See [tested devices](docs/setup.md#tested-on) and [other limitations](docs/setup
 
 ## Contributing
 
-Reports from other phones are especially useful. [Open an issue](https://github.com/HyunSeob/droidpod/issues)
+Reports from other phones are especially useful. [Open an issue](https://github.com/shifatmasud/droidpod/issues)
 with the device model, Android version, network mode and steps to reproduce the problem.
 Remove pairing codes, tokens and private notification content before sharing logs or screenshots.
 
@@ -227,24 +227,6 @@ Translations of the Android app UI, OAuth consent pages, and website are also we
 Please report vulnerabilities through a private GitHub security advisory, as described in [SECURITY.md](SECURITY.md).
 
 MCP Registry: `io.github.shifatmasud/droidpod`
-
-[![HyunSeob/droidpod MCP server](https://glama.ai/mcp/servers/HyunSeob/droidpod/badges/score.svg)](https://glama.ai/mcp/servers/HyunSeob/droidpod)
-
-## Star History
-
-<a href="https://trendshift.io/repositories/412730?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-412730" target="_blank" rel="noopener noreferrer">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/trendshift/repositories/412730/daily?language=Java&amp;theme=dark">
-    <img src="https://trendshift.io/api/badge/trendshift/repositories/412730/daily?language=Java" alt="HyunSeob/droidpod | Trendshift" width="250" height="55">
-  </picture>
-</a>
-
-<a href="https://www.star-history.com/#HyunSeob/droidpod&amp;Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=HyunSeob/droidpod&amp;type=Date&amp;theme=dark">
-    <img src="https://api.star-history.com/svg?repos=HyunSeob/droidpod&amp;type=Date" alt="DroidPod GitHub stars over time">
-  </picture>
-</a>
 
 ## License
 
