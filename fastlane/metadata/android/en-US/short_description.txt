@@ -1,0 +1,1 @@
+Let your AI agent use your spare Android phone over MCP, with pairing and pause.
