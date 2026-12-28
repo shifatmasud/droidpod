@@ -6,6 +6,7 @@ import Button from './components/core/Button';
 import Input from './components/core/Input';
 import Toggle from './components/core/Toggle';
 import SegmentedTab from './components/core/SegmentedTab';
+import Accordion from './components/core/Accordion';
 import StateLayer, { STATE_LAYER_GROW_TRANSITION, STATE_LAYER_SHRINK_TRANSITION } from './components/core/sub-components/StateLayer';
 import { diffusedBorderColor, diffusedBorderStrongOpacity, getBorder1px, getBorder1pxEdge, getOutline2px, getShadePalette, shadeFonts, shadeTokens, type ShadeResolvedTheme } from './theme';
 
@@ -202,7 +203,6 @@ export default function PodShell(props: PodShellProps) {
   const [manualSettingsStep, setManualSettingsStep] = useState<number | null>(null);
   // Progressive disclosure: advanced detail stays collapsed until asked.
   const [diagOpen, setDiagOpen] = useState(false);
-  const [webhookMore, setWebhookMore] = useState(() => !!props.webhook.apps);
   const p = getShadePalette(mode);
   const S = shadeTokens.Space, R = shadeTokens.Radius, T = shadeTokens.Type.Readable;
   const card: React.CSSProperties = { background: p.Base.Surface[2], borderRadius: R.XL, padding: S.XL, boxSizing: 'border-box', minWidth: 0, ...getBorder1px(diffusedBorderColor(p.Base.Content[1])) };
@@ -217,7 +217,7 @@ export default function PodShell(props: PodShellProps) {
   const body = (s: string) => <p style={{ margin: `${S.XS}px 0 0`, color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight }}>{s}</p>;
   const label = (s: string) => <span style={{ color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Label.L.fontSize, fontWeight: T.Label.L.fontWeight, letterSpacing: T.Label.L.letterSpacing }}>{s}</span>;
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const diagRegionId = `pod-diagnostics-${uid}`, checksRegionId = `pod-system-checks-${uid}`, webhookMoreId = `pod-webhook-options-${uid}`;
+  const diagRegionId = `pod-diagnostics-${uid}`, checksRegionId = `pod-system-checks-${uid}`;
   const hostnameId = `pod-hostname-${uid}`, webhookUrlId = `pod-webhook-url-${uid}`, webhookSecretId = `pod-webhook-secret-${uid}`, webhookAppsId = `pod-webhook-apps-${uid}`;
   const fieldLabel = (s: string, top: number = S.L, htmlFor?: string) => {
     const style: React.CSSProperties = { display: 'block', margin: `${top}px 0 ${S.S}px`, color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Label.L.fontSize, fontWeight: T.Label.L.fontWeight };
@@ -507,14 +507,15 @@ export default function PodShell(props: PodShellProps) {
             {body(props.webhook.body)}
             {fieldLabel('Webhook URL', S.L, webhookUrlId)}
             <Input id={webhookUrlId} autoComplete="off" style={{ boxSizing: 'border-box' }} ariaLabel="Webhook URL" value={props.webhook.url} placeholder="https://example.com/hook" onChange={e => props.webhook.onUrl(e.target.value)} />
-            <div style={{ marginTop: S.M }}>{textLink(webhookMore ? 'Hide options' : 'More options', () => setWebhookMore(!webhookMore), p.Focus.Content[1], { ariaLabel: webhookMore ? 'Hide webhook options' : 'Show webhook options', expanded: webhookMore, controls: webhookMoreId, standalone: true })}</div>
-            <Expand open={webhookMore}><div id={webhookMoreId} role="region" aria-label="Webhook options">
-            {fieldLabel('Signing secret (optional)', S.L, webhookSecretId)}
+            {/* Shade-DS Accordion exact (ported 2026-12-29): canonical
+                disclosure, header aligns card inset, no bespoke link. */}
+            <div style={{ marginTop: S.M }}><Accordion title="More options" defaultOpen={!!props.webhook.apps}>
+            {fieldLabel('Signing secret (optional)', S.S, webhookSecretId)}
             <Input id={webhookSecretId} autoComplete="new-password" style={{ boxSizing: 'border-box' }} ariaLabel="Signing secret" type="password" value={props.webhook.secret} placeholder="Signs each delivery with HMAC-SHA256" onChange={e => props.webhook.onSecret(e.target.value)} />
             {fieldLabel('Apps filter (optional)', S.L, webhookAppsId)}
             <Input id={webhookAppsId} autoComplete="off" style={{ boxSizing: 'border-box' }} ariaLabel="Apps filter" value={props.webhook.apps} placeholder="com.whatsapp, com.kakao.talk" onChange={e => props.webhook.onApps(e.target.value)} />
             <div style={{ marginTop: S.XS }}>{body('Leave blank to send every app allowed by Sensitive App Guard.')}</div>
-            </div></Expand>
+            </Accordion></div>
             <Morph layout="position" style={{ display: 'flex', gap: S.M, marginTop: S.L }}>
               <div style={{ flex: 1, flexBasis: 0, minWidth: 0 }}><Button variant="primary" size="L" style={{ width: '100%' }} label="Save" aria-label="Save notification webhook" onClick={props.webhook.onSave} /></div>
               <ExpandFlex open={props.webhook.status === 'On'} collapseGap={S.M}>

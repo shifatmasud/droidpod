@@ -65,6 +65,11 @@ Borders only via the Theme.tsx custom `getBorder1px` /
   grow transition, each tab ≥48px, keyboard `focus-visible`
   getOutline2px Focus ring, reduced motion is instant. Touch scrub
   across columns is kept.
+- **Accordion:** Shade-DS exact port (`ui/src/shared/components/core/Accordion.tsx`,
+  2026-12-29, no Shade-DS write) — Radius.M, header Space.M/Space.L,
+  uppercase Label.S title, Plus rotates 45°, height-only morph zero
+  fade, native button aria-expanded/controls, ≥48px, reduced motion
+  instant. Used for webhook More options disclosure.
 - **Toggle:** 48×48 hit area, Radius.M track with circle thumb
   (pill shape only buttons), keyboard `focus-visible`
   getOutline2px Focus ring on the 48px hit wrapper; pointer focus shows no ring.
