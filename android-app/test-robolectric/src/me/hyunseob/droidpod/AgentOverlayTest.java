@@ -40,5 +40,9 @@ public class AgentOverlayTest {
         int centre = bitmap.getPixel(360, 800);
         assertTrue("centre stays clear, pixel=" + Integer.toHexString(centre),
                 Color.alpha(centre) < 20);
+        overlay.hideNow();
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
+        A11y.reset();
+        TestApp.reset();
     }
 }
