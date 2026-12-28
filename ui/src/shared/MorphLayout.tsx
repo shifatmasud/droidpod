@@ -168,6 +168,7 @@ export function MorphSwap({ swapKey, children, style }: {
     <AnimatePresence initial={false} mode="wait">
       <motion.div
         key={swapKey}
+        data-morph-page={swapKey}
         initial={{ height: 0 }}
         animate={{ height: 'auto', transition: reducedMotion ? instant : expandOpenTransition }}
         exit={{ height: 0, transition: reducedMotion ? instant : expandCloseTransition }}
