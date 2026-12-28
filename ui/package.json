@@ -19,7 +19,8 @@
     "build": "tsc -b && vite build && node scripts/sync-ownerui.mjs",
     "dev": "vite",
     "test": "node scripts/test-ui.mjs",
-    "lint:ds": "node scripts/lint-design-system.mjs --self-test && node scripts/lint-design-system.mjs"
+    "lint:ds": "node scripts/lint-design-system.mjs --self-test && node scripts/lint-design-system.mjs",
+    "design-lint": "cd .. && node scripts/design-lint.test.mjs && node scripts/design-lint.mjs"
   },
   "type": "module",
   "version": "0.1.0"
