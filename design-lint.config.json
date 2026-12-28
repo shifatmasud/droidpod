@@ -1,0 +1,24 @@
+{
+  "roots": [
+    "ui/src"
+  ],
+  "tokenFiles": [
+    "ui/src/shared/theme.ts",
+    "ui/src/shared/components/core/sub-components/theme-shim.ts"
+  ],
+  "canonicalDirs": [
+    "ui/src/shared/components/core"
+  ],
+  "allowlist": [
+    {
+      "rule": "tokens-border",
+      "path": "ui/src/shared/components/core/Button.tsx",
+      "reason": "Only border:'none' resets on canonical Button; real borders come from Theme getBorder1px/getOutline2px helpers (spec allows none/0 resets, canonical regex does not accept quoted 'none')."
+    },
+    {
+      "rule": "tokens-border",
+      "path": "ui/src/shared/components/core/SegmentedTab.tsx",
+      "reason": "Only border:'none' resets on canonical SegmentedTab buttons; real borders come from Theme helpers (spec allows none/0 resets, canonical regex does not accept quoted 'none')."
+    }
+  ]
+}
