@@ -1385,7 +1385,8 @@ public final class AgentOverlay {
             float lap = ((now - shownAt) % SHIMMER_PERIOD_MS) / (float) SHIMMER_PERIOD_MS;
             float head = (headOrigin + lap * perimeter) % perimeter;
 
-            // No screen border glow (Shifat 2026-12-24): pointer inner glow only.
+            // Edge glow first, so label and cursor stay crisp above it.
+            drawEdge(canvas, w, h, alpha, head);
             boolean labelMoving = drawLabel(canvas, now, alpha);
             boolean cursorMoving = drawCursor(canvas, now, dt, alpha);
 
