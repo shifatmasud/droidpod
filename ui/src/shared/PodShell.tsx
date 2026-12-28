@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
-import { Sun, Moon, Check, Circle } from '@phosphor-icons/react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Sun, Moon, Check, Circle, CaretDown } from '@phosphor-icons/react';
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import Button from './components/core/Button';
 import Input from './components/core/Input';
 import Toggle from './components/core/Toggle';
 import SegmentedTab from './components/core/SegmentedTab';
-import HoverPillRows from './components/core/HoverPillRows';
-import { diffusedBorderColor, diffusedBorderStrongOpacity, getBorder1px, getBorder1pxEdge, getShadePalette, shadeFonts, shadeTokens, type ShadeResolvedTheme } from './theme';
+import StateLayer, { STATE_LAYER_GROW_TRANSITION, STATE_LAYER_SHRINK_TRANSITION } from './components/core/sub-components/StateLayer';
+import { diffusedBorderColor, diffusedBorderStrongOpacity, getBorder1px, getBorder1pxEdge, getOutline2px, getShadePalette, shadeFonts, shadeTokens, type ShadeResolvedTheme } from './theme';
 
 /* Unified pod UI — byte-identical in DroidPod (fork), WinPod, BrowserPod.
    Layout reuses the current DroidPod app EXACTLY:
@@ -53,6 +54,79 @@ export const agentPromptHint = (paired: boolean, tailnet: boolean) => paired
   : tailnet
     ? 'Use a client on your tailnet. Cloud agents need Public Funnel in Settings.'
     : `Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings.`;
+
+/* Check items are expandable cards, never button rows (Shifat
+   2026-12-29): the card carries surface + Shade 1px border +
+   Radius.L, the header Button is disclosure semantics only
+   (aria-expanded/aria-controls, >= Space.5XL = 48px, its own
+   layer/ripple transparent and scale locked so it never reads
+   as a pill button), and the one visible StateLayer is clipped
+   to the FULL card (inset 0, overflow hidden, radius inherit),
+   growing/shrinking by scale at constant Opacity.Hover.
+   Expand/collapse morphs layout: region height 0 <-> auto and
+   layout/layout="position" propagate through nested layers so
+   children and sibling cards morph with the card — no jumpcuts,
+   zero fade, fully opaque, Time.3x grow / shrink eases reused
+   from StateLayer. */
+function CheckCard({ check: c, expanded, onToggle, regionId, mode, actionVariant }: {
+  check: PodCheck; expanded: boolean; onToggle: () => void; regionId: string;
+  mode: ShadeResolvedTheme; actionVariant: 'primary' | 'secondary';
+}) {
+  const p = getShadePalette(mode);
+  const S = shadeTokens.Space, R = shadeTokens.Radius, T = shadeTokens.Type.Readable;
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [headerFocused, setHeaderFocused] = useState(false);
+  const reducedMotion = useReducedMotion();
+  const grow = reducedMotion ? { duration: 0 } : STATE_LAYER_GROW_TRANSITION;
+  const shrink = reducedMotion ? { duration: 0 } : STATE_LAYER_SHRINK_TRANSITION;
+  const detailText = c.detail ?? (!c.subDone && !c.subProgress ? (c.ok ? 'Ready.' : 'Needs attention.') : undefined);
+  return (
+    <motion.div ref={cardRef} layout initial={false} transition={grow}
+      style={{ position: 'relative', overflow: 'hidden', background: p.Base.Surface[1], borderRadius: R.L, boxSizing: 'border-box', minWidth: 0, ...getBorder1px(diffusedBorderColor(p.Base.Content[1])), ...(headerFocused ? getOutline2px(p.Focus.Content[1]) : {}) }}>
+      <StateLayer color={p.Base.Content[1]} opacity={shadeTokens.Opacity.Hover} parentRef={cardRef} />
+      <motion.div layout="position" transition={grow} style={{ position: 'relative' }}>
+        <Button variant="tertiary" size="M" customColor="transparent" customRadius={R.L}
+          aria-expanded={expanded} aria-controls={regionId}
+          aria-label={`${c.label}, ${c.ok ? 'ready' : c.waiting ? 'waiting' : 'needs attention'}`}
+          whileHover={{ scale: 1, y: 0 }} whileTap={{ scale: 1, y: 0 }} animate={{ scale: 1, y: 0 }}
+          onClick={onToggle} onFocus={() => setHeaderFocused(true)} onBlur={() => setHeaderFocused(false)}
+          style={{ width: '100%', height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: S.L, fontFamily: shadeFonts.Readable, textAlign: 'left', justifyContent: 'flex-start' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: S.M, minWidth: 0, paddingRight: S.XL }}>
+            {c.ok ? (
+              <span aria-hidden="true" style={{ flex: 'none', width: S.XL + S.XS, height: S.XL + S.XS, borderRadius: R.Full, background: p.Success.Content[1], color: p.Base.Surface[1], display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Check size={S.L} weight="bold" />
+              </span>
+            ) : (
+              <Circle aria-hidden="true" size={S.XL + S.XS} weight="bold" color={expanded ? p.Success.Content[1] : p.Base.Content[2]} style={{ flex: 'none' }} />
+            )}
+            <span style={{ minWidth: 0, color: c.ok || expanded ? p.Base.Content[1] : p.Base.Content[2], fontSize: T.Body.L.fontSize, lineHeight: T.Body.L.lineHeight }}>{c.label}</span>
+            <motion.span aria-hidden="true" initial={false} animate={{ rotate: expanded ? 180 : 0 }} transition={grow}
+              style={{ position: 'absolute', right: S.L, top: '50%', y: '-50%', display: 'flex', color: p.Base.Content[2] }}>
+              <CaretDown size={S.L} weight="bold" />
+            </motion.span>
+          </span>
+        </Button>
+        <AnimatePresence initial={false}>
+          {expanded && (
+            <motion.div key="region" id={regionId} role="region" aria-label={c.label} layout
+              initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0, transition: shrink }}
+              transition={grow} style={{ overflow: 'hidden' }}>
+              <motion.div layout="position" transition={grow}
+                style={{ padding: `0 ${S.L}px ${S.L}px ${S['6XL']}px`, boxSizing: 'border-box' }}>
+                {detailText && <p style={{ margin: 0, color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight }}>{detailText}</p>}
+                {c.subDone && <div style={{ marginTop: S.S, color: p.Success.Content[1], fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight }}>✓ {c.subDone}</div>}
+                {c.subProgress && <div style={{ marginTop: S.S, color: p.Base.Content[2], fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight }}>{c.subProgress}</div>}
+                {!c.ok && c.actionLabel && c.onAction && <div style={{ marginTop: S.L }}>
+                  <Button variant={actionVariant} size="L" label={c.actionLabel} onClick={c.onAction} />
+                </div>}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
+    </motion.div>
+  );
+}
 
 export type PodShellProps = {
   name: string;
@@ -121,8 +195,11 @@ export type PodShellProps = {
 
 export default function PodShell(props: PodShellProps) {
   const { mode, page, paused } = props;
+  const reducedMotion = useReducedMotion();
   const [checksChoice, setChecksChoice] = useState<boolean | null>(null);
-  const [manualStep, setManualStep] = useState(-1);
+  // null = auto-expand first todo; -1 = all collapsed by hand.
+  const [manualStep, setManualStep] = useState<number | null>(null);
+  const [manualSettingsStep, setManualSettingsStep] = useState<number | null>(null);
   // Progressive disclosure: advanced detail stays collapsed until asked.
   const [diagOpen, setDiagOpen] = useState(false);
   const [webhookMore, setWebhookMore] = useState(() => !!props.webhook.apps);
@@ -165,7 +242,18 @@ export default function PodShell(props: PodShellProps) {
   );
   const ready = props.checks.filter(c => c.ok).length;
   const firstTodo = props.checks.findIndex(c => !c.ok);
-  const activeStep = manualStep >= 0 && manualStep < props.checks.length && !props.checks[manualStep].ok ? manualStep : firstTodo;
+  // A step completing auto-advances the expanded card (morph, no
+  // jumpcut); a hand-picked card holds until the todo moves.
+  const prevFirstTodo = useRef(firstTodo);
+  useEffect(() => {
+    if (prevFirstTodo.current !== firstTodo) {
+      prevFirstTodo.current = firstTodo;
+      setManualStep(null);
+      setManualSettingsStep(null);
+    }
+  }, [firstTodo]);
+  const activeStep = manualStep !== null && manualStep < props.checks.length ? manualStep : firstTodo;
+  const settingsStep = manualSettingsStep !== null && manualSettingsStep < props.checks.length ? manualSettingsStep : firstTodo;
   const restrictedVisible = !!props.setup?.restricted && (activeStep === 1 || activeStep === 2);
   // Quiet when ready, expanded when action is needed; tap overrides.
   const checksOpen = checksChoice ?? ready < props.checks.length;
@@ -226,39 +314,16 @@ export default function PodShell(props: PodShellProps) {
                   {body(props.setup.restricted.body)}
                   <div style={{ marginTop: S.L }}><Button variant="primary" size="L" label={props.setup.restricted.actionLabel} onClick={props.setup.restricted.onAction} /></div>
                 </div>)}
-            <HoverPillRows pillRadius={R.Full} aria-label="Setup steps">
-            <div style={{ display: 'grid', gap: S.S, marginTop: S.L }}>
-              {props.checks.map((c, i) => {
-                const active = i === activeStep;
-                return c.ok ? (
-                  <div key={c.label} data-hover-row style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: S.M, minHeight: S['5XL'], padding: `${S.S}px ${S.L}px`, boxSizing: 'border-box' }}>
-                    <span aria-hidden="true" style={{ flex: 'none', width: S.XL + S.XS, height: S.XL + S.XS, borderRadius: R.Full, background: p.Success.Content[1], color: p.Base.Surface[1], display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Check size={S.L} weight="bold" />
-                    </span>
-                    <span style={{ color: p.Base.Content[1], fontSize: T.Body.L.fontSize, lineHeight: T.Body.L.lineHeight }}>{c.label}</span>
-                  </div>
-                ) : (
-                  <div key={c.label} data-hover-row style={active
-                    ? { position: 'relative', background: p.Base.Surface[1], borderRadius: R.L, padding: S.L, ...getBorder1px(diffusedBorderColor(p.Base.Content[1])) }
-                    : { position: 'relative', minHeight: S['5XL'], padding: `${S.S}px ${S.L}px`, boxSizing: 'border-box' }}>
-                    <Button variant="tertiary" size="M" aria-expanded={active} onClick={() => setManualStep(manualStep === i ? -1 : i)}
-                      style={{ height: 'auto', padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, fontFamily: shadeFonts.Readable, textAlign: 'left' }}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: S.M }}>
-                        <Circle size={S.XL + S.XS} weight="bold" color={active ? p.Success.Content[1] : p.Base.Content[2]} />
-                        <span style={{ color: active ? p.Base.Content[1] : p.Base.Content[2], fontSize: T.Body.L.fontSize, lineHeight: T.Body.L.lineHeight }}>{c.label}</span>
-                      </span>
-                    </Button>
-                    {active && c.detail && <div style={{ marginLeft: S['3XL'] }}>{body(c.detail)}</div>}
-                    {active && c.subDone && <div style={{ marginLeft: S['3XL'], marginTop: S.S, color: p.Success.Content[1], fontSize: T.Body.M.fontSize }}>✓ {c.subDone}</div>}
-                    {active && c.subProgress && <div style={{ marginLeft: S['3XL'], marginTop: S.S, color: p.Base.Content[2], fontSize: T.Body.M.fontSize }}>{c.subProgress}</div>}
-                    {active && c.actionLabel && c.onAction && <div style={{ margin: `${S.L}px 0 0 ${S['3XL']}px` }}>
-                      <Button variant={restrictedVisible ? 'secondary' : 'primary'} size="L" label={c.actionLabel} onClick={c.onAction} />
-                    </div>}
-                  </div>
-                );
-              })}
-            </div>
-            </HoverPillRows>
+            <LayoutGroup id="pod-setup-checks">
+            <motion.div layout role="group" aria-label="Setup steps" style={{ display: 'grid', gap: S.S, marginTop: S.L }}>
+              {props.checks.map((c, i) => (
+                <CheckCard key={c.label} check={c} mode={mode} regionId={`pod-setup-check-${i}`}
+                  expanded={i === activeStep}
+                  onToggle={() => setManualStep(activeStep === i ? -1 : i)}
+                  actionVariant={restrictedVisible ? 'secondary' : 'primary'} />
+              ))}
+            </motion.div>
+            </LayoutGroup>
             {props.setup.tailnetHint && <div style={{ marginTop: S.L }}><Button variant="tertiary" size="M" customColor={p.Base.Content[2]} onClick={props.setup.tailnetHint.onClick}
               style={{ width: '100%', height: 'auto', padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, justifyContent: 'flex-start', color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight, textAlign: 'left', whiteSpace: 'normal' }}>
               <span style={{ display: 'block', flex: 1, minWidth: 0, whiteSpace: 'normal', textAlign: 'left' }}>{props.setup.tailnetHint.text}</span>
@@ -374,27 +439,25 @@ export default function PodShell(props: PodShellProps) {
               {title('System checks')}
               {textLink(`${ready}/${props.checks.length} ready · ${checksOpen ? 'Hide' : 'Show'}`, () => setChecksOpen(!checksOpen), ready === props.checks.length ? p.Success.Content[1] : p.Warning.Content[1])}
             </div>
-            {checksOpen && <HoverPillRows pillRadius={R.Full} aria-label="System check rows"><div style={{ display: 'grid', gap: S.S, marginTop: S.L }}>
-              {props.checks.map(c => c.ok ? (
-                <div key={c.label} data-hover-row style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: S.M, minHeight: S['5XL'], padding: `${S.S}px ${S.L}px`, boxSizing: 'border-box' }}>
-                  <span aria-hidden="true" style={{ flex: 'none', width: S.XL + S.XS, height: S.XL + S.XS, borderRadius: R.Full, background: p.Success.Content[1], color: p.Base.Surface[1], display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Check size={S.L} weight="bold" />
-                  </span>
-                  <span style={{ color: p.Base.Content[1], fontSize: T.Body.L.fontSize, lineHeight: T.Body.L.lineHeight }}>{c.label}</span>
-                </div>
-              ) : (
-                <div key={c.label} data-hover-row style={{ position: 'relative', background: p.Base.Surface[1], borderRadius: R.L, padding: S.L, ...getBorder1px(diffusedBorderColor(p.Base.Content[1])) }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: S.M }}>
-                    <Circle size={S.XL + S.XS} weight="bold" color={p.Success.Content[1]} />
-                    <span style={{ fontSize: T.Body.L.fontSize }}>{c.label}</span>
-                  </div>
-                  {c.detail && <div style={{ marginLeft: S['3XL'] }}>{body(c.detail)}</div>}
-                  {c.actionLabel && c.onAction && <div style={{ margin: `${S.L}px 0 0 ${S['3XL']}px` }}>
-                    <Button variant="secondary" size="L" label={c.actionLabel} onClick={c.onAction} />
-                  </div>}
-                </div>
-              ))}
-            </div></HoverPillRows>}
+            <AnimatePresence initial={false}>
+            {checksOpen && (
+              <motion.div key="system-checks" layout initial={{ height: 0 }} animate={{ height: 'auto' }}
+                exit={{ height: 0, transition: reducedMotion ? { duration: 0 } : STATE_LAYER_SHRINK_TRANSITION }}
+                transition={reducedMotion ? { duration: 0 } : STATE_LAYER_GROW_TRANSITION}
+                style={{ overflow: 'hidden' }}>
+                <LayoutGroup id="pod-settings-checks">
+                <motion.div layout role="group" aria-label="System check cards" style={{ display: 'grid', gap: S.S, marginTop: S.L }}>
+                  {props.checks.map((c, i) => (
+                    <CheckCard key={c.label} check={c} mode={mode} regionId={`pod-settings-check-${i}`}
+                      expanded={i === settingsStep}
+                      onToggle={() => setManualSettingsStep(settingsStep === i ? -1 : i)}
+                      actionVariant="secondary" />
+                  ))}
+                </motion.div>
+                </LayoutGroup>
+              </motion.div>
+            )}
+            </AnimatePresence>
           </section>
 
           <section style={card} aria-label="Notification webhook">
