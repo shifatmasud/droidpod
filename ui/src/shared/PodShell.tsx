@@ -441,7 +441,7 @@ export default function PodShell(props: PodShellProps) {
           <MorphSection style={card} aria-label="Network">
             {title('Network')}
             <Morph layout="position" style={{ marginTop: S.L }}>
-              <SegmentedTab nested ariaLabel="Network" layoutId="pod-network" activeTab={props.network.value} onTabClick={props.network.onChange} tabs={props.network.options} />
+              <SegmentedTab ariaLabel="Network" layoutId="pod-network" activeTab={props.network.value} onTabClick={props.network.onChange} tabs={props.network.options} />
             </Morph>
             <div style={{ marginTop: S.XS }}>{body(props.network.helper)}</div>
             {divider}

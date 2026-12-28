@@ -10,10 +10,13 @@
  *   (standing rule: no CSS borders, Theme.tsx custom ones only).
  * - Optional `layoutId` prop; default is namespaced per instance with
  *   useId (Shade-DS pattern) so multiple groups never share one pill.
- * - Optional `nested` prop: when the tab sits inside a Surface[2] card,
- *   the track steps one Shade surface level deeper (Surface[3]) so the
- *   container stays visible in light mode; active pill stays Surface[1].
- *   Tokens only, no hardcoded colors.
+ * - 1:1 parity law (Shifat 2026-12-29): ONE SegmentedTab look
+ *   everywhere — top header and card-nested are the exact same
+ *   component with the exact same tokens (track Surface[2], border
+ *   Surface[3], active pill Surface[1]). No `nested` variant: a
+ *   bespoke deeper track inside cards read as a different control
+ *   than the OG header one. On a Surface[2] card the Surface[3]
+ *   border + Surface[1] pill define the track, same as header.
  * - type="button", aria-pressed, keyboard activation (click detail 0), and
  *   Space.5XL (48px) touch height.
  * - Pill law (Shifat 2026-12-29): track + selected pill Radius.Full,
@@ -36,10 +39,9 @@ interface SegmentedTabProps {
   onTabClick: (id: string) => void;
   layoutId?: string;
   ariaLabel?: string;
-  nested?: boolean;
 }
 
-const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick, layoutId, ariaLabel, nested = false }) => {
+const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick, layoutId, ariaLabel }) => {
   const { theme } = useTheme();
   const instanceId = useId();
   const resolvedLayoutId = layoutId ?? `segmented-active-${instanceId}`;
@@ -63,9 +65,9 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
       display: 'flex',
       width: '100%',
       padding: theme.space['Space.2XS'],
-      backgroundColor: nested ? theme.Color.Base.Surface[3] : theme.Color.Base.Surface[2],
+      backgroundColor: theme.Color.Base.Surface[2],
       borderRadius: theme.radius['Radius.Full'],
-      ...theme.border.getBorder1px(nested ? theme.Color.Base.Surface[2] : theme.Color.Base.Surface[3]),
+      ...theme.border.getBorder1px(theme.Color.Base.Surface[3]),
       position: 'relative',
       gap: theme.space['Space.2XS'],
       boxSizing: 'border-box',
