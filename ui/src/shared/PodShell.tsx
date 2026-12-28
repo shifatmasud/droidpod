@@ -319,7 +319,10 @@ export default function PodShell(props: PodShellProps) {
             <h1 style={{ margin: 0, fontSize: T.Title.M.fontSize, lineHeight: T.Title.M.lineHeight, fontWeight: T.Title.M.fontWeight, whiteSpace: 'nowrap' }}>{props.name}</h1>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: S.M }}>
-            <div style={{ flex: 'none' }}><Button variant="secondary" size="M" style={{ width: S['5XL'], height: S['5XL'], minWidth: S['5XL'], minHeight: S['5XL'], flex: 'none' }} aria-label={mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            {/* Theme toggle fill = tab container div fill (Base Surface[3],
+                SegmentedTab track): adjacent header controls read as one
+                group, never Surface[2] beside Surface[3] (2026-12-29). */}
+            <div style={{ flex: 'none' }}><Button variant="secondary" size="M" customFill={p.Base.Surface[3]} style={{ width: S['5XL'], height: S['5XL'], minWidth: S['5XL'], minHeight: S['5XL'], flex: 'none' }} aria-label={mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
               icon={mode === 'dark' ? <Sun size={S.XL - S.XS} weight="bold" /> : <Moon size={S.XL - S.XS} weight="bold" />} onClick={props.onToggleMode} /></div>
             <div style={{ width: `min(${S['9XL'] + S['5XL']}px, calc(100vw - ${S['9XL'] + S['5XL'] + S['5XL'] + S.XL + S.L + S.S}px))`, flex: 'none' }}>
               <SegmentedTab ariaLabel={`${props.name} pages`} layoutId="pod-pages" activeTab={page} onTabClick={props.onPage}
