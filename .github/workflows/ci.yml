@@ -171,7 +171,7 @@ jobs:
       - name: Verify APK ABI and DEFLATE-compressed native library
         run: |
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs android-app/build/droidpod.apk \
-            | grep -F "Signer #1 certificate SHA-256 digest: 0691b1a8f4de3b64078a5c51c4944572ec91778858465708b15d0f0d8985626c"
+            | grep -F "Signer #1 certificate SHA-256 digest: e36d02aa830cad252ce4d94320ff9538a7dcaa0fc5c98217721c76fb3608b3b8"
           "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging android-app/build/droidpod.apk \
             | grep -Fx "native-code: '$TARGET_ABI'"
           python3 -c '
