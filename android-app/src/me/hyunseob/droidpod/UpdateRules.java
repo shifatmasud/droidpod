@@ -26,7 +26,7 @@ final class UpdateRules {
      * refuses an update signed with any other key than the installed app's, so
      * a copy with another certificate cannot be updated from the releases.
      */
-    static final String RELEASE_CERT = "0691b1a8f4de3b64078a5c51c4944572ec91778858465708b15d0f0d8985626c";
+    static final String RELEASE_CERT = "e36d02aa830cad252ce4d94320ff9538a7dcaa0fc5c98217721c76fb3608b3b8";
 
     // What an update is doing, as BridgeState.updatePhase and phone_status.update.state say it.
     static final String IDLE = "idle";
