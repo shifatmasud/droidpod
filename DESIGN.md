@@ -2,9 +2,101 @@
 
 ## Direction
 
-Intuition-first utility standard (`Canon`, `seed:bf36e12a00100b16`) benchmarked against Tailscale, Cloudflare WARP, and Bitwarden. Designed for a set-and-forget headless Android phone appliance: immediate 0.5-second glanceability, zero decorative metaphor, progressive first-run setup that gets out of the way once live, and token-for-token visual continuity between the Android app (`MainActivity.java`) and browser OAuth consent page (`tsfunnel/authorize.go`).
+Shade-DS is the design system for the owner UI (Shifat Masud's
+[Shade-DS](https://github.com/shifatmasud/Shade-DS)): one familiar,
+calm surface, high-contrast typography hierarchy, pill search/hover/
+selected shapes, and every token from Theme.tsx — colors, type,
+spacing, radius, motion, and borders. Reuse the shared components
+exact with their dependencies; never invent near-equivalents or
+hardcode one-offs. The canonical design linter enforces this in CI.
 
-## Color Tokens
+Surfaces, in order of truth:
+
+1. **Owner UI (primary):** React + Framer Motion in `ui/`
+   (`ui/src/shared/` is the shared pod surface — PodShell, Button,
+   Input, Toggle, SegmentedTab, MorphLayout), built by
+   `npm --prefix ui run build` into `tsfunnel/ownerui/` and served
+   embedded at `/owner`. The committed bundle must always be rebuilt
+   from current source in the same change that touches `ui/src`.
+2. **Native Android app** (`MainActivity.java`) and the **browser
+   OAuth consent page** (`tsfunnel/authorize.go`) still carry the
+   legacy palette table below. They are continuity surfaces, not the
+   design-system source; new UI work lands in the Shade-DS owner UI.
+
+## Owner UI tokens (Shade-DS Theme.tsx, copied exact)
+
+Token source of truth in this repo: `ui/src/shared/theme.ts`
+(light/dark palettes, Space/Radius/Time/Opacity/Height/Type scales),
+adapted to Core components by
+`ui/src/shared/components/core/sub-components/theme-shim.ts`.
+Borders only via the Theme.tsx custom `getBorder1px` /
+`getBorder1pxEdge` box-shadow technique and focus rings only via
+`getOutline2px` (Focus Content token) — never plain CSS borders.
+
+- **Light semantic contrast (Shade-DS `1ff5878`, 2026-12-29):**
+  Success Content `#137333` on Surface `#E6F4EA` (5.24:1), Warning
+  Content `#935200` on Surface `#FFF8E1` (5.73:1). The linter's
+  `semantic-contrast` rule guards every semantic Content-on-Surface
+  pair at WCAG 4.5; `ui/src/shared/theme.ts` is an explicit
+  design-lint root so the guard actually scans it.
+- **Typography:** titles Base Content 1, body/labels Content 2;
+  Content 3 is for borders/scrollbars only, never text.
+- **Spacing/proximity:** approved card gaps are locked — cards
+  Space.XL padding and Space.XL between cards, Space.L/S/XS inside;
+  inside-card gaps never exceed the card-to-card gap. Related things
+  read as one unit, separate things never merge.
+
+## Owner UI interaction law
+
+- **Buttons:** auto width/height, minimum Space.5XL (48px) both
+  ways, Shade padding, pill Radius.Full, one full-area StateLayer
+  hover (scale-only at constant Opacity.Hover, 300ms Time.3x
+  ease-out grow / ease-in shrink, one free layer per container that
+  glides item to item without retrigger) plus soft RippleLayer
+  (Opacity.Pressed). Content is never cut off.
+- **SegmentedTab:** pill track and selected pill (Radius.Full),
+  selected pill glides by shared `layoutId` on the StateLayer grow
+  transition, each tab ≥48px with the same StateLayer hover + soft
+  ripple as Button, and a keyboard `focus-visible` getOutline2px
+  Focus ring. Touch scrub across columns is kept.
+- **Toggle:** 48×48 hit area, pill track, keyboard `focus-visible`
+  getOutline2px Focus ring on the 48px hit wrapper; pointer focus shows no ring.
+- **Check items are expandable cards, not button rows:** the card
+  carries surface + Shade 1px border + Radius.L, the header is
+  disclosure semantics only (aria-expanded/aria-controls, ≥48px),
+  and the one visible StateLayer is clipped to the full card.
+- **Morph layout:** every layout size/position change morph-animates
+  with Framer Motion native `layout` / `LayoutGroup` /
+  `AnimatePresence`, propagating through nested layers up and down —
+  no jumpcuts, zero fade/opacity animation anywhere, fully opaque,
+  reduced motion is instant.
+- **Dead UI is removed, not kept:** a component with no importer and
+  no export is deleted (HoverPillRows, 2026-12-29); check cards
+  above are the one pattern for expandable rows.
+- **Proof:** real UI only — headless real-build screenshots labelled
+  as headless, all states shown (open/closed, selected, hover,
+  focus, disabled, empty/loading/error where relevant); mockups are
+  never proof. Real-device (Galaxy M02s) feel is verified separately
+  and never claimed from headless shots.
+
+## Design lint (canonical, vendored byte-identical)
+
+`scripts/design-lint.mjs` + `scripts/design-lint.test.mjs` are
+vendored byte-identical from Shade-DS (re-vendored at `1ff5878` +
+zero-fade `00c0918`,
+2026-12-29) and configured by `design-lint.config.json`
+(roots `ui/src` + `ui/src/shared/theme.ts`). Fix the shared
+component/token, not the call site; every allowlist entry needs a
+reason. Run: `node scripts/design-lint.test.mjs && node scripts/design-lint.mjs`
+plus `npm --prefix ui test`.
+
+## Legacy native + OAuth palette (continuity only)
+
+The Android app and OAuth consent page predate the Shade-DS owner
+UI and still use this palette token-for-token between themselves.
+Do not extend it to new surfaces.
+
+### Legacy color tokens
 
 | Role | Token | Hex | Usage |
 | --- | --- | --- | --- |
@@ -24,13 +116,13 @@ Intuition-first utility standard (`Canon`, `seed:bf36e12a00100b16`) benchmarked 
 | Inline Link | `blue` | `#6CB6FF` | Inline card actions (`Copy`, `New`, `Share`) |
 | Destructive | `red` | `#F87171` | `Revoke All` button label |
 
-## Typography
+### Legacy typography
 
 - **UI Sans:** System sans (`Roboto` on Android, system sans stack on OAuth web) with `sans-serif-medium` for headings, tabs, buttons, and row titles.
 - **Data / Monospace:** System monospace (`Typeface.MONOSPACE` on Android, `ui-monospace` stack with `font-variant-numeric: tabular-nums` on OAuth web) reserved strictly for the 6-digit pairing code, MCP URL, hostname/webhook inputs, and OAuth metadata values.
 - **Scale:** App title `20sp`, section headings `16–18sp`, primary status `16sp`, body/controls `13–14sp`, helper captions `12sp`, pairing code `32sp` bold (`26px` on OAuth input).
 
-## Layout, Spacing & Native Ergonomics
+## Layout, spacing & native ergonomics
 
 - **Information Architecture:**
   - **First-Run Setup (`activeTab == HOME` before initial 5/5):** Shows completed steps as compact single-line checks and expands only the single active blocking step (surfacing the Android 13+ Restricted Settings card directly above Accessibility / Notification Access). Automatically transitions to **Home** at 5/5.
