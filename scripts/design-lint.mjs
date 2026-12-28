@@ -111,13 +111,13 @@ const RULES = [
   { id: 'ripple-soft', hint: 'ripple = soft filled circle, scale-only, no border ring',
     test: (line, f) => /ripple/i.test(f + line) && borderViolation(line) },
   // 3 pill only buttons (Shifat 2026-12-29): Radius.Full is reserved for
-  // buttons, plus search (named exception, 2026-12-29). Inputs/chat
-  // rows/composer/badges/toggle tracks use
+  // buttons, plus named exceptions search, toggles, and chat prompt
+  // input (2026-12-29). Other inputs/chat rows/badges use
   // Radius.L/M/XL. Circles are not pills: square avatar/dot/disc/thumb
   // elements use 50% (or aria-hidden equal-size spans), never Radius.Full
   // on an elongated surface.
-  { id: 'pill', hint: 'pill shape only buttons + search exception: input/rows/composer/badge/toggle = Radius.L/M/XL',
-    test: (line, f) => !isToken(f) && !/theme-shim/.test(f) && !/Button\.tsx$/.test(f) &&
+  { id: 'pill', hint: 'pill only buttons + search/toggle/chat-prompt exceptions: other input/rows/badge = Radius.L/M/XL',
+    test: (line, f) => !isToken(f) && !/theme-shim/.test(f) && !/(Button|Toggle)\.tsx$/.test(f) &&
       !/^\s*(\/\/|\*)/.test(line) &&
       /(Radius\.Full|radius-full|9999px)/.test(line) &&
       !/aria-hidden/.test(line) },

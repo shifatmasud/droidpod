@@ -13,8 +13,9 @@ const cases = [
   ['buttons-48-auto', 'src/Button.tsx', "minHeight: 32", "minHeight: Space['5XL']"],
   ['ripple-soft', 'src/RippleLayer.tsx', "borderWidth: 2", "transform: scale(1)"],
   ['pill', 'src/Input.tsx', "input borderRadius: Radius.Full", "input borderRadius: Radius.L"],
-  ['pill', 'src/Toggle.tsx', "track borderRadius: theme.radius['Radius.Full']", "track borderRadius: theme.radius['Radius.M']"],
-  ['pill', 'src/styles.css', ".composer { border-radius: var(--shade-radius-full); }", ".composer { border-radius: var(--shade-radius-xl); }"],
+  // Pill exceptions: Toggle.tsx + chat-prompt composer (ignore-tagged).
+  ['pill', 'src/ChatRow.tsx', "row borderRadius: theme.radius['Radius.Full']", "row borderRadius: theme.radius['Radius.L']"],
+  ['pill', 'src/styles.css', ".composer { border-radius: var(--shade-radius-full); }", ".composer { border-radius: var(--shade-radius-full); } /* design-lint-ignore: chat prompt pill exception */"],
   ['sl-full-area', 'src/Card.tsx', "stateLayer inset: 4", "stateLayer inset: 0"],
   ['check-card', 'src/CheckRow.tsx', "<button onClick={toggle}>", "<div aria-expanded={open}>"],
   ['morph-layout', 'src/Accordion.tsx', "transition: max-height 300ms", "<motion.div layout>"],

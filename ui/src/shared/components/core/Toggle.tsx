@@ -53,7 +53,7 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
   const trackStyle: React.CSSProperties = {
     width: theme.space['Space.3XL'],
     height: theme.space['Space.XL'],
-    borderRadius: theme.radius['Radius.M'], // pill only buttons: switch track Radius.M, thumb circle
+    borderRadius: theme.radius['Radius.Full'], // pill exceptions: toggles pill, thumb circle (2026-12-29)
     display: 'flex',
     alignItems: 'center',
     padding: theme.space['Space.XS'],
@@ -84,7 +84,7 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
   };
 
   const track = (
-    <div onClick={activate} style={{ minWidth: theme.space['Space.5XL'], minHeight: theme.space['Space.5XL'], display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, borderRadius: theme.radius['Radius.M'], ...(focused && !disabled ? theme.border.getOutline2px(theme.Color.Focus.Content['1']) : {}) }}>
+    <div onClick={activate} style={{ minWidth: theme.space['Space.5XL'], minHeight: theme.space['Space.5XL'], display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, borderRadius: theme.radius['Radius.Full'], ...(focused && !disabled ? theme.border.getOutline2px(theme.Color.Focus.Content['1']) : {}) }}>
     <motion.div
       role="switch"
       aria-checked={isOn}
