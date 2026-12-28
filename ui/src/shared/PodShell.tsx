@@ -226,10 +226,16 @@ export default function PodShell(props: PodShellProps) {
   const divider = <div aria-hidden="true" style={{ height: 0, margin: `${S.L}px 0`, ...getBorder1pxEdge(diffusedBorderColor(p.Base.Content[1]), 'bottom') }} />;
   // Text actions reuse the exact Shade-DS Button (tertiary), never a
   // raw button element: same StateLayer hover (Time.3x), no tap highlight.
-  const textLink = (text: string, onClick: () => void, color: string = p.Focus.Content[1], a11y?: { ariaLabel?: string; expanded?: boolean; controls?: string }) => (
+  // Inline text actions (Copy/Hide in a row) use negative margins so the
+  // glyph aligns to the row edge. Standalone actions (Hide options,
+  // Continue) must NOT: the visible hover pill would stick out past the
+  // card inset and nearly touch the field above (optical misalignment,
+  // 2026-12-29). Standalone = margin 0, pill edge aligns with the card
+  // content edge / input edge, glyph inset Space.L inside the pill.
+  const textLink = (text: string, onClick: () => void, color: string = p.Focus.Content[1], a11y?: { ariaLabel?: string; expanded?: boolean; controls?: string; standalone?: boolean }) => (
     <Button layout variant="tertiary" size="S" label={text} customColor={color} onClick={onClick}
       aria-label={a11y?.ariaLabel} aria-expanded={a11y?.expanded} aria-controls={a11y?.controls}
-      style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, color, fontFamily: shadeFonts.Readable, fontSize: T.Label.L.fontSize, fontWeight: T.Label.L.fontWeight, lineHeight: T.Label.L.lineHeight, whiteSpace: 'nowrap' }} />
+      style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: a11y?.standalone ? 0 : `-${S.M}px -${S.L}px`, color, fontFamily: shadeFonts.Readable, fontSize: T.Label.L.fontSize, fontWeight: T.Label.L.fontWeight, lineHeight: T.Label.L.lineHeight, whiteSpace: 'nowrap' }} />
   );
   const toggleRow = (r: PodToggleRow) => (
     <Morph layout="position" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.L, marginTop: S.L }}>
@@ -279,9 +285,9 @@ export default function PodShell(props: PodShellProps) {
 
   return (
     <main style={{ minHeight: '100dvh', background: p.Base.Surface[1], color: p.Base.Content[1], fontFamily: shadeFonts.Readable, padding: `${S.L}px ${S.L}px ${S.XL}px`, boxSizing: 'border-box' }}>
-      {/* Exact Starfall custom scrollbar (styles.css): Space.XS pill,
+      {/* Exact Starfall custom scrollbar (styles.css): Space.XS bar,
           Content 3 diffused, no track/buttons/corner, short centered
-          pill, deepens hover/drag. Tokens from theme.ts. */}
+          thumb, deepens hover/drag. Tokens from theme.ts. */}
       <style>{`
         html { scrollbar-gutter: stable; -webkit-tap-highlight-color: transparent; }
         * { -webkit-tap-highlight-color: transparent; }
@@ -296,13 +302,13 @@ export default function PodShell(props: PodShellProps) {
         *::-webkit-scrollbar-thumb {
           --scrollbar-thumb-current: var(--shade-scrollbar-thumb);
           background: linear-gradient(to bottom, transparent 0 calc(50% - var(--shade-space-4xl)), var(--scrollbar-thumb-current) calc(50% - var(--shade-space-4xl)) calc(50% + var(--shade-space-4xl)), transparent calc(50% + var(--shade-space-4xl)) 100%);
-          border-radius: var(--shade-radius-full);
+          border-radius: var(--shade-radius-s);
         }
         *::-webkit-scrollbar-thumb:hover { --scrollbar-thumb-current: var(--shade-scrollbar-thumb-hover); }
         *::-webkit-scrollbar-thumb:active { --scrollbar-thumb-current: var(--shade-scrollbar-thumb-active); }
       `}</style>
       {/* One LayoutGroup: framer layout propagation (cards, rows,
-          segmented pills) is scoped to this shell, nested both
+          segmented tabs) is scoped to this shell, nested both
           ways — child expands morph ancestors/siblings, parent
           morphs carry Morph children. Zero fade everywhere. */}
       <LayoutGroup id="pod-shell">
@@ -357,7 +363,7 @@ export default function PodShell(props: PodShellProps) {
               style={{ width: '100%', height: 'auto', padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, justifyContent: 'flex-start', color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight, textAlign: 'left', whiteSpace: 'normal' }}>
               <span style={{ display: 'block', flex: 1, minWidth: 0, whiteSpace: 'normal', textAlign: 'left' }}>{props.setup.tailnetHint.text}</span>
             </Button>}</div></Expand>
-            <Expand open={props.setup.canSkip}><div style={{ marginTop: S.L }}>{textLink('Continue without all permissions →', props.setup.onContinue)}</div></Expand>
+            <Expand open={props.setup.canSkip}><div style={{ marginTop: S.M }}>{textLink('Continue without all permissions →', props.setup.onContinue, p.Focus.Content[1], { standalone: true })}</div></Expand>
           </MorphSection>
         </> : page === 'home' ? <>
           <MorphSection style={banner(paused ? 'warning' : 'success')} aria-label="Status">
@@ -501,7 +507,7 @@ export default function PodShell(props: PodShellProps) {
             {body(props.webhook.body)}
             {fieldLabel('Webhook URL', S.L, webhookUrlId)}
             <Input id={webhookUrlId} autoComplete="off" style={{ boxSizing: 'border-box' }} ariaLabel="Webhook URL" value={props.webhook.url} placeholder="https://example.com/hook" onChange={e => props.webhook.onUrl(e.target.value)} />
-            <div style={{ marginTop: S.L }}>{textLink(webhookMore ? 'Hide options' : 'More options', () => setWebhookMore(!webhookMore), p.Focus.Content[1], { ariaLabel: webhookMore ? 'Hide webhook options' : 'Show webhook options', expanded: webhookMore, controls: webhookMoreId })}</div>
+            <div style={{ marginTop: S.M }}>{textLink(webhookMore ? 'Hide options' : 'More options', () => setWebhookMore(!webhookMore), p.Focus.Content[1], { ariaLabel: webhookMore ? 'Hide webhook options' : 'Show webhook options', expanded: webhookMore, controls: webhookMoreId, standalone: true })}</div>
             <Expand open={webhookMore}><div id={webhookMoreId} role="region" aria-label="Webhook options">
             {fieldLabel('Signing secret (optional)', S.L, webhookSecretId)}
             <Input id={webhookSecretId} autoComplete="new-password" style={{ boxSizing: 'border-box' }} ariaLabel="Signing secret" type="password" value={props.webhook.secret} placeholder="Signs each delivery with HMAC-SHA256" onChange={e => props.webhook.onSecret(e.target.value)} />

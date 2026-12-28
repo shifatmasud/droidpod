@@ -4,8 +4,9 @@
 
 Shade-DS is the design system for the owner UI (Shifat Masud's
 [Shade-DS](https://github.com/shifatmasud/Shade-DS)): one familiar,
-calm surface, high-contrast typography hierarchy, pill search/hover/
-selected shapes, and every token from Theme.tsx — colors, type,
+calm surface, high-contrast typography hierarchy, pill shape only
+for buttons + search (inputs/rows/badges/toggle tracks use Radius.L/M),
+and every token from Theme.tsx — colors, type,
 spacing, radius, motion, and borders. Reuse the shared components
 exact with their dependencies; never invent near-equivalents or
 hardcode one-offs. The canonical design linter enforces this in CI.
@@ -55,14 +56,17 @@ Borders only via the Theme.tsx custom `getBorder1px` /
   glides item to item without retrigger) plus soft RippleLayer
   (Opacity.Pressed). Content is never cut off.
 - **SegmentedTab:** the old perfect tabs (restored 2026-12-29) —
-  Radius.M track (Surface 2, Shade 1px border Surface 3), active
+  Radius.M track (Surface 3, Shade 1px border Surface 3), active
   Surface 1 at calc(Radius.M − Space.2XS), identical in header and
   card-nested (no variant, no pill/StateLayer/ripple redesign).
+  Figure-ground: cards are Surface 2, so the segmented track is
+  Surface 3 — card and segmented surfaces always differ.
   The active surface glides by shared `layoutId` on the StateLayer
   grow transition, each tab ≥48px, keyboard `focus-visible`
   getOutline2px Focus ring, reduced motion is instant. Touch scrub
   across columns is kept.
-- **Toggle:** 48×48 hit area, pill track, keyboard `focus-visible`
+- **Toggle:** 48×48 hit area, Radius.M track with circle thumb
+  (pill shape only buttons), keyboard `focus-visible`
   getOutline2px Focus ring on the 48px hit wrapper; pointer focus shows no ring.
   Reduced motion is instant (no spring/clip reveal).
 - **A11y/Gestalt (2026-12-29):** disclosures carry

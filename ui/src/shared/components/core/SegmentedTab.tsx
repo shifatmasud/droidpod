@@ -14,8 +14,10 @@
  *   new sTabs. Our old tabs was perfect." Radius.M track, active
  *   calc(Radius.M - Space.2XS), no pill/StateLayer/ripple redesign.
  * - 1:1 parity: ONE look everywhere. Header and card-nested render the
- *   exact same component/tokens (track Surface[2], border Surface[3],
- *   active Surface[1]); no `nested` variant.
+ *   exact same component/tokens (track Surface[3], border Surface[3],
+ *   active Surface[1]); no `nested` variant. Figure-ground (2026-12-29):
+ *   cards are Surface[2], so the track is Surface[3] — card and segmented
+ *   surfaces always differ, on the page (Surface[1]) and inside cards.
  * - type="button", aria-pressed, keyboard activation (click detail 0),
  *   Space.5XL (48px) touch height; geometry/motion/sound unchanged.
  * - Keyboard focus-visible getOutline2px Focus ring (same pattern as
@@ -62,7 +64,7 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
       display: 'flex',
       width: '100%',
       padding: theme.space['Space.2XS'],
-      backgroundColor: theme.Color.Base.Surface[2],
+      backgroundColor: theme.Color.Base.Surface[3],
       borderRadius: theme.radius['Radius.M'],
       ...theme.border.getBorder1px(theme.Color.Base.Surface[3]),
       position: 'relative',

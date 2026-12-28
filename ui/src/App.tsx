@@ -329,7 +329,7 @@ export default function App() {
         <Morph layout="position" style={{ display: 'flex', gap: S.S, alignItems: 'center', marginTop: S.M }}>
           <Input ariaLabel="Package name to protect" autoComplete="off" value={guardEntry} placeholder="com.example.bank"
             wrapperStyle={{ flex: 1, minWidth: 0 }}
-            style={{ boxSizing: 'border-box', borderRadius: R.Full, backgroundColor: p.Base.Surface[1] }}
+            style={{ boxSizing: 'border-box', borderRadius: R.L, backgroundColor: p.Base.Surface[1] }}
             onChange={e => setGuardEntry(e.target.value)} />
           <Button variant="primary" size="M" label="Protect" aria-label="Protect this package"
             onClick={() => { if (guardEntry.trim()) { void act({ action: 'set_guard_app', entry: guardEntry.trim(), on: true }, `${guardEntry.trim()} protected.`); setGuardEntry(''); } }} />
