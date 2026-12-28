@@ -277,7 +277,7 @@ export default function App() {
           <p style={{ ...sectionBody, margin: `${S.L}px 0 0` }}>
             Pairing is locked after wrong codes.{' '}
             <Button variant="tertiary" size="S" label="Unlock pairing" customColor={p.Focus.Content[1]}
-              style={{ height: 'auto', padding: `${S.S}px ${S.L}px`, margin: `-${S.S}px -${S.L}px`, color: p.Focus.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
+              style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, color: p.Focus.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
               onClick={() => act({ action: 'pairing_unlock' }, 'Pairing unlocked.')} />
           </p>
         )}
@@ -312,7 +312,7 @@ export default function App() {
           <div key={entry} style={splitRow}>
             <span style={rowLabel}>{entry}</span>
             <Button variant="tertiary" size="S" label="Remove" customColor={p.Error.Content[1]}
-              style={{ height: 'auto', padding: `${S.S}px ${S.L}px`, margin: `-${S.S}px -${S.L}px`, color: p.Error.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
+              style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, color: p.Error.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
               onClick={() => act({ action: 'set_guard_app', entry, on: false }, `${entry} unprotected.`)} />
           </div>
         ))}
@@ -341,7 +341,7 @@ export default function App() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L, margin: `${S.L}px 0 ${S.S}px` }}>
           <h3 style={{ ...sectionTitle, fontSize: T.Title.S.fontSize, lineHeight: T.Title.S.lineHeight, margin: 0 }}>Recent activity</h3>
           <Button variant="tertiary" size="S" label={activityOpen ? 'Hide' : 'Show'} customColor={p.Focus.Content[1]}
-            style={{ height: 'auto', padding: `${S.S}px ${S.L}px`, margin: `-${S.S}px -${S.L}px`, color: p.Focus.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
+            style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, color: p.Focus.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
             onClick={() => setActivityOpen(!activityOpen)} />
         </div>
         {activityOpen && <>

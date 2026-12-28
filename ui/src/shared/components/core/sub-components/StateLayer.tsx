@@ -16,12 +16,15 @@ import { shadeTokens } from '../../../theme';
 // HoverPillRows, SegmentedTab) — no duplicate hover constants.
 export const STATE_LAYER_GROW_TRANSITION = {
   duration: shadeTokens.Time["3x"] / 1000,
-  ease: 'easeOut',
+  ease: [0.22, 1, 0.36, 1],
 } as const;
 export const STATE_LAYER_SHRINK_TRANSITION = {
   duration: shadeTokens.Time["3x"] / 1000,
-  ease: 'easeIn',
+  ease: [0.4, 0, 1, 1],
 } as const;
+/* Row-to-row glide reuses the grow transition (canonical Starfall
+   HoverPillRows): transform x/y only, never layout, never opacity. */
+export const STATE_LAYER_MOVE_TRANSITION = STATE_LAYER_GROW_TRANSITION;
 const FORCED_SPRING = { type: 'spring', stiffness: 600, damping: 34 } as const;
 
 interface LayerInstance {
@@ -148,14 +151,17 @@ export default function StateLayer({
                 position: 'absolute',
                 left: currentX,
                 top: currentY,
+                width: maxDiameter,
+                height: maxDiameter,
+                x: '-50%',
+                y: '-50%',
                 backgroundColor: color as any,
-                borderRadius: shadeTokens.Radius.Full,
-                transform: 'translate(-50%, -50%)',
+                borderRadius: '50%',
                 opacity: opacity,
               }}
-              initial={{ width: 0, height: 0 }}
-              animate={{ width: layer.isActive ? maxDiameter : 0, height: layer.isActive ? maxDiameter : 0 }}
-              exit={{ width: 0, height: 0, transition: reducedMotion ? { duration: 0 } : (transition || STATE_LAYER_SHRINK_TRANSITION) }}
+              initial={{ scale: 0 }}
+              animate={{ scale: layer.isActive ? 1 : 0 }}
+              exit={{ scale: 0, transition: reducedMotion ? { duration: 0 } : (transition || STATE_LAYER_SHRINK_TRANSITION) }}
               transition={getLayerTransition(layer.isActive)}
               onAnimationComplete={() => { if (!layer.isActive) setLayers(prev => prev.filter(l => l.id !== layer.id)); }}
             />

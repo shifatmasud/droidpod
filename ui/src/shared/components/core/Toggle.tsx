@@ -76,6 +76,7 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
   };
 
   const track = (
+    <div onClick={activate} style={{ minWidth: theme.space['Space.5XL'], minHeight: theme.space['Space.5XL'], display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
     <motion.div
       role="switch"
       aria-checked={isOn}
@@ -124,6 +125,7 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
         }}
       />
     </motion.div>
+    </div>
   );
 
   if (!label) return track;

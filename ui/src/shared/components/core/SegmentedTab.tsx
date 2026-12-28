@@ -96,7 +96,7 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
               cursor: 'pointer',
               position: 'relative',
               zIndex: 1,
-              ...theme.Type.Readable.Label.S,
+              ...theme.Type.Readable.Label.M,
               transition: `color ${theme.time['Time.3x']} ease-out`,
               outline: 'none',
               whiteSpace: 'nowrap',
@@ -117,7 +117,7 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
                 transition={STATE_LAYER_GROW_TRANSITION}
               />
             )}
-            <span style={{ display: 'flex', alignItems: 'center', gap: theme.space['Space.S'], opacity: isActive ? 1 : 0.7 }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: theme.space['Space.S'], fontWeight: isActive ? 600 : 500 }}>
               {tab.icon}
               {tab.title}
             </span>

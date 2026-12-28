@@ -9,7 +9,7 @@
  * - label optional (Starfall rows already label; no duplicate uppercase label),
  *   plus placeholder/ariaLabel/autoComplete/onKeyDown/wrapperStyle passthrough.
  * - Exact focus glow, getBorder1px resting border, typing/press/release
- *   sounds, Height.M, Body.M unchanged. Callers pass Surface[2] fill +
+ *   sounds, Space.5XL (48px) pill field, Body.M unchanged. Callers pass Surface[2] fill +
  *   Radius.L via upstream style prop so the field reads on Starfall's
  *   white settings surface (upstream Surface[1]/Radius.S defaults kept).
  */
@@ -35,9 +35,9 @@ const Input: React.FC<InputProps> = ({ label, value, onChange, type = 'text', st
 
   const baseInputStyle: React.CSSProperties = {
     width: '100%',
-    height: theme.height['Height.M'],
+    height: theme.space['Space.5XL'], minHeight: theme.space['Space.5XL'],
     padding: `0 ${theme.space['Space.M']}`,
-    borderRadius: theme.radius['Radius.S'],
+    borderRadius: theme.radius['Radius.Full'],
     /* Shade-DS custom 1px border (getBorder1px), never plain CSS border. */
     ...theme.border.getBorder1px(theme.Color.Base.Surface[3]),
     backgroundColor: theme.Color.Base.Surface[1],
@@ -55,7 +55,6 @@ const Input: React.FC<InputProps> = ({ label, value, onChange, type = 'text', st
         display: 'block', 
         marginBottom: theme.space['Space.XS'], 
         color: theme.Color.Base.Content[2],
-        opacity: theme.opacity['Opacity.High']
       }}>
         {label}
       </label>)}
