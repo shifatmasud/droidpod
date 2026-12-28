@@ -10,11 +10,5 @@
   "canonicalDirs": [
     "ui/src/shared/components/core"
   ],
-  "allowlist": [
-    {
-      "rule": "typography-tokens",
-      "path": "ui/src/shared/components/core/Accordion.tsx",
-      "reason": "fontWeight 600 is exact Shade-DS Accordion title style; changing it breaks exact port parity. Fix upstream in Shade-DS (write permission off), then re-port."
-    }
-  ]
+  "allowlist": []
 }

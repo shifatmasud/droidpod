@@ -72,8 +72,8 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
     ...theme.Type.Readable.Label.S,
     color: isHovered || isOpen ? theme.Color.Base.Content[1] : theme.Color.Base.Content[2],
     textTransform: 'uppercase',
-    letterSpacing: '0.08em',
-    fontWeight: 600,
+    letterSpacing: `calc(${theme.Type.Readable.Label.S.letterSpacing} * 4)`, // exact Shade 0.08em = 4x Label.S tracking, token-derived
+    fontWeight: theme.Type.Readable.Title.S.fontWeight, // exact Shade 600 via token
   };
 
   // Gestalt continuity: body text aligns with the header title (one
