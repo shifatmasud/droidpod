@@ -151,6 +151,8 @@ public class MainActivity extends Activity {
         box.addView(text);
         Button retry = new Button(this);
         retry.setText("Retry");
+        retry.setMinHeight(dp(48));
+        retry.setMinWidth(dp(48));
         retry.setOnClickListener(v -> { if (!showWebUi()) showWebViewError(); });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -229,7 +231,7 @@ public class MainActivity extends Activity {
         }
         for (int which : new int[] {AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE}) {
             Button b = dialog.getButton(which);
-            if (b != null) b.setFilterTouchesWhenObscured(true);
+            if (b != null) { b.setFilterTouchesWhenObscured(true); b.setMinHeight(dp(48)); b.setMinWidth(dp(48)); }
         }
         pendingSetupDialog = dialog;
     }
