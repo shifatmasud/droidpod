@@ -6,6 +6,7 @@ const stateLayer=readFileSync('src/shared/components/core/sub-components/StateLa
 const hoverRows=readFileSync('src/shared/components/core/HoverPillRows.tsx','utf8');
 const button=readFileSync('src/shared/components/core/Button.tsx','utf8');
 const segmented=readFileSync('src/shared/components/core/SegmentedTab.tsx','utf8');
+const morph=readFileSync('src/shared/MorphLayout.tsx','utf8');
 const theme=readFileSync('src/shared/theme.ts','utf8');
 const spacing=[...shell.matchAll(/(?:margin|padding|gap|width|height|fontSize|letterSpacing)(?:Left|Right|Top|Bottom)?\s*:\s*(\d+)/g)].map(m=>+m[1]);
 const checks={
@@ -36,6 +37,8 @@ const checks={
   'StateLayer clipped to full check card, header >=48': shell.includes('<StateLayer color={p.Base.Content[1]} opacity={shadeTokens.Opacity.Hover} parentRef={cardRef} />') && shell.includes("overflow: 'hidden', background: p.Base.Surface[1], borderRadius: R.L") && shell.includes("minHeight: S['5XL'], minWidth: S['5XL'], padding: S.L"),
   'check cards morph layout height-only, zero fade': shell.includes('initial={{ height: 0 }}') && shell.includes("animate={{ height: 'auto' }}") && shell.includes('layout="position"') && shell.includes('<LayoutGroup') && shell.includes('STATE_LAYER_GROW_TRANSITION') && shell.includes('STATE_LAYER_SHRINK_TRANSITION'),
   'no opacity animation in ui/src': !/(?:animate|initial|exit)=\{\{[^}]*opacity/.test(app+hoverRows+stateLayer+segmented) && !segmented.includes('opacity: isActive'),
+  'morph layout: LayoutGroup + layout cards/rows + Expand panels + MorphSwap pages, zero fade': shell.includes('<LayoutGroup id="pod-shell">') && shell.includes('<MorphSwap swapKey=') && (shell.match(/<MorphSection/g)||[]).length>=6 && (shell.match(/<Expand /g)||[]).length>=8 && shell.includes('<ExpandFlex') && shell.includes('<ExpandX') && morph.includes('layout') && morph.includes('AnimatePresence') && morph.includes("height: 'auto'") && !/opacity\s*:/.test(morph) && morph.includes("shadeTokens.Time['3x']") && morph.includes('useReducedMotion'),
+  'morph nested both ways: CheckCard region inside LayoutGroup inside MorphSection card': shell.includes('function CheckCard') && shell.includes('<LayoutGroup id="pod-setup-checks">') && shell.includes('<LayoutGroup id="pod-settings-checks">') && shell.includes('<Expand open={checksOpen}>') && app.includes('<Expand open={activityOpen}>') && app.includes('MorphListItem') && shell.includes('MorphListItem'),
   'buttons >=48 auto Shade padding, soft ripple kept': shell.includes("minHeight: S['5XL'], minWidth: S['5XL']") && shell.includes("width: S['5XL'], height: S['5XL']") && button.includes("minHeight: theme.space['Space.5XL']") && button.includes('RippleLayer'),
 };
 let fail=0; for(const [k,v] of Object.entries(checks)){console.log(v?'ok':'FAIL',k); if(!v)fail++}

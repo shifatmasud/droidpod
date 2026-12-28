@@ -10,4 +10,5 @@ export { default as Button } from './components/core/Button';
 export { default as Input } from './components/core/Input';
 export { default as Toggle } from './components/core/Toggle';
 export { default as SegmentedTab } from './components/core/SegmentedTab';
+export { Expand, ExpandFlex, ExpandX, Morph, MorphListItem, MorphSection, MorphSwap, morphLayoutTransition } from './MorphLayout';
 export * from './theme';

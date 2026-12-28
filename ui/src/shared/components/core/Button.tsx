@@ -43,6 +43,11 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   style?: React.CSSProperties;
   enableSuccess?: boolean;
+  /* Morph layout (2026-12-29): opt-in framer layout so a label
+     change (Copy -> Copied, Pause -> Resume) morphs the button
+     size and glides siblings instead of snapping. Default off:
+     approved Button geometry/motion unchanged unless asked. */
+  layout?: boolean | 'position' | 'size' | 'preserve-aspect';
   // Allow custom motion values
   animate?: any;
   whileHover?: any;
@@ -67,6 +72,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
   enableSuccess = false,
   // standard motion attributes can be default or customized
   animate,
+  layout,
   whileHover,
   whileTap,
   transition,
@@ -296,6 +302,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
 
   return (
     <motion.button
+      layout={layout}
       ref={localRef}
       style={{
         ...baseStyles,

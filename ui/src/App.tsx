@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import PodShell, { agentSetupPrompt, agentFirstPrompt, agentPromptHint, type PodClient } from './shared/PodShell';
+import { Expand, ExpandX, Morph, MorphListItem, MorphSection, MorphSwap } from './shared/MorphLayout';
 import Button from './shared/components/core/Button';
 import Input from './shared/components/core/Input';
 import Toggle from './shared/components/core/Toggle';
@@ -121,12 +123,16 @@ export default function App() {
 
   const p = getShadePalette(mode);
   if (!state) {
-    return <main style={{ minHeight: '100dvh', background: p.Base.Surface[1], color: p.Base.Content[2], display: 'grid', placeItems: 'center', fontFamily: shadeFonts.Readable, padding: shadeTokens.Space.XL, boxSizing: 'border-box', textAlign: 'center' }}>
-      {loadFailed
-        ? <div><p style={{ margin: `0 0 ${shadeTokens.Space.L}px` }}>Could not reach DroidPod. Check the phone is online.</p>
-            <Button variant="primary" size="M" label="Retry" onClick={() => { setLoadFailed(false); void load(); }} /></div>
-        : 'Loading DroidPod…'}
-    </main>;
+    return <MorphSwap swapKey="loading"><main style={{ minHeight: '100dvh', background: p.Base.Surface[1], color: p.Base.Content[2], display: 'grid', placeItems: 'center', fontFamily: shadeFonts.Readable, padding: shadeTokens.Space.XL, boxSizing: 'border-box', textAlign: 'center' }}>
+      <Morph>
+        <p style={{ margin: 0 }}>{loadFailed ? 'Could not reach DroidPod. Check the phone is online.' : 'Loading DroidPod…'}</p>
+        <Expand open={loadFailed}>
+          <div style={{ marginTop: shadeTokens.Space.L }}>
+            <Button variant="primary" size="M" label="Retry" onClick={() => { setLoadFailed(false); void load(); }} />
+          </div>
+        </Expand>
+      </Morph>
+    </main></MorphSwap>;
   }
   const phone = state.phone;
   const paused = phone?.paused ?? state.control.paused;
@@ -187,7 +193,7 @@ export default function App() {
   const splitRow: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: S.S, padding: `${S.S}px 0` };
   const rowLabel: React.CSSProperties = { color: p.Base.Content[1], fontFamily: shadeFonts.Readable, fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight };
 
-  return <PodShell
+  return <MorphSwap swapKey="shell"><PodShell
     name="DroidPod"
     icon={<img src={mode === 'dark' ? podIconDark : podIconLight} alt="" width={shadeTokens.Space.XL + shadeTokens.Space.XS} height={shadeTokens.Space.XL + shadeTokens.Space.XS} style={{ borderRadius: shadeTokens.Radius.M - shadeTokens.Space['2XS'] / 2, display: 'block' }} />}
     mode={mode} onToggleMode={() => {
@@ -218,7 +224,7 @@ export default function App() {
     clients={clients}
     onRevoke={c => act({ action: 'revoke', client_id: c.id }, `${c.name} revoked.`)}
     onRevokeAll={() => act({ action: 'revoke_all' }, 'All clients revoked. Sign in again to keep managing.')}
-    accessExtra={<div><div style={{ fontSize: T.Title.S.fontSize, fontWeight: T.Title.S.fontWeight }}>Default access</div><p style={{ margin: `${S.XS}px 0 0`, color: p.Base.Content[2], fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight }}>Read + write (full access) · phone:read phone:control by default. Pick Read only · phone:read on the consent page when pairing to narrow one agent. Each connected client above shows the scope it actually holds.</p></div>}
+    accessExtra={<Morph layout="position"><div style={{ fontSize: T.Title.S.fontSize, fontWeight: T.Title.S.fontWeight }}>Default access</div><p style={{ margin: `${S.XS}px 0 0`, color: p.Base.Content[2], fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight }}>Read + write (full access) · phone:read phone:control by default. Pick Read only · phone:read on the consent page when pairing to narrow one agent. Each connected client above shows the scope it actually holds.</p></Morph>}
     guard={{ label: 'Protect sensitive apps', body: 'Blocks banking, 2FA authenticators, password managers, and wallets', on: phone?.sensitive_guard ?? true, onToggle: () => act({ action: 'set_guard', on: !(phone?.sensitive_guard ?? true) }, 'Sensitive app guard updated.') }}
     control={{ label: 'Control indicator', body: 'Shows a glowing screen border, a status label, and a cursor that glides to each tap and swipe while an agent is in control. Inputs wait up to 0.3 s for the cursor.', on: phone?.show_overlay ?? true, onToggle: () => act({ action: 'set_overlay', on: !(phone?.show_overlay ?? true) }, 'Control indicator updated.') }}
     screenshots={{
@@ -263,134 +269,151 @@ export default function App() {
     checks={checks}
     setup={setup}
     settingsExtra={<>
-      <section aria-label="Script policy" style={sectionCard}>
+      <MorphSection aria-label="Script policy" style={sectionCard}>
         <h2 style={sectionTitle}>Script policy</h2>
         <p style={sectionBody}>What agents may do with saved scripts. Current: {state.control.effective_script_policy.replaceAll('_', ' ')}.</p>
-        <div style={actionRow}>
+        <Morph layout="position" style={actionRow}>
           {['off', 'saved_only', 'run_approve_save', 'full'].map(pol => (
-            <Button key={pol} variant={state.control.script_policy === pol ? 'primary' : 'secondary'} size="M" customFill={state.control.script_policy === pol ? undefined : p.Base.Surface[1]}
+            <Button layout key={pol} variant={state.control.script_policy === pol ? 'primary' : 'secondary'} size="M" customFill={state.control.script_policy === pol ? undefined : p.Base.Surface[1]}
               label={pol.replaceAll('_', ' ')} aria-pressed={state.control.script_policy === pol}
               onClick={() => act({ action: 'set_script_policy', script_policy: pol }, `Script policy: ${pol.replaceAll('_', ' ')}.`)} />
           ))}
-        </div>
-        {state.control.pairing.locked_for_ms > 0 && (
+        </Morph>
+        <Expand open={state.control.pairing.locked_for_ms > 0}>
           <p style={{ ...sectionBody, margin: `${S.L}px 0 0` }}>
             Pairing is locked after wrong codes.{' '}
             <Button variant="tertiary" size="S" label="Unlock pairing" customColor={p.Focus.Content[1]}
               style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, color: p.Focus.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
               onClick={() => act({ action: 'pairing_unlock' }, 'Pairing unlocked.')} />
           </p>
-        )}
-      </section>
-      <section aria-label="Phone" style={sectionCard}>
+        </Expand>
+      </MorphSection>
+      <MorphSection aria-label="Phone" style={sectionCard}>
         <h2 style={sectionTitle}>Phone</h2>
         <p style={sectionBody}>Update and black screen run on the phone. Same screen here and in the app.</p>
-        <div style={splitRow}>
+        <Morph layout="position" style={splitRow}>
           <span style={rowLabel}>Let agents update DroidPod</span>
           <Toggle ariaLabel="Let agents update DroidPod" isOn={phone?.agent_updates ?? true}
             onToggle={() => act({ action: 'set_agent_updates', on: !(phone?.agent_updates ?? true) }, phone?.agent_updates === false ? 'Agents may update DroidPod.' : 'Agents cannot update DroidPod.')} />
-        </div>
+        </Morph>
         <p style={{ ...sectionBody, margin: `0 0 ${S.S}px` }}>On by default. A paired full-access agent may install a newer signed release; turning this off stops an agent update already under way.</p>
-        <div style={splitRow}>
+        <Morph layout="position" style={splitRow}>
           <span style={rowLabel}>Volume Down pause</span>
           <Toggle ariaLabel="Volume Down pause" isOn={phone?.hardware_pause ?? false}
             onToggle={() => act({ action: 'set_hardware_pause', on: !phone?.hardware_pause }, phone?.hardware_pause ? 'Volume Down pause off.' : 'Volume Down pause on.')} />
-        </div>
-        <div style={{ ...actionRow, marginTop: S.S }}>
-          <Button variant="primary" size="M" label="Check for update"
+        </Morph>
+        <Morph layout="position" style={{ ...actionRow, marginTop: S.S }}>
+          <Button layout variant="primary" size="M" label="Check for update"
             onClick={() => act({ action: nativeBridge() ? 'start_update' : 'open_app' }, 'Update check started on your phone.')} />
           <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="Black screen"
             onClick={() => act({ action: nativeBridge() ? 'black_screen' : 'open_app' }, 'Black screen started on your phone.')} />
           <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="End take control"
             onClick={() => act({ action: nativeBridge() ? 'end_take_control' : 'open_app' }, 'Take control ended.')} />
-        </div>
-      </section>
-      <section aria-label="Protected apps" style={sectionCard}>
+        </Morph>
+      </MorphSection>
+      <MorphSection aria-label="Protected apps" style={sectionCard}>
         <h2 style={sectionTitle}>Protected apps</h2>
         <p style={sectionBody}>Apps agents can never see or control. Add a package name or prefix.</p>
+        <AnimatePresence initial={false}>
         {(phone?.guard_apps ?? []).map(entry => (
-          <div key={entry} style={splitRow}>
-            <span style={rowLabel}>{entry}</span>
-            <Button variant="tertiary" size="S" label="Remove" customColor={p.Error.Content[1]}
-              style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, color: p.Error.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
-              onClick={() => act({ action: 'set_guard_app', entry, on: false }, `${entry} unprotected.`)} />
-          </div>
+          <MorphListItem key={entry}>
+            <div style={splitRow}>
+              <span style={rowLabel}>{entry}</span>
+              <Button variant="tertiary" size="S" label="Remove" customColor={p.Error.Content[1]}
+                style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, color: p.Error.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
+                onClick={() => act({ action: 'set_guard_app', entry, on: false }, `${entry} unprotected.`)} />
+            </div>
+          </MorphListItem>
         ))}
-        <div style={{ display: 'flex', gap: S.S, alignItems: 'center', marginTop: S.M }}>
+        </AnimatePresence>
+        <Morph layout="position" style={{ display: 'flex', gap: S.S, alignItems: 'center', marginTop: S.M }}>
           <Input ariaLabel="Package name" value={guardEntry} placeholder="com.example.bank"
             wrapperStyle={{ flex: 1, minWidth: 0 }}
             style={{ boxSizing: 'border-box', borderRadius: R.Full, backgroundColor: p.Base.Surface[1] }}
             onChange={e => setGuardEntry(e.target.value)} />
           <Button variant="primary" size="M" label="Protect"
             onClick={() => { if (guardEntry.trim()) { void act({ action: 'set_guard_app', entry: guardEntry.trim(), on: true }, `${guardEntry.trim()} protected.`); setGuardEntry(''); } }} />
-        </div>
-      </section>
-      {(state.control.scripts?.length ?? 0) > 0 && (
-        <section aria-label="Saved scripts" style={sectionCard}>
+        </Morph>
+      </MorphSection>
+      <Expand open={(state.control.scripts?.length ?? 0) > 0} collapseGap={S.XL}>
+        <MorphSection aria-label="Saved scripts" style={sectionCard}>
           <h2 style={sectionTitle}>Saved scripts</h2>
-          {state.control.scripts!.map(sc => (
-            <p key={sc.name} style={sectionBody}>{sc.name} — {sc.description} ({sc.approved ? 'approved' : 'not approved'}, {sc.enabled ? 'enabled' : 'disabled'})</p>
+          <AnimatePresence initial={false}>
+          {(state.control.scripts ?? []).map(sc => (
+            <MorphListItem key={sc.name}>
+              <p style={sectionBody}>{sc.name} — {sc.description} ({sc.approved ? 'approved' : 'not approved'}, {sc.enabled ? 'enabled' : 'disabled'})</p>
+            </MorphListItem>
           ))}
+          </AnimatePresence>
           <Button variant="destructive" size="M" label="Stop running scripts"
             onClick={() => act({ action: nativeBridge() ? 'stop_scripts' : 'open_app' }, 'Running scripts stopped.')} />
-        </section>
-      )}
-      <section aria-label="Debug console" style={sectionCard}>
+        </MorphSection>
+      </Expand>
+      <MorphSection aria-label="Debug console" style={sectionCard}>
         <h2 style={sectionTitle}>Debug console</h2>
         <p style={sectionBody}>{phone?.last_status || 'Status'} · v{phone?.app_version || state.version || ''} · Service {phone?.service_running ? 'running' : 'stopped'} · RPC {phone?.rpc_listening ? 'listening' : 'off'} · Control {phone?.control_result || 'unknown'}</p>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L, margin: `${S.L}px 0 ${S.S}px` }}>
           <h3 style={{ ...sectionTitle, fontSize: T.Title.S.fontSize, lineHeight: T.Title.S.lineHeight, margin: 0 }}>Recent activity</h3>
-          <Button variant="tertiary" size="S" label={activityOpen ? 'Hide' : 'Show'} customColor={p.Focus.Content[1]}
+          <Button layout variant="tertiary" size="S" label={activityOpen ? 'Hide' : 'Show'} customColor={p.Focus.Content[1]}
             style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, color: p.Focus.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
             onClick={() => setActivityOpen(!activityOpen)} />
         </div>
-        {activityOpen && <>
+        <Expand open={activityOpen}><>
+        <AnimatePresence initial={false}>
         {(state.activity ?? []).slice(0, 30).map((a, i) => (
-          <p key={i} style={{ color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.S.fontSize, lineHeight: T.Body.S.lineHeight, margin: `${S.XS}px 0` }}>
-            {a.last_at ? new Date(a.last_at).toLocaleString() : ''} · {a.kind}{a.tool ? ` ${a.tool}` : ''}{a.client_name ? ` · ${a.client_name}` : ''}{a.result ? ` · ${a.result}` : ''}{a.error_code ? ` · ${a.error_code}` : ''}{(a.count ?? 1) > 1 ? ` ×${a.count}` : ''}
-          </p>
+          <MorphListItem key={`${a.kind}-${a.tool ?? ''}-${a.first_at ?? i}`}>
+            <p style={{ color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.S.fontSize, lineHeight: T.Body.S.lineHeight, margin: `${S.XS}px 0` }}>
+              {a.last_at ? new Date(a.last_at).toLocaleString() : ''} · {a.kind}{a.tool ? ` ${a.tool}` : ''}{a.client_name ? ` · ${a.client_name}` : ''}{a.result ? ` · ${a.result}` : ''}{a.error_code ? ` · ${a.error_code}` : ''}{(a.count ?? 1) > 1 ? ` ×${a.count}` : ''}
+            </p>
+          </MorphListItem>
         ))}
-        {(state.activity ?? []).length === 0 && <p style={{ color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.S.fontSize, lineHeight: T.Body.S.lineHeight, margin: `${S.XS}px 0` }}>No activity yet.</p>}
+        </AnimatePresence>
+        <Expand open={(state.activity ?? []).length === 0}><p style={{ color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.S.fontSize, lineHeight: T.Body.S.lineHeight, margin: `${S.XS}px 0` }}>No activity yet.</p></Expand>
         <div style={{ marginTop: S.L }}>
           <Button variant="destructive" size="M" label="Clear activity"
             onClick={() => { if (confirm('Clear recent activity?')) void act({ action: 'clear_activity' }, 'Activity cleared.'); }} />
         </div>
-        </>}
-        <div style={{ ...splitRow, paddingTop: S.L }}>
+        </></Expand>
+        <Morph layout="position" style={{ ...splitRow, paddingTop: S.L }}>
           <span style={rowLabel}>Automatic update checks{phone?.update_latest ? ` · ${phone.update_latest} available` : ''}</span>
           <Toggle ariaLabel="Automatic update checks" isOn={phone?.update_checks ?? false}
             onToggle={() => act({ action: 'set_update_checks', on: !phone?.update_checks }, 'Update checks updated.')} />
-        </div>
-      </section>
-      <section aria-label="Crash reports" style={sectionCard}>
+        </Morph>
+      </MorphSection>
+      <MorphSection aria-label="Crash reports" style={sectionCard}>
         <h2 style={sectionTitle}>Crash reports (Sentry)</h2>
         <p style={sectionBody}>Off by default. When on, DroidPod sends only crash and MCP error codes to your own Sentry project — never screen text, typed text, clipboard, files or tokens.</p>
-        <div style={splitRow}>
+        <Morph layout="position" style={splitRow}>
           <span style={rowLabel}>Send crash reports</span>
           <Toggle ariaLabel="Send crash reports" isOn={phone?.sentry_enabled ?? false}
             onToggle={() => act({ action: 'save_sentry', on: !phone?.sentry_enabled, dsn: sentryDsn }, phone?.sentry_enabled ? 'Crash reports off.' : 'Crash reports on.')} />
-        </div>
-        {(phone?.sentry_enabled || phone?.sentry_dsn_set) ? <>
+        </Morph>
+        <Expand open={!!(phone?.sentry_enabled || phone?.sentry_dsn_set)}><>
         <div style={{ margin: `${S.L}px 0 ${S.S}px`, color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Label.L.fontSize, fontWeight: T.Label.L.fontWeight }}>Sentry DSN</div>
         <Input style={{ boxSizing: 'border-box' }} ariaLabel="Sentry DSN" type="password" value={sentryDsn}
           placeholder={phone?.sentry_dsn_set ? 'Saved — leave blank to keep it' : 'https://…@o….ingest.sentry.io/…'}
           onChange={e => { touch(); setSentryDsn(e.target.value); }} />
-        <div style={{ ...actionRow, marginTop: S.L }}>
-          <Button variant="primary" size="M" label="Save"
+        <Morph layout="position" style={{ ...actionRow, marginTop: S.L }}>
+          <Button layout variant="primary" size="M" label="Save"
             onClick={() => act({ action: 'save_sentry', on: phone?.sentry_enabled ?? false, dsn: sentryDsn }, 'Sentry DSN saved.')} />
-          {phone?.sentry_dsn_set && (
-            <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="Remove DSN"
-              onClick={() => { setSentryDsn(''); void act({ action: 'save_sentry', on: false, dsn: '', clear_dsn: true }, 'Sentry DSN removed. Crash reports off.'); }} />
-          )}
-        </div>
-        </> : <p style={{ ...sectionBody, margin: `${S.L}px 0 0` }}>Turn it on to add your Sentry DSN.</p>}
-      </section>
-      <section aria-label="Reset Tailscale" style={sectionCard}>
+          <ExpandX open={!!phone?.sentry_dsn_set} collapseGap={S.S}>
+            <div style={{ width: 'max-content' }}>
+              <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="Remove DSN"
+                onClick={() => { setSentryDsn(''); void act({ action: 'save_sentry', on: false, dsn: '', clear_dsn: true }, 'Sentry DSN removed. Crash reports off.'); }} />
+            </div>
+          </ExpandX>
+        </Morph>
+        </></Expand>
+        <Expand open={!(phone?.sentry_enabled || phone?.sentry_dsn_set)}>
+          <p style={{ ...sectionBody, margin: `${S.L}px 0 0` }}>Turn it on to add your Sentry DSN.</p>
+        </Expand>
+      </MorphSection>
+      <MorphSection aria-label="Reset Tailscale" style={sectionCard}>
         <h2 style={sectionTitle}>Reset Tailscale node</h2>
         <p style={sectionBody}>Clears node keys and cached certificates, keeps permissions and paired clients, then signs in clean. Use when Tailscale is stuck connecting.</p>
         <Button variant="destructive" size="M" label="Reset node"
           onClick={() => { if (confirm('Reset the Tailscale node? DroidPod will restart and sign in clean.')) void act({ action: 'reset_tailscale' }, 'Tailscale reset started.'); }} />
-      </section>
+      </MorphSection>
     </>}
-  />;
+  /></MorphSwap>;
 }

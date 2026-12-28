@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Sun, Moon, Check, Circle, CaretDown } from '@phosphor-icons/react';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
+import { Expand, ExpandFlex, ExpandX, Morph, MorphListItem, MorphSection, MorphSwap } from './MorphLayout';
 import Button from './components/core/Button';
 import Input from './components/core/Input';
 import Toggle from './components/core/Toggle';
@@ -195,7 +196,6 @@ export type PodShellProps = {
 
 export default function PodShell(props: PodShellProps) {
   const { mode, page, paused } = props;
-  const reducedMotion = useReducedMotion();
   const [checksChoice, setChecksChoice] = useState<boolean | null>(null);
   // null = auto-expand first todo; -1 = all collapsed by hand.
   const [manualStep, setManualStep] = useState<number | null>(null);
@@ -211,6 +211,7 @@ export default function PodShell(props: PodShellProps) {
     borderRadius: R.XL, padding: S.XL, boxSizing: 'border-box', minWidth: 0,
     ...getBorder1px(diffusedBorderColor(tone === 'warning' ? p.Warning.Content[1] : p.Success.Content[1], diffusedBorderStrongOpacity)),
     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L,
+    transition: 'background-color var(--shade-time-3x) ease-out, box-shadow var(--shade-time-3x) ease-out',
   });
   const title = (s: string) => <h2 style={{ margin: 0, color: p.Base.Content[1], fontFamily: shadeFonts.Readable, fontSize: T.Title.M.fontSize, fontWeight: T.Title.M.fontWeight, lineHeight: T.Title.M.lineHeight }}>{s}</h2>;
   const body = (s: string) => <p style={{ margin: `${S.XS}px 0 0`, color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight }}>{s}</p>;
@@ -220,25 +221,27 @@ export default function PodShell(props: PodShellProps) {
   // Text actions reuse the exact Shade-DS Button (tertiary), never a
   // raw button element: same StateLayer hover (Time.3x), no tap highlight.
   const textLink = (text: string, onClick: () => void, color: string = p.Focus.Content[1]) => (
-    <Button variant="tertiary" size="S" label={text} customColor={color} onClick={onClick}
+    <Button layout variant="tertiary" size="S" label={text} customColor={color} onClick={onClick}
       style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, color, fontFamily: shadeFonts.Readable, fontSize: T.Label.L.fontSize, fontWeight: T.Label.L.fontWeight, lineHeight: T.Label.L.lineHeight, whiteSpace: 'nowrap' }} />
   );
   const toggleRow = (r: PodToggleRow) => (
-    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.L }}>
+    <Morph layout="position" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.L }}>
       <div style={{ flex: 1, minWidth: 0 }}><div style={{ color: p.Base.Content[1], fontFamily: shadeFonts.Readable, fontSize: T.Title.S.fontSize, fontWeight: T.Title.S.fontWeight, lineHeight: T.Title.S.lineHeight }}>{r.label}</div>{body(r.body)}</div>
       <div style={{ flex: 'none', height: T.Title.S.lineHeight, display: 'flex', alignItems: 'center' }}><Toggle ariaLabel={r.label} isOn={r.on} onToggle={r.onToggle} /></div>
-    </div>
+    </Morph>
   );
   // Screenshot settings live in Home's Access & Protection card,
   // reusing the exact Shade-DS Button + tokens (no duplicate card).
   const screenshotsRow = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: S.M }}>
+    <Morph layout="position" style={{ display: 'flex', flexDirection: 'column' }}>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: T.Title.S.fontSize, fontWeight: T.Title.S.fontWeight }}>{props.screenshots.label}</div>
         {body(props.screenshots.body)}
       </div>
-      {!props.screenshots.done && <div style={{ flex: 'none', alignSelf: 'flex-start' }}><Button variant="primary" size="L" label={props.screenshots.actionLabel} onClick={props.screenshots.onAction} /></div>}
-    </div>
+      <Expand open={!props.screenshots.done}>
+        <div style={{ flex: 'none', alignSelf: 'flex-start', marginTop: S.M }}><Button variant="primary" size="L" label={props.screenshots.actionLabel} onClick={props.screenshots.onAction} /></div>
+      </Expand>
+    </Morph>
   );
   const ready = props.checks.filter(c => c.ok).length;
   const firstTodo = props.checks.findIndex(c => !c.ok);
@@ -258,6 +261,14 @@ export default function PodShell(props: PodShellProps) {
   // Quiet when ready, expanded when action is needed; tap overrides.
   const checksOpen = checksChoice ?? ready < props.checks.length;
   const setChecksOpen = (v: boolean) => setChecksChoice(v);
+
+  /* Check/step items are upstream CheckCards (expandable cards,
+     full-card StateLayer, never button rows) nested inside
+     MorphSection + LayoutGroup below: a card expanding morphs
+     its height-only region, siblings glide via layout and the
+     card ancestor morphs - nested both ways, zero fade. */
+
+  const setupVisible = !!props.setup && page === 'home' && ready < props.checks.length;
 
   return (
     <main style={{ minHeight: '100dvh', background: p.Base.Surface[1], color: p.Base.Content[1], fontFamily: shadeFonts.Readable, padding: `${S.L}px ${S.L}px ${S.XL}px`, boxSizing: 'border-box' }}>
@@ -283,6 +294,11 @@ export default function PodShell(props: PodShellProps) {
         *::-webkit-scrollbar-thumb:hover { --scrollbar-thumb-current: var(--shade-scrollbar-thumb-hover); }
         *::-webkit-scrollbar-thumb:active { --scrollbar-thumb-current: var(--shade-scrollbar-thumb-active); }
       `}</style>
+      {/* One LayoutGroup: framer layout propagation (cards, rows,
+          segmented pills) is scoped to this shell, nested both
+          ways — child expands morph ancestors/siblings, parent
+          morphs carry Morph children. Zero fade everywhere. */}
+      <LayoutGroup id="pod-shell">
       <div style={{ maxWidth: props.maxWidth ?? (S['14XL'] + S['13XL'] + S['3XL']), width: '100%', margin: '0 auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: S.XL, boxSizing: 'border-box' }}>
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: S.S }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: S.S, minWidth: 0 }}>
@@ -299,21 +315,27 @@ export default function PodShell(props: PodShellProps) {
           </div>
         </header>
 
-        {props.notice && <div role="status" style={{ ...card, padding: `${S.L}px ${S.XL}px`, background: p.Success.Surface[1], color: p.Success.Content[1], fontSize: T.Body.M.fontSize }}>{props.notice}</div>}
+        <Expand open={!!props.notice} collapseGap={S.XL}>
+          <Morph role="status" style={{ ...card, padding: `${S.L}px ${S.XL}px`, background: p.Success.Surface[1], color: p.Success.Content[1], fontSize: T.Body.M.fontSize }}>{props.notice}</Morph>
+        </Expand>
 
-        {props.setup && page === 'home' && ready < props.checks.length ? <>
-          <section style={card} aria-label="Finish setup">
-            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: S.L }}>
+        <MorphSwap swapKey={setupVisible ? 'setup' : page}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: S.XL, boxSizing: 'border-box' }}>
+        {setupVisible && props.setup ? <>
+          <MorphSection style={card} aria-label="Finish setup">
+            <Morph layout="position" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: S.L }}>
               {title('Finish setup')}
               <span style={{ color: p.Base.Content[2], fontSize: T.Body.M.fontSize, whiteSpace: 'nowrap' }}>{ready} of {props.checks.length} ready</span>
-            </div>
+            </Morph>
             {body(props.setup.intro)}
-            {restrictedVisible && props.setup.restricted && (
-                <div style={{ marginTop: S.L, background: p.Warning.Surface[1], borderRadius: R.L, padding: S.L, ...getBorder1px(diffusedBorderColor(p.Warning.Content[1], diffusedBorderStrongOpacity)) }}>
+            <Expand open={restrictedVisible && !!props.setup.restricted}>
+              {props.setup.restricted && (
+                <Morph style={{ marginTop: S.L, background: p.Warning.Surface[1], borderRadius: R.L, padding: S.L, ...getBorder1px(diffusedBorderColor(p.Warning.Content[1], diffusedBorderStrongOpacity)) }}>
                   <div style={{ color: p.Warning.Content[1], fontSize: T.Body.L.fontSize, fontWeight: T.Title.S.fontWeight }}>{props.setup.restricted.title}</div>
                   {body(props.setup.restricted.body)}
                   <div style={{ marginTop: S.L }}><Button variant="primary" size="L" label={props.setup.restricted.actionLabel} onClick={props.setup.restricted.onAction} /></div>
-                </div>)}
+                </Morph>)}
+            </Expand>
             <LayoutGroup id="pod-setup-checks">
             <motion.div layout role="group" aria-label="Setup steps" style={{ display: 'grid', gap: S.S, marginTop: S.L }}>
               {props.checks.map((c, i) => (
@@ -324,75 +346,87 @@ export default function PodShell(props: PodShellProps) {
               ))}
             </motion.div>
             </LayoutGroup>
-            {props.setup.tailnetHint && <div style={{ marginTop: S.L }}><Button variant="tertiary" size="M" customColor={p.Base.Content[2]} onClick={props.setup.tailnetHint.onClick}
+            <Expand open={!!props.setup.tailnetHint}><div style={{ marginTop: S.L }}>{props.setup.tailnetHint && <Button variant="tertiary" size="M" customColor={p.Base.Content[2]} onClick={props.setup.tailnetHint.onClick}
               style={{ width: '100%', height: 'auto', padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, justifyContent: 'flex-start', color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight, textAlign: 'left', whiteSpace: 'normal' }}>
               <span style={{ display: 'block', flex: 1, minWidth: 0, whiteSpace: 'normal', textAlign: 'left' }}>{props.setup.tailnetHint.text}</span>
-            </Button></div>}
-            {props.setup.canSkip && <div style={{ marginTop: S.L }}>{textLink('Continue without all permissions →', props.setup.onContinue)}</div>}
-          </section>
+            </Button>}</div></Expand>
+            <Expand open={props.setup.canSkip}><div style={{ marginTop: S.L }}>{textLink('Continue without all permissions →', props.setup.onContinue)}</div></Expand>
+          </MorphSection>
         </> : page === 'home' ? <>
-          <section style={banner(paused ? 'warning' : 'success')} aria-label="Status">
+          <MorphSection style={banner(paused ? 'warning' : 'success')} aria-label="Status">
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: S.S, flexWrap: 'nowrap', whiteSpace: 'nowrap' }}>
-                <span aria-hidden="true" style={{ flex: 'none', width: S.S, height: S.S, borderRadius: R.Full, background: paused ? p.Warning.Content[1] : p.Success.Content[1] }} />
-                <span style={{ color: paused ? p.Warning.Content[1] : p.Success.Content[1], fontSize: T.Title.M.fontSize, fontWeight: T.Title.M.fontWeight }}>{paused ? 'Paused' : 'Live'}</span>
+                <span aria-hidden="true" style={{ flex: 'none', width: S.S, height: S.S, borderRadius: R.Full, background: paused ? p.Warning.Content[1] : p.Success.Content[1], transition: 'background-color var(--shade-time-3x) ease-out' }} />
+                <span style={{ color: paused ? p.Warning.Content[1] : p.Success.Content[1], fontSize: T.Title.M.fontSize, fontWeight: T.Title.M.fontWeight, transition: 'color var(--shade-time-3x) ease-out' }}>{paused ? 'Paused' : 'Live'}</span>
               </div>
               {body(props.pauseBody)}
             </div>
-            <div style={{ flex: 'none' }}><Button variant="primary" size="L" label={paused ? 'Resume' : 'Pause'} onClick={props.onPauseToggle} /></div>
-          </section>
+            <div style={{ flex: 'none' }}><Button layout variant="primary" size="L" label={paused ? 'Resume' : 'Pause'} onClick={props.onPauseToggle} /></div>
+          </MorphSection>
 
-          {props.alert && <section style={banner('warning')} aria-label="Needs attention">
-            <span style={{ color: p.Warning.Content[1], fontSize: T.Body.L.fontSize }}>{props.alert.text}</span>
-            <div style={{ flex: 'none' }}><Button variant="secondary" size="L" label={props.alert.actionLabel} onClick={props.alert.onAction} /></div>
-          </section>}
+          <Expand open={!!props.alert} collapseGap={S.XL}>
+            {props.alert && <MorphSection style={banner('warning')} aria-label="Needs attention">
+              <span style={{ color: p.Warning.Content[1], fontSize: T.Body.L.fontSize }}>{props.alert.text}</span>
+              <div style={{ flex: 'none' }}><Button layout variant="secondary" size="L" label={props.alert.actionLabel} onClick={props.alert.onAction} /></div>
+            </MorphSection>}
+          </Expand>
 
-          <section style={card} aria-label="Pairing">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L }}>
+          <MorphSection style={card} aria-label="Pairing">
+            <Morph layout="position" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L }}>
               {label('Pairing code')}
               <div style={{ display: 'flex', gap: S.L }}>
                 {textLink(props.codeCopied ? 'Copied' : 'Copy', props.onCopyCode)}
                 {textLink(props.newCodeLabel ?? 'New', props.onNewCode)}
               </div>
-            </div>
-            <div style={{ fontFamily: shadeFonts.Readable, fontSize: S['3XL'], lineHeight: `${S['5XL']}px`, fontWeight: T.Title.M.fontWeight, letterSpacing: S.S, color: p.Base.Content[1], margin: `${S.M}px 0 0` }}>{props.pairingCode}</div>
+            </Morph>
+            <Morph layout="position" style={{ fontFamily: shadeFonts.Readable, fontSize: S['3XL'], lineHeight: `${S['5XL']}px`, fontWeight: T.Title.M.fontWeight, letterSpacing: S.S, color: p.Base.Content[1], margin: `${S.M}px 0 0` }}>{props.pairingCode}</Morph>
             {body(props.pairingHelper)}
             {divider}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L }}>
+            <Morph layout="position" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L }}>
               {label('MCP URL')}
               <div style={{ display: 'flex', gap: S.L }}>
                 {textLink(props.urlCopied ? 'Copied' : 'Copy', props.onCopyUrl)}
                 {textLink('Share', props.onShareUrl)}
               </div>
-            </div>
-            <div style={{ fontFamily: shadeFonts.Data, fontSize: T.Body.M.fontSize, marginTop: S.S, overflowWrap: 'anywhere' }}>{props.mcpUrl}</div>
-            {props.agentPrompt && <div style={{ marginTop: S.L }}>
-              <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label={props.agentPrompt.copied ? 'Copied' : props.agentPrompt.label} onClick={props.agentPrompt.onCopy} />
-              {body(props.agentPrompt.hint)}
-            </div>}
-          </section>
+            </Morph>
+            <Morph layout="position" style={{ fontFamily: shadeFonts.Data, fontSize: T.Body.M.fontSize, marginTop: S.S, overflowWrap: 'anywhere' }}>{props.mcpUrl}</Morph>
+            <Expand open={!!props.agentPrompt}>
+              {props.agentPrompt && <Morph layout="position" style={{ marginTop: S.L }}>
+                <Button layout variant="secondary" size="M" customFill={p.Base.Surface[1]} label={props.agentPrompt.copied ? 'Copied' : props.agentPrompt.label} onClick={props.agentPrompt.onCopy} />
+                {body(props.agentPrompt.hint)}
+              </Morph>}
+            </Expand>
+          </MorphSection>
 
-          <section style={card} aria-label="Access and protection">
+          <MorphSection style={card} aria-label="Access and protection">
             {title('Access & Protection')}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L, marginTop: S.L }}>
+            <Morph layout="position" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L, marginTop: S.L }}>
               <div>
                 <div style={{ fontSize: T.Title.S.fontSize, fontWeight: T.Title.S.fontWeight }}>Connected clients</div>
                 {body(`${props.clients.length} connected`)}
               </div>
-              {props.clients.length > 0 && <div style={{ flex: 'none' }}><Button variant="destructive" size="M" label="Revoke All" onClick={props.onRevokeAll} /></div>}
-            </div>
-            {props.clients.length > 0 && <div style={{ marginTop: S.L, background: p.Base.Surface[1], borderRadius: R.L, padding: `0 ${S.L}px`, ...getBorder1px(diffusedBorderColor(p.Base.Content[1])) }}>
-              {props.clients.map((c, i) => (
-                <div key={c.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L, padding: `${S.L}px 0`, ...(i > 0 ? getBorder1pxEdge(diffusedBorderColor(p.Base.Content[1]), 'top') : {}) }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: T.Body.L.fontSize }}>{c.name}</div>
-                    <div style={{ color: p.Base.Content[2], fontSize: T.Body.S.fontSize, marginTop: S.XS }}>{c.meta}</div>
-                  </div>
-                  {textLink('Revoke', () => props.onRevoke(c), p.Error.Content[1])}
-                </div>
-              ))}
-            </div>}
-            {props.accessExtra && <>{divider}{props.accessExtra}</>}
+              <ExpandX open={props.clients.length > 0} collapseGap={S.L}>
+                <div style={{ width: 'max-content' }}><Button variant="destructive" size="M" label="Revoke All" onClick={props.onRevokeAll} /></div>
+              </ExpandX>
+            </Morph>
+            <Expand open={props.clients.length > 0}>
+              <Morph style={{ marginTop: S.L, background: p.Base.Surface[1], borderRadius: R.L, padding: `0 ${S.L}px`, ...getBorder1px(diffusedBorderColor(p.Base.Content[1])) }}>
+                <AnimatePresence initial={false}>
+                {props.clients.map((c, i) => (
+                  <MorphListItem key={c.id}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L, padding: `${S.L}px 0`, ...(i > 0 ? getBorder1pxEdge(diffusedBorderColor(p.Base.Content[1]), 'top') : {}) }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: T.Body.L.fontSize }}>{c.name}</div>
+                        <div style={{ color: p.Base.Content[2], fontSize: T.Body.S.fontSize, marginTop: S.XS }}>{c.meta}</div>
+                      </div>
+                      {textLink('Revoke', () => props.onRevoke(c), p.Error.Content[1])}
+                    </div>
+                  </MorphListItem>
+                ))}
+                </AnimatePresence>
+              </Morph>
+            </Expand>
+            <Expand open={!!props.accessExtra}><>{divider}{props.accessExtra}</></Expand>
             {divider}
             {toggleRow(props.guard)}
             {divider}
@@ -401,50 +435,47 @@ export default function PodShell(props: PodShellProps) {
             {toggleRow(props.keepScreen)}
             {divider}
             {screenshotsRow}
-          </section>
+          </MorphSection>
           {props.homeExtra}
         </> : page === 'settings' ? <>
-          <section style={card} aria-label="Network">
+          <MorphSection style={card} aria-label="Network">
             {title('Network')}
-            <div style={{ marginTop: S.L }}>
+            <Morph layout="position" style={{ marginTop: S.L }}>
               <SegmentedTab nested ariaLabel="Network" layoutId="pod-network" activeTab={props.network.value} onTabClick={props.network.onChange} tabs={props.network.options} />
-            </div>
+            </Morph>
             <div style={{ marginTop: S.XS }}>{body(props.network.helper)}</div>
             {divider}
             {fieldLabel(props.network.hostnameLabel, 0)}
-            <div style={{ display: 'flex', gap: S.M, alignItems: 'center' }}>
+            <Morph layout="position" style={{ display: 'flex', gap: S.M, alignItems: 'center' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <Input style={{ boxSizing: 'border-box' }} ariaLabel={props.network.hostnameLabel} value={props.network.hostname} onChange={e => props.network.onHostname(e.target.value)} />
               </div>
               <div style={{ flex: 'none' }}><Button variant="primary" size="M" label="Save & Restart" onClick={props.network.onSaveHostname} /></div>
-            </div>
+            </Morph>
+            <Expand open={!!props.diagnostics}>
             {props.diagnostics && <>
               {divider}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L }}>
+              <Morph layout="position" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L }}>
                 {fieldLabel('Diagnostics', 0)}
                 {textLink(diagOpen ? 'Hide' : 'Show', () => setDiagOpen(!diagOpen))}
-              </div>
-              {diagOpen && <>
+              </Morph>
+              <Expand open={diagOpen}><Morph layout="position">
               <pre aria-label="Diagnostics log" style={{ margin: 0, padding: S.L, borderRadius: R.L, background: p.Base.Surface[1], color: p.Base.Content[2], fontFamily: shadeFonts.Data, fontSize: T.Body.S.fontSize, lineHeight: T.Body.M.lineHeight, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: S['13XL'] + S['3XL'], overflow: 'auto', ...getBorder1px(diffusedBorderColor(p.Base.Content[1])) }}>{props.diagnostics.text}</pre>
               <div style={{ display: 'flex', gap: S.M, flexWrap: 'wrap', marginTop: S.M }}>
-                <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label={props.diagnostics.copied ? 'Copied' : 'Copy diagnostics'} onClick={props.diagnostics.onCopy} />
-                <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label={props.diagnostics.checkLabel} onClick={props.diagnostics.onCheck} />
+                <Button layout variant="secondary" size="M" customFill={p.Base.Surface[1]} label={props.diagnostics.copied ? 'Copied' : 'Copy diagnostics'} onClick={props.diagnostics.onCopy} />
+                <Button layout variant="secondary" size="M" customFill={p.Base.Surface[1]} label={props.diagnostics.checkLabel} onClick={props.diagnostics.onCheck} />
               </div>
-              </>}
+              </Morph></Expand>
             </>}
-          </section>
+            </Expand>
+          </MorphSection>
 
-          <section style={card} aria-label="System checks">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L }}>
+          <MorphSection style={card} aria-label="System checks">
+            <Morph layout="position" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L }}>
               {title('System checks')}
               {textLink(`${ready}/${props.checks.length} ready · ${checksOpen ? 'Hide' : 'Show'}`, () => setChecksOpen(!checksOpen), ready === props.checks.length ? p.Success.Content[1] : p.Warning.Content[1])}
-            </div>
-            <AnimatePresence initial={false}>
-            {checksOpen && (
-              <motion.div key="system-checks" layout initial={{ height: 0 }} animate={{ height: 'auto' }}
-                exit={{ height: 0, transition: reducedMotion ? { duration: 0 } : STATE_LAYER_SHRINK_TRANSITION }}
-                transition={reducedMotion ? { duration: 0 } : STATE_LAYER_GROW_TRANSITION}
-                style={{ overflow: 'hidden' }}>
+            </Morph>
+            <Expand open={checksOpen}>
                 <LayoutGroup id="pod-settings-checks">
                 <motion.div layout role="group" aria-label="System check cards" style={{ display: 'grid', gap: S.S, marginTop: S.L }}>
                   {props.checks.map((c, i) => (
@@ -455,35 +486,37 @@ export default function PodShell(props: PodShellProps) {
                   ))}
                 </motion.div>
                 </LayoutGroup>
-              </motion.div>
-            )}
-            </AnimatePresence>
-          </section>
-
-          <section style={card} aria-label="Notification webhook">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L }}>
+            </Expand>
+          </MorphSection>
+          <MorphSection style={card} aria-label="Notification webhook">
+            <Morph layout="position" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L }}>
               {title('Notification webhook')}{label(props.webhook.status)}
-            </div>
+            </Morph>
             {body(props.webhook.body)}
             {fieldLabel('Webhook URL')}
             <Input style={{ boxSizing: 'border-box' }} ariaLabel="Webhook URL" value={props.webhook.url} placeholder="https://example.com/hook" onChange={e => props.webhook.onUrl(e.target.value)} />
             <div style={{ marginTop: S.L }}>{textLink(webhookMore ? 'Hide options' : 'More options', () => setWebhookMore(!webhookMore))}</div>
-            {webhookMore && <>
+            <Expand open={webhookMore}><>
             {fieldLabel('Signing secret (optional)')}
             <Input style={{ boxSizing: 'border-box' }} ariaLabel="Signing secret" type="password" value={props.webhook.secret} placeholder="Signs each delivery with HMAC-SHA256" onChange={e => props.webhook.onSecret(e.target.value)} />
             {fieldLabel('Apps filter (optional)')}
             <Input style={{ boxSizing: 'border-box' }} ariaLabel="Apps filter" value={props.webhook.apps} placeholder="com.whatsapp, com.kakao.talk" onChange={e => props.webhook.onApps(e.target.value)} />
             <div style={{ marginTop: S.XS }}>{body('Leave blank to send every app allowed by Sensitive App Guard.')}</div>
-            </>}
-            <div style={{ display: 'flex', gap: S.M, marginTop: S.L }}>
-              <div style={{ flex: 1 }}><Button variant="primary" size="L" style={{ width: '100%' }} label="Save" onClick={props.webhook.onSave} /></div>
-              {props.webhook.status === 'On' && <div style={{ flex: 1 }}><Button variant="outline" size="L" style={{ width: '100%' }} label="Send Test" onClick={props.webhook.onTest} /></div>}
-            </div>
-            <div style={{ marginTop: S.S }}>{body(props.webhook.note)}</div>
-          </section>
+            </></Expand>
+            <Morph layout="position" style={{ display: 'flex', gap: S.M, marginTop: S.L }}>
+              <div style={{ flex: 1, flexBasis: 0, minWidth: 0 }}><Button variant="primary" size="L" style={{ width: '100%' }} label="Save" onClick={props.webhook.onSave} /></div>
+              <ExpandFlex open={props.webhook.status === 'On'} collapseGap={S.M}>
+                <Button variant="outline" size="L" style={{ width: '100%', whiteSpace: 'nowrap' }} label="Send Test" onClick={props.webhook.onTest} />
+              </ExpandFlex>
+            </Morph>
+            <Morph layout="position" style={{ marginTop: S.S }}>{body(props.webhook.note)}</Morph>
+          </MorphSection>
           {props.settingsExtra}
         </> : null}
+        </div>
+        </MorphSwap>
       </div>
+      </LayoutGroup>
     </main>
   );
 }
