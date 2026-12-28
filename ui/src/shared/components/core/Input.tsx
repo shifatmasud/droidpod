@@ -13,7 +13,7 @@
  *   Radius.L via upstream style prop so the field reads on Starfall's
  *   white settings surface (upstream Surface[1]/Radius.S defaults kept).
  */
-import React from 'react';
+import React, { useId } from 'react';
 import { useTheme } from './sub-components/theme-shim';
 import { playSound, playTypingSound } from '../../services/soundService';
 
@@ -27,11 +27,14 @@ interface InputProps {
   placeholder?: string;
   ariaLabel?: string;
   autoComplete?: string;
+  id?: string;
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
 }
 
-const Input: React.FC<InputProps> = ({ label, value, onChange, type = 'text', style, wrapperStyle, placeholder, ariaLabel, autoComplete, onKeyDown }) => {
+const Input: React.FC<InputProps> = ({ label, value, onChange, type = 'text', style, wrapperStyle, placeholder, ariaLabel, autoComplete, onKeyDown, id }) => {
   const { theme } = useTheme();
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
 
   const baseInputStyle: React.CSSProperties = {
     width: '100%',
@@ -49,7 +52,7 @@ const Input: React.FC<InputProps> = ({ label, value, onChange, type = 'text', st
 
   return (
     <div style={wrapperStyle}>
-      {label && (<label style={{ 
+      {label && (<label htmlFor={inputId} style={{ 
         ...theme.Type.Readable.Label.S, 
         textTransform: 'uppercase',
         display: 'block', 
@@ -59,6 +62,7 @@ const Input: React.FC<InputProps> = ({ label, value, onChange, type = 'text', st
         {label}
       </label>)}
       <input
+        id={inputId}
         type={type}
         value={value}
         placeholder={placeholder}
@@ -74,11 +78,15 @@ const Input: React.FC<InputProps> = ({ label, value, onChange, type = 'text', st
           playSound('press');
           /* SHADE DSL REWRITE: focus shadow update. To undo: revert back to customTarget.style.borderColor */
           e.currentTarget.style.boxShadow = theme.border.getBorder1px(theme.Color.Base.Content[1]).boxShadow;
+          const ring = theme.border.getOutline2px(theme.Color.Focus.Content['1']);
+          e.currentTarget.style.outline = ring.outline;
+          e.currentTarget.style.outlineOffset = ring.outlineOffset;
         }}
         onBlur={(e) => {
           playSound('release');
           /* SHADE DSL REWRITE: blur shadow reset. To undo: revert back to customTarget.style.borderColor */
           e.currentTarget.style.boxShadow = theme.border.getBorder1px(theme.Color.Base.Surface[3]).boxShadow;
+          e.currentTarget.style.outline = 'none';
         }}
       />
     </div>

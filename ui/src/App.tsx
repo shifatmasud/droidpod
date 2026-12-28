@@ -224,7 +224,7 @@ export default function App() {
     clients={clients}
     onRevoke={c => act({ action: 'revoke', client_id: c.id }, `${c.name} revoked.`)}
     onRevokeAll={() => act({ action: 'revoke_all' }, 'All clients revoked. Sign in again to keep managing.')}
-    accessExtra={<Morph layout="position"><div style={{ fontSize: T.Title.S.fontSize, fontWeight: T.Title.S.fontWeight }}>Default access</div><p style={{ margin: `${S.XS}px 0 0`, color: p.Base.Content[2], fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight }}>Read + write (full access) · phone:read phone:control by default. Pick Read only · phone:read on the consent page when pairing to narrow one agent. Each connected client above shows the scope it actually holds.</p></Morph>}
+    accessExtra={<Morph layout="position"><div style={{ fontSize: T.Title.S.fontSize, fontWeight: T.Title.S.fontWeight }}>Default access</div><p style={{ margin: `${S.XS}px 0 0`, color: p.Base.Content[2], fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight }}>New clients get full access by default. Pick Read only on the consent page when pairing to narrow one agent; each client above shows the scope it actually holds.</p></Morph>}
     guard={{ label: 'Protect sensitive apps', body: 'Blocks banking, 2FA authenticators, password managers, and wallets', on: phone?.sensitive_guard ?? true, onToggle: () => act({ action: 'set_guard', on: !(phone?.sensitive_guard ?? true) }, 'Sensitive app guard updated.') }}
     control={{ label: 'Control indicator', body: 'Shows a glowing screen border, a status label, and a cursor that glides to each tap and swipe while an agent is in control. Inputs wait up to 0.3 s for the cursor.', on: phone?.show_overlay ?? true, onToggle: () => act({ action: 'set_overlay', on: !(phone?.show_overlay ?? true) }, 'Control indicator updated.') }}
     screenshots={{
@@ -264,14 +264,14 @@ export default function App() {
       onTest: () => act({ action: 'test_webhook' }, 'Test notification sent.'),
       note: phone?.webhook_secret_set && !webhookSecret
         ? 'A signing secret is saved. Leave the field blank to keep it.'
-        : webhookUrl ? 'On. New notifications are pushed as they arrive.' : 'Off. Add a URL to push new notifications as they arrive.',
+        : '',
     }}
     checks={checks}
     setup={setup}
     settingsExtra={<>
       <MorphSection aria-label="Script policy" style={sectionCard}>
         <h2 style={sectionTitle}>Script policy</h2>
-        <p style={sectionBody}>What agents may do with saved scripts. Current: {state.control.effective_script_policy.replaceAll('_', ' ')}.</p>
+        <p style={sectionBody}>What agents may do with saved scripts.{state.control.effective_script_policy !== state.control.script_policy ? ` Effective now: ${state.control.effective_script_policy.replaceAll('_', ' ')}.` : ''}</p>
         <Morph layout="position" style={actionRow}>
           {['off', 'saved_only', 'run_approve_save', 'full'].map(pol => (
             <Button layout key={pol} variant={state.control.script_policy === pol ? 'primary' : 'secondary'} size="M" customFill={state.control.script_policy === pol ? undefined : p.Base.Surface[1]}
@@ -319,7 +319,7 @@ export default function App() {
           <MorphListItem key={entry}>
             <div style={splitRow}>
               <span style={rowLabel}>{entry}</span>
-              <Button variant="tertiary" size="S" label="Remove" customColor={p.Error.Content[1]}
+              <Button variant="tertiary" size="S" label="Remove" aria-label={`Remove ${entry} from protected apps`} customColor={p.Error.Content[1]}
                 style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, color: p.Error.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
                 onClick={() => act({ action: 'set_guard_app', entry, on: false }, `${entry} unprotected.`)} />
             </div>
@@ -327,11 +327,11 @@ export default function App() {
         ))}
         </AnimatePresence>
         <Morph layout="position" style={{ display: 'flex', gap: S.S, alignItems: 'center', marginTop: S.M }}>
-          <Input ariaLabel="Package name" value={guardEntry} placeholder="com.example.bank"
+          <Input ariaLabel="Package name to protect" autoComplete="off" value={guardEntry} placeholder="com.example.bank"
             wrapperStyle={{ flex: 1, minWidth: 0 }}
             style={{ boxSizing: 'border-box', borderRadius: R.Full, backgroundColor: p.Base.Surface[1] }}
             onChange={e => setGuardEntry(e.target.value)} />
-          <Button variant="primary" size="M" label="Protect"
+          <Button variant="primary" size="M" label="Protect" aria-label="Protect this package"
             onClick={() => { if (guardEntry.trim()) { void act({ action: 'set_guard_app', entry: guardEntry.trim(), on: true }, `${guardEntry.trim()} protected.`); setGuardEntry(''); } }} />
         </Morph>
       </MorphSection>
@@ -351,14 +351,14 @@ export default function App() {
       </Expand>
       <MorphSection aria-label="Debug console" style={sectionCard}>
         <h2 style={sectionTitle}>Debug console</h2>
-        <p style={sectionBody}>{phone?.last_status || 'Status'} · v{phone?.app_version || state.version || ''} · Service {phone?.service_running ? 'running' : 'stopped'} · RPC {phone?.rpc_listening ? 'listening' : 'off'} · Control {phone?.control_result || 'unknown'}</p>
+        <p style={sectionBody}>v{phone?.app_version || state.version || ''} · Service {phone?.service_running ? 'running' : 'stopped'} · RPC {phone?.rpc_listening ? 'listening' : 'off'} · Control {phone?.control_result || 'unknown'}{phone?.last_status && !['Live', 'Paused'].includes(phone.last_status) ? ` · ${phone.last_status}` : ''}</p>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L, margin: `${S.L}px 0 ${S.S}px` }}>
           <h3 style={{ ...sectionTitle, fontSize: T.Title.S.fontSize, lineHeight: T.Title.S.lineHeight, margin: 0 }}>Recent activity</h3>
-          <Button layout variant="tertiary" size="S" label={activityOpen ? 'Hide' : 'Show'} customColor={p.Focus.Content[1]}
+          <Button layout variant="tertiary" size="S" label={activityOpen ? 'Hide' : 'Show'} aria-label={activityOpen ? 'Hide recent activity' : 'Show recent activity'} aria-expanded={activityOpen} aria-controls="droidpod-recent-activity" customColor={p.Focus.Content[1]}
             style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, color: p.Focus.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
             onClick={() => setActivityOpen(!activityOpen)} />
         </div>
-        <Expand open={activityOpen}><>
+        <Expand open={activityOpen}><div id="droidpod-recent-activity" role="region" aria-label="Recent activity">
         <AnimatePresence initial={false}>
         {(state.activity ?? []).slice(0, 30).map((a, i) => (
           <MorphListItem key={`${a.kind}-${a.tool ?? ''}-${a.first_at ?? i}`}>
@@ -373,7 +373,7 @@ export default function App() {
           <Button variant="destructive" size="M" label="Clear activity"
             onClick={() => { if (confirm('Clear recent activity?')) void act({ action: 'clear_activity' }, 'Activity cleared.'); }} />
         </div>
-        </></Expand>
+        </div></Expand>
         <Morph layout="position" style={{ ...splitRow, paddingTop: S.L }}>
           <span style={rowLabel}>Automatic update checks{phone?.update_latest ? ` · ${phone.update_latest} available` : ''}</span>
           <Toggle ariaLabel="Automatic update checks" isOn={phone?.update_checks ?? false}
@@ -389,12 +389,12 @@ export default function App() {
             onToggle={() => act({ action: 'save_sentry', on: !phone?.sentry_enabled, dsn: sentryDsn }, phone?.sentry_enabled ? 'Crash reports off.' : 'Crash reports on.')} />
         </Morph>
         <Expand open={!!(phone?.sentry_enabled || phone?.sentry_dsn_set)}><>
-        <div style={{ margin: `${S.L}px 0 ${S.S}px`, color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Label.L.fontSize, fontWeight: T.Label.L.fontWeight }}>Sentry DSN</div>
-        <Input style={{ boxSizing: 'border-box' }} ariaLabel="Sentry DSN" type="password" value={sentryDsn}
+        <label htmlFor="droidpod-sentry-dsn" style={{ display: 'block', margin: `${S.L}px 0 ${S.S}px`, color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Label.L.fontSize, fontWeight: T.Label.L.fontWeight }}>Sentry DSN</label>
+        <Input id="droidpod-sentry-dsn" autoComplete="new-password" style={{ boxSizing: 'border-box' }} ariaLabel="Sentry DSN" type="password" value={sentryDsn}
           placeholder={phone?.sentry_dsn_set ? 'Saved — leave blank to keep it' : 'https://…@o….ingest.sentry.io/…'}
           onChange={e => { touch(); setSentryDsn(e.target.value); }} />
         <Morph layout="position" style={{ ...actionRow, marginTop: S.L }}>
-          <Button layout variant="primary" size="M" label="Save"
+          <Button layout variant="primary" size="M" label="Save" aria-label="Save Sentry DSN"
             onClick={() => act({ action: 'save_sentry', on: phone?.sentry_enabled ?? false, dsn: sentryDsn }, 'Sentry DSN saved.')} />
           <ExpandX open={!!phone?.sentry_dsn_set} collapseGap={S.S}>
             <div style={{ width: 'max-content' }}>

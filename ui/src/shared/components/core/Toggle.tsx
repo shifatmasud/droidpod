@@ -18,7 +18,7 @@
  *   PodShell CheckCard; pointer focus shows no ring.
  */
 import React, { useEffect, useState } from 'react';
-import { motion, useMotionValue, useSpring, useTransform, AnimatePresence } from 'framer-motion';
+import { motion, useMotionValue, useReducedMotion, useSpring, useTransform, AnimatePresence } from 'framer-motion';
 import { useTheme } from './sub-components/theme-shim';
 import { playSound } from '../../services/soundService';
 
@@ -33,6 +33,7 @@ interface ToggleProps {
 const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onToggle }) => {
   const { theme } = useTheme();
   const [focused, setFocused] = useState(false);
+  const reducedMotion = useReducedMotion();
 
   const activeColor = theme.Color.Base.Content[1];
 
@@ -46,8 +47,8 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
     motionX.set(isOn ? travel : 0);
   }, [isOn, motionX, travel]);
 
-  const clampedX = useTransform(springX, v => Math.min(travel, Math.max(0, v)));
-  const scaleX = useTransform(clampedX, [0, travel / 2, travel], [1, 1.75, 1]);
+  const clampedX = useTransform(reducedMotion ? motionX : springX, v => Math.min(travel, Math.max(0, v)));
+  const scaleX = useTransform(clampedX, [0, travel / 2, travel], reducedMotion ? [1, 1, 1] : [1, 1.75, 1]);
 
   const trackStyle: React.CSSProperties = {
     width: theme.space['Space.3XL'],
@@ -112,7 +113,7 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
             initial={{ clipPath: 'inset(0 100% 0 0)' }}
             animate={{ clipPath: 'inset(0 0% 0 0)' }}
             exit={{ clipPath: 'inset(0 0 0 100%)' }}
-            transition={{ type: 'spring', stiffness: 200, damping: 22 }}
+            transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 200, damping: 22 }}
             style={{
               position: 'absolute',
               inset: 0,
@@ -124,7 +125,7 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
       </AnimatePresence>
       <motion.div
         layout="size"
-        transition={{ type: 'spring', stiffness: 220, damping: 22 }}
+        transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 220, damping: 22 }}
         style={{
           ...thumbStyle,
           x: clampedX,

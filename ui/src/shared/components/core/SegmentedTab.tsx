@@ -18,9 +18,12 @@
  *   active Surface[1]); no `nested` variant.
  * - type="button", aria-pressed, keyboard activation (click detail 0),
  *   Space.5XL (48px) touch height; geometry/motion/sound unchanged.
+ * - Keyboard focus-visible getOutline2px Focus ring (same pattern as
+ *   Toggle/CheckCard; pointer focus shows none) and reduced-motion
+ *   instant glide (2026-12-29 a11y pass).
  */
-import React, { useId, useRef } from 'react';
-import { motion } from 'framer-motion';
+import React, { useId, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useTheme } from './sub-components/theme-shim';
 import { playSound } from '../../services/soundService';
 import { STATE_LAYER_GROW_TRANSITION } from './sub-components/StateLayer';
@@ -38,6 +41,8 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
   const instanceId = useId();
   const resolvedLayoutId = layoutId ?? `segmented-active-${instanceId}`;
   const scrubbingRef = useRef(false);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const reducedMotion = useReducedMotion();
   // Columns touch scrub: drag across columns, active pill follows;
   // scroll blocked while scrubbing (touch-action none on container).
   const scrubTo = (x: number, y: number) => {
@@ -77,6 +82,8 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
               playSound('tick');
               onTabClick(tab.id);
             }}
+            onFocus={(e) => setFocusedId(e.currentTarget.matches(':focus-visible') ? tab.id : null)}
+            onBlur={() => setFocusedId(null)}
             onClick={(e) => {
               // Keyboard activation only; pointer already handled above.
               if (e.detail === 0) {
@@ -100,8 +107,10 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
               position: 'relative',
               zIndex: 1,
               ...theme.Type.Readable.Label.M,
-              transition: `color ${theme.time['Time.3x']} ease-out`,
+              transition: reducedMotion ? 'none' : `color ${theme.time['Time.3x']} ease-out`,
+              borderRadius: `calc(${theme.radius['Radius.M']} - ${theme.space['Space.2XS']})`,
               outline: 'none',
+              ...(focusedId === tab.id ? theme.border.getOutline2px(theme.Color.Focus.Content['1']) : {}),
               whiteSpace: 'nowrap',
             }}
           >
@@ -117,7 +126,7 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
                   boxShadow: `${theme.effects['Effect.Shadow.Drop.1']}, ${theme.border.getBorder1px(theme.Color.Base.Surface[3]).boxShadow}`,
                   zIndex: -1,
                 }}
-                transition={STATE_LAYER_GROW_TRANSITION}
+                transition={reducedMotion ? { duration: 0 } : STATE_LAYER_GROW_TRANSITION}
               />
             )}
             <span style={{ display: 'flex', alignItems: 'center', gap: theme.space['Space.S'], fontWeight: isActive ? 600 : 500 }}>

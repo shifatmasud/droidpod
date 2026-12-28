@@ -352,7 +352,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
       />
 
       {/* Content Container - Rendered with zero-layout-shift preservation */}
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 0, maxWidth: '100%' }}>
+      {/* width 100% so full-width callers (CheckCard header) can lay
+          out label + trailing caret across the button; auto-width
+          buttons still size to content (max-content intrinsic). */}
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 0, width: '100%', maxWidth: '100%' }}>
         {/* Default Content (Always in flow, determines button size) */}
         <div
           style={{
@@ -361,6 +364,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
             justifyContent: 'center',
             gap: theme.space['Space.S'],
             minWidth: 0,
+            width: '100%',
             maxWidth: '100%',
             flexWrap: 'wrap',
             overflowWrap: 'anywhere',

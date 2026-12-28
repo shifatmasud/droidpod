@@ -54,13 +54,25 @@ Borders only via the Theme.tsx custom `getBorder1px` /
   ease-out grow / ease-in shrink, one free layer per container that
   glides item to item without retrigger) plus soft RippleLayer
   (Opacity.Pressed). Content is never cut off.
-- **SegmentedTab:** pill track and selected pill (Radius.Full),
-  selected pill glides by shared `layoutId` on the StateLayer grow
-  transition, each tab ≥48px with the same StateLayer hover + soft
-  ripple as Button, and a keyboard `focus-visible` getOutline2px
-  Focus ring. Touch scrub across columns is kept.
+- **SegmentedTab:** the old perfect tabs (restored 2026-12-29) —
+  Radius.M track (Surface 2, Shade 1px border Surface 3), active
+  Surface 1 at calc(Radius.M − Space.2XS), identical in header and
+  card-nested (no variant, no pill/StateLayer/ripple redesign).
+  The active surface glides by shared `layoutId` on the StateLayer
+  grow transition, each tab ≥48px, keyboard `focus-visible`
+  getOutline2px Focus ring, reduced motion is instant. Touch scrub
+  across columns is kept.
 - **Toggle:** 48×48 hit area, pill track, keyboard `focus-visible`
   getOutline2px Focus ring on the 48px hit wrapper; pointer focus shows no ring.
+  Reduced motion is instant (no spring/clip reveal).
+- **A11y/Gestalt (2026-12-29):** disclosures carry
+  aria-expanded/aria-controls, repeated visible labels (Copy/Revoke/
+  Remove/Save) get specific aria-labels, field labels are associated
+  (`label for` + input id), Input focus shows the getOutline2px Focus
+  ring, Live/Paused is a polite live region. One surface level per
+  group: no inner bordered clients/diagnostics boxes inside cards,
+  toggle rows group by proximity (Space.L) not divider lines, and
+  each status is stated in exactly one place.
 - **Check items are expandable cards, not button rows:** the card
   carries surface + Shade 1px border + Radius.L, the header is
   disclosure semantics only (aria-expanded/aria-controls, ≥48px),

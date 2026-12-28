@@ -7,6 +7,8 @@ const toggle=readFileSync('src/shared/components/core/Toggle.tsx','utf8');
 const button=readFileSync('src/shared/components/core/Button.tsx','utf8');
 const segmented=readFileSync('src/shared/components/core/SegmentedTab.tsx','utf8');
 const morph=readFileSync('src/shared/MorphLayout.tsx','utf8');
+const input=readFileSync('src/shared/components/core/Input.tsx','utf8');
+const design=readFileSync('../DESIGN.md','utf8');
 const theme=readFileSync('src/shared/theme.ts','utf8');
 const spacing=[...shell.matchAll(/(?:margin|padding|gap|width|height|fontSize|letterSpacing)(?:Left|Right|Top|Bottom)?\s*:\s*(\d+)/g)].map(m=>+m[1]);
 const checks={
@@ -22,7 +24,7 @@ const checks={
   'Live/Paused one row, no duplicate': shell.includes("flexWrap: 'nowrap'") && !app.includes('● Live'),
   'no bottom/footer text': !app.includes('<footer') && !app.includes('fork proposal') && !app.includes('v0.7.2'),
   '4px spacing system': spacing.every(n=>n%4===0),
-  'proximity grouping scale: within XS/S, between groups L, between cards XL': shell.includes('Proximity scale') && shell.includes("gridTemplateColumns: 'minmax(0, 1fr)', gap: S.XL") && shell.includes('margin: `${S.L}px 0`, ...getBorder1pxEdge') && !shell.includes("display: 'flex', gap: S.XL") && shell.includes("fieldLabel(props.network.hostnameLabel, 0)") && shell.includes("fieldLabel('Diagnostics', 0)"),
+  'proximity grouping scale: within XS/S, between groups L, between cards XL': shell.includes('Proximity scale') && shell.includes("gridTemplateColumns: 'minmax(0, 1fr)', gap: S.XL") && shell.includes('margin: `${S.L}px 0`, ...getBorder1pxEdge') && !shell.includes("display: 'flex', gap: S.XL") && shell.includes('fieldLabel(props.network.hostnameLabel, 0, hostnameId)') && shell.includes("fieldLabel('Diagnostics', 0)"),
   'StateLayer ease-out grow / ease-in shrink, exactly Time 3x (300ms)': theme.includes('"3x": 300') && (stateLayer.match(/shadeTokens\.Time\["3x"\] \/ 1000/g)||[]).length===2 && stateLayer.includes('ease: [0.22, 1, 0.36, 1]') && stateLayer.includes('ease: [0.4, 0, 1, 1]') && stateLayer.includes('STATE_LAYER_MOVE_TRANSITION = STATE_LAYER_GROW_TRANSITION'),
   'one free StateLayer per container, reused not retriggered': stateLayer.includes('prev.length') && !stateLayer.includes('[...prev,'),
   'every hover surface reuses shared 300ms transition, no fast springs': [button,segmented,shell].every(s=>s.includes('STATE_LAYER_GROW_TRANSITION')) && shell.includes('STATE_LAYER_SHRINK_TRANSITION') && !button.includes('stiffness: 400') && !segmented.includes('stiffness: 400') && segmented.includes("theme.time['Time.3x']"),
@@ -43,6 +45,13 @@ const checks={
   'morph layout: LayoutGroup + layout cards/rows + Expand panels + MorphSwap pages, zero fade': shell.includes('<LayoutGroup id="pod-shell">') && shell.includes('<MorphSwap swapKey=') && (shell.match(/<MorphSection/g)||[]).length>=6 && (shell.match(/<Expand /g)||[]).length>=8 && shell.includes('<ExpandFlex') && shell.includes('<ExpandX') && morph.includes('layout') && morph.includes('AnimatePresence') && morph.includes("height: 'auto'") && !/opacity\s*:/.test(morph) && morph.includes("shadeTokens.Time['3x']") && morph.includes('useReducedMotion'),
   'morph nested both ways: CheckCard region inside LayoutGroup inside MorphSection card': shell.includes('function CheckCard') && shell.includes('<LayoutGroup id="pod-setup-checks">') && shell.includes('<LayoutGroup id="pod-settings-checks">') && shell.includes('<Expand open={checksOpen}>') && app.includes('<Expand open={activityOpen}>') && app.includes('MorphListItem') && shell.includes('MorphListItem'),
   'buttons >=48 auto Shade padding, soft ripple kept': shell.includes("minHeight: S['5XL'], minWidth: S['5XL']") && shell.includes("width: S['5XL'], height: S['5XL']") && button.includes("minHeight: theme.space['Space.5XL']") && button.includes('RippleLayer'),
+  'a11y: segmented focus-visible ring + reduced motion, old Radius.M kept': segmented.includes("matches(':focus-visible')") && segmented.includes("getOutline2px(theme.Color.Focus.Content['1'])") && segmented.includes('useReducedMotion') && segmented.includes("borderRadius: theme.radius['Radius.M']"),
+  'a11y: disclosures aria-expanded/controls (diag/checks/webhook/activity)': ['expanded: diagOpen','expanded: checksOpen','expanded: webhookMore','aria-expanded={activityOpen}','aria-controls="droidpod-recent-activity"','diagRegionId','checksRegionId','webhookMoreId'].every(x=>app.includes(x)),
+  'a11y: unique SR names Copy/Revoke/Remove/Save': ['Copy pairing code','Copy MCP URL','Revoke ${c.name}','from protected apps','Save notification webhook','Save Sentry DSN'].every(x=>app.includes(x)),
+  'a11y: labels associated + input focus ring + autocomplete': shell.includes('htmlFor={htmlFor}') && input.includes('htmlFor={inputId}') && input.includes("getOutline2px(theme.Color.Focus.Content['1'])") && app.includes('autoComplete="new-password"') && app.includes('htmlFor="droidpod-sentry-dsn"'),
+  'a11y: Live/Paused polite live region, toggle reduced motion': shell.includes('role="status" aria-live="polite"') && toggle.includes('useReducedMotion') && toggle.includes('reducedMotion ? motionX : springX'),
+  'gestalt: no inner bordered clients/diagnostics boxes, no duplicate status': !shell.includes("padding: `0 ${S.L}px`, ...getBorder1px") && !shell.includes("aria-label=\"Diagnostics log\" style={{ margin: 0, padding: S.L") && !app.includes('connected`)}') && !app.includes('Current: {state.control.effective_script_policy') && !app.includes("webhookUrl ? 'On. New notifications"),
+  'DESIGN.md segmented truth = old Radius.M tabs': design.includes('old perfect tabs') && design.includes('Radius.M track') && !design.includes('pill track and selected pill'),
 };
 let fail=0; for(const [k,v] of Object.entries(checks)){console.log(v?'ok':'FAIL',k); if(!v)fail++}
 process.exit(fail?1:0);
