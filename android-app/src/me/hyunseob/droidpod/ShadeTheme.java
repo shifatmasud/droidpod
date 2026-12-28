@@ -100,9 +100,9 @@ final class ShadeTheme {
             accentSurface = 0xFF0F0F0F;
             accentContent = 0xFFF0F0F0;
             successSurface = 0xFFE6F4EA;
-            successContent = 0xFF1E8E3E;
+            successContent = 0xFF137333;
             warningSurface = 0xFFFFF8E1;
-            warningContent = 0xFFE67C00;
+            warningContent = 0xFF935200;
             errorSurface = 0xFFFBEAEB;
             errorContent = 0xFFC5221F;
             focusSurface = 0xFFE3F2FD;

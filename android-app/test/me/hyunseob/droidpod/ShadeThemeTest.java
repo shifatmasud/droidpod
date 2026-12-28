@@ -14,7 +14,8 @@ final class ShadeThemeTest {
         Check.eq(0xFFFFFFFF, light.surface1, "light surface1");
         Check.eq(0xFFF5F5F5, light.surface2, "light surface2");
         Check.eq(0xFF111111, light.content1, "light content1");
-        Check.eq(0xFF1E8E3E, light.successContent, "light success");
+        Check.eq(0xFF137333, light.successContent, "light success");
+        Check.eq(0xFF935200, light.warningContent, "light warning");
         Check.eq(16, ShadeTheme.SPACE_L, "space L");
         Check.eq(24, ShadeTheme.SPACE_XL, "space XL");
         Check.eq(16, ShadeTheme.RADIUS_XL, "radius XL");
