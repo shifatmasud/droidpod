@@ -93,8 +93,8 @@ export const shadeLightColors = {
     Surface: { 1: "#0f0f0f" },
     Content: { 1: "#f0f0f0" },
   },
-  Success: { Surface: { 1: "#E6F4EA" }, Content: { 1: "#137333" } },
-  Warning: { Surface: { 1: "#FFF8E1" }, Content: { 1: "#935200" } },
+  Success: { Surface: { 1: "#E6F4EA" }, Content: { 1: "#137333" } }, // Shade-DS 1ff5878: 3.70->5.24 WCAG on Surface, same hue
+  Warning: { Surface: { 1: "#FFF8E1" }, Content: { 1: "#935200" } }, // Shade-DS 1ff5878: 2.73->5.73 WCAG on Surface, same hue
   Error: { Surface: { 1: "#FBEAEB" }, Content: { 1: "#C5221F" } },
   Focus: { Surface: { 1: "#E3F2FD" }, Content: { 1: "#1565C0" } },
   Active: { Surface: { 1: "#F3E5F5" }, Content: { 1: "#6A1B9A" } },
