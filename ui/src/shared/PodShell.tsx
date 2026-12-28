@@ -95,7 +95,7 @@ function CheckCard({ check: c, expanded, onToggle, regionId, mode, actionVariant
           style={{ width: '100%', height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: S.L, fontFamily: shadeFonts.Readable, textAlign: 'left', justifyContent: 'flex-start' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: S.M, minWidth: 0, width: '100%', paddingRight: S.XL, boxSizing: 'border-box' }}>
             {c.ok ? (
-              <span aria-hidden="true" style={{ flex: 'none', width: S.XL + S.XS, height: S.XL + S.XS, borderRadius: R.Full, background: p.Success.Content[1], color: p.Base.Surface[1], display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <span aria-hidden="true" style={{ flex: 'none', width: S.XL + S.XS, height: S.XL + S.XS, borderRadius: '50%', background: p.Success.Content[1], color: p.Base.Surface[1], display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Check size={S.L} weight="bold" />
               </span>
             ) : (
@@ -369,7 +369,7 @@ export default function PodShell(props: PodShellProps) {
           <MorphSection style={banner(paused ? 'warning' : 'success')} aria-label="Status">
             <div role="status" aria-live="polite">
               <div style={{ display: 'flex', alignItems: 'center', gap: S.S, flexWrap: 'nowrap', whiteSpace: 'nowrap' }}>
-                <span aria-hidden="true" style={{ flex: 'none', width: S.S, height: S.S, borderRadius: R.Full, background: paused ? p.Warning.Content[1] : p.Success.Content[1], transition: 'background-color var(--shade-time-3x) ease-out' }} />
+                <span aria-hidden="true" style={{ flex: 'none', width: S.S, height: S.S, borderRadius: '50%', background: paused ? p.Warning.Content[1] : p.Success.Content[1], transition: 'background-color var(--shade-time-3x) ease-out' }} />
                 <span style={{ color: paused ? p.Warning.Content[1] : p.Success.Content[1], fontSize: T.Title.M.fontSize, fontWeight: T.Title.M.fontWeight, transition: 'color var(--shade-time-3x) ease-out' }}>{paused ? 'Paused' : 'Live'}</span>
               </div>
               {body(props.pauseBody)}
