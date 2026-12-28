@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.os.Looper;
 import android.view.View;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -25,6 +26,7 @@ public class AgentOverlayTest {
         A11y a = new A11y();
         AgentOverlay overlay = new AgentOverlay(a.service);
         overlay.onActionStart("Muse", "click");
+        org.robolectric.Shadows.shadowOf(Looper.getMainLooper()).idle();
         View view = ReflectionHelpers.getField(overlay, "view");
         ReflectionHelpers.setField(view, "presence", 1f);
         view.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
