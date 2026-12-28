@@ -11,8 +11,13 @@
  * - Optional label (SwitchRow already renders label/description/state),
  *   disabled, and switch semantics (role/aria-checked/keyboard) on the track;
  *   upstream geometry, springs, clip reveal, stretch and sound unchanged.
+ * - Keyboard focus-visible ring (Shifat 2026-12-29): Theme.tsx
+ *   getOutline2px Focus token on the 48px hit wrapper (an inner
+ *   ring on the track would be covered by its active/thumb layers),
+ *   same pattern as
+ *   PodShell CheckCard; pointer focus shows no ring.
  */
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, useMotionValue, useSpring, useTransform, AnimatePresence } from 'framer-motion';
 import { useTheme } from './sub-components/theme-shim';
 import { playSound } from '../../services/soundService';
@@ -27,6 +32,7 @@ interface ToggleProps {
 
 const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onToggle }) => {
   const { theme } = useTheme();
+  const [focused, setFocused] = useState(false);
 
   const activeColor = theme.Color.Base.Content[1];
 
@@ -56,6 +62,7 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
     overflow: 'hidden',
     backgroundColor: theme.Color.Base.Surface[3],
     boxSizing: 'border-box',
+    outline: 'none',
     opacity: disabled ? theme.opacity['Opacity.Disabled'] : undefined,
   };
 
@@ -76,7 +83,7 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
   };
 
   const track = (
-    <div onClick={activate} style={{ minWidth: theme.space['Space.5XL'], minHeight: theme.space['Space.5XL'], display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+    <div onClick={activate} style={{ minWidth: theme.space['Space.5XL'], minHeight: theme.space['Space.5XL'], display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, borderRadius: theme.radius['Radius.Full'], ...(focused && !disabled ? theme.border.getOutline2px(theme.Color.Focus.Content['1']) : {}) }}>
     <motion.div
       role="switch"
       aria-checked={isOn}
@@ -84,6 +91,8 @@ const Toggle: React.FC<ToggleProps> = ({ label, ariaLabel, isOn, disabled, onTog
       aria-disabled={disabled || undefined}
       tabIndex={disabled ? -1 : 0}
       style={trackStyle}
+      onFocus={(e) => setFocused(e.currentTarget.matches(':focus-visible'))}
+      onBlur={() => setFocused(false)}
       onClick={(e) => {
         e.stopPropagation();
         activate();

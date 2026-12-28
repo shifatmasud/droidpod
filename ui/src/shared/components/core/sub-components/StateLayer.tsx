@@ -13,7 +13,7 @@ import { shadeTokens } from '../../../theme';
 // a raw number. Gentle named eases: the old ease-out-quint curve
 // reached most of its size early, so 300ms still felt too fast.
 // Exported once and reused by every hover surface (Button,
-// HoverPillRows, SegmentedTab) — no duplicate hover constants.
+// PodShell CheckCard, SegmentedTab) — no duplicate hover constants.
 export const STATE_LAYER_GROW_TRANSITION = {
   duration: shadeTokens.Time["3x"] / 1000,
   ease: [0.22, 1, 0.36, 1],
@@ -22,8 +22,8 @@ export const STATE_LAYER_SHRINK_TRANSITION = {
   duration: shadeTokens.Time["3x"] / 1000,
   ease: [0.4, 0, 1, 1],
 } as const;
-/* Row-to-row glide reuses the grow transition (canonical Starfall
-   HoverPillRows): transform x/y only, never layout, never opacity. */
+/* Glide reuses the grow transition (SegmentedTab selected pill):
+   transform/layout only, never opacity. */
 export const STATE_LAYER_MOVE_TRANSITION = STATE_LAYER_GROW_TRANSITION;
 const FORCED_SPRING = { type: 'spring', stiffness: 600, damping: 34 } as const;
 

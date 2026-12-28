@@ -15,13 +15,20 @@
  *   container stays visible in light mode; active pill stays Surface[1].
  *   Tokens only, no hardcoded colors.
  * - type="button", aria-pressed, keyboard activation (click detail 0), and
- *   Height.M (44px) touch height; upstream geometry/motion/sound unchanged.
+ *   Space.5XL (48px) touch height.
+ * - Pill law (Shifat 2026-12-29): track + selected pill Radius.Full,
+ *   each tab reuses Button's StateLayer hover (Opacity.Hover) + soft
+ *   RippleLayer (Opacity.Pressed), and keyboard focus-visible gets the
+ *   Theme.tsx getOutline2px Focus ring (same pattern as PodShell
+ *   CheckCard) instead of no visible focus ring. Selected pill still
+ *   glides via shared layoutId + STATE_LAYER_GROW_TRANSITION, zero fade.
  */
-import React, { useId, useRef } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useTheme } from './sub-components/theme-shim';
 import { playSound } from '../../services/soundService';
-import { STATE_LAYER_GROW_TRANSITION } from './sub-components/StateLayer';
+import StateLayer, { STATE_LAYER_GROW_TRANSITION } from './sub-components/StateLayer';
+import RippleLayer from './sub-components/RippleLayer';
 
 interface SegmentedTabProps {
   tabs: { id: string; title: string; icon?: React.ReactNode }[];
@@ -57,17 +64,32 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
       width: '100%',
       padding: theme.space['Space.2XS'],
       backgroundColor: nested ? theme.Color.Base.Surface[3] : theme.Color.Base.Surface[2],
-      borderRadius: theme.radius['Radius.M'],
+      borderRadius: theme.radius['Radius.Full'],
       ...theme.border.getBorder1px(nested ? theme.Color.Base.Surface[2] : theme.Color.Base.Surface[3]),
       position: 'relative',
       gap: theme.space['Space.2XS'],
       boxSizing: 'border-box',
     }}>
-      {tabs.map((tab) => {
-        const isActive = activeTab === tab.id;
-        return (
+      {tabs.map((tab) => (
+        <SegmentedTabButton key={tab.id} tab={tab} isActive={activeTab === tab.id}
+          layoutId={resolvedLayoutId} onTabClick={onTabClick} />
+      ))}
+    </div>
+  );
+};
+
+const SegmentedTabButton: React.FC<{
+  tab: { id: string; title: string; icon?: React.ReactNode };
+  isActive: boolean;
+  layoutId: string;
+  onTabClick: (id: string) => void;
+}> = ({ tab, isActive, layoutId, onTabClick }) => {
+  const { theme } = useTheme();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [focused, setFocused] = useState(false);
+  return (
           <button
-            key={tab.id}
+            ref={buttonRef}
             type="button"
             aria-pressed={isActive}
             data-segmented-tab={tab.id}
@@ -83,6 +105,8 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
                 onTabClick(tab.id);
               }
             }}
+            onFocus={(e) => setFocused(e.currentTarget.matches(':focus-visible'))}
+            onBlur={() => setFocused(false)}
             style={{
               flex: 1,
               display: 'flex',
@@ -93,25 +117,25 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
               minWidth: theme.space['Space.5XL'],
               padding: `${theme.space['Space.S']} ${theme.space['Space.L']}`,
               backgroundColor: 'transparent',
-              border: 'none',
               color: isActive ? theme.Color.Base.Content[1] : theme.Color.Base.Content[2],
               cursor: 'pointer',
               position: 'relative',
               zIndex: 1,
               ...theme.Type.Readable.Label.M,
               transition: `color ${theme.time['Time.3x']} ease-out`,
-              outline: 'none',
+              borderRadius: theme.radius['Radius.Full'],
+              ...(focused ? theme.border.getOutline2px(theme.Color.Focus.Content['1']) : { border: 'none', outline: 'none' }),
               whiteSpace: 'nowrap',
             }}
           >
             {isActive && (
               <motion.div
-                layoutId={resolvedLayoutId}
+                layoutId={layoutId}
                 style={{
                   position: 'absolute',
                   inset: 0,
                   backgroundColor: theme.Color.Base.Surface[1],
-                  borderRadius: `calc(${theme.radius['Radius.M']} - ${theme.space['Space.2XS']})`,
+                  borderRadius: theme.radius['Radius.Full'],
                   border: 'none',
                   boxShadow: `${theme.effects['Effect.Shadow.Drop.1']}, ${theme.border.getBorder1px(theme.Color.Base.Surface[3]).boxShadow}`,
                   zIndex: -1,
@@ -119,14 +143,15 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
                 transition={STATE_LAYER_GROW_TRANSITION}
               />
             )}
-            <span style={{ display: 'flex', alignItems: 'center', gap: theme.space['Space.S'], fontWeight: isActive ? 600 : 500 }}>
+            <span aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 'inherit', pointerEvents: 'none' }}>
+              <StateLayer color={theme.Color.Base.Content['1']} opacity={theme.opacity['Opacity.Hover']} parentRef={buttonRef} />
+              <RippleLayer color={theme.Color.Base.Content['1']} opacity={theme.opacity['Opacity.Pressed']} parentRef={buttonRef} />
+            </span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: theme.space['Space.S'], fontWeight: isActive ? 600 : 500, position: 'relative' }}>
               {tab.icon}
               {tab.title}
             </span>
           </button>
-        );
-      })}
-    </div>
   );
 };
 
