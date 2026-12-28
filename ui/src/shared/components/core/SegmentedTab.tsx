@@ -10,28 +10,20 @@
  *   (standing rule: no CSS borders, Theme.tsx custom ones only).
  * - Optional `layoutId` prop; default is namespaced per instance with
  *   useId (Shade-DS pattern) so multiple groups never share one pill.
- * - 1:1 parity law (Shifat 2026-12-29): ONE SegmentedTab look
- *   everywhere — top header and card-nested are the exact same
- *   component with the exact same tokens (track Surface[2], border
- *   Surface[3], active pill Surface[1]). No `nested` variant: a
- *   bespoke deeper track inside cards read as a different control
- *   than the OG header one. On a Surface[2] card the Surface[3]
- *   border + Surface[1] pill define the track, same as header.
- * - type="button", aria-pressed, keyboard activation (click detail 0), and
- *   Space.5XL (48px) touch height.
- * - Pill law (Shifat 2026-12-29): track + selected pill Radius.Full,
- *   each tab reuses Button's StateLayer hover (Opacity.Hover) + soft
- *   RippleLayer (Opacity.Pressed), and keyboard focus-visible gets the
- *   Theme.tsx getOutline2px Focus ring (same pattern as PodShell
- *   CheckCard) instead of no visible focus ring. Selected pill still
- *   glides via shared layoutId + STATE_LAYER_GROW_TRANSITION, zero fade.
+ * - OLD PERFECT TABS RESTORED (Shifat 2026-12-29): "I didn't ask for
+ *   new sTabs. Our old tabs was perfect." Radius.M track, active
+ *   calc(Radius.M - Space.2XS), no pill/StateLayer/ripple redesign.
+ * - 1:1 parity: ONE look everywhere. Header and card-nested render the
+ *   exact same component/tokens (track Surface[2], border Surface[3],
+ *   active Surface[1]); no `nested` variant.
+ * - type="button", aria-pressed, keyboard activation (click detail 0),
+ *   Space.5XL (48px) touch height; geometry/motion/sound unchanged.
  */
-import React, { useId, useRef, useState } from 'react';
+import React, { useId, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useTheme } from './sub-components/theme-shim';
 import { playSound } from '../../services/soundService';
-import StateLayer, { STATE_LAYER_GROW_TRANSITION } from './sub-components/StateLayer';
-import RippleLayer from './sub-components/RippleLayer';
+import { STATE_LAYER_GROW_TRANSITION } from './sub-components/StateLayer';
 
 interface SegmentedTabProps {
   tabs: { id: string; title: string; icon?: React.ReactNode }[];
@@ -66,32 +58,17 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
       width: '100%',
       padding: theme.space['Space.2XS'],
       backgroundColor: theme.Color.Base.Surface[2],
-      borderRadius: theme.radius['Radius.Full'],
+      borderRadius: theme.radius['Radius.M'],
       ...theme.border.getBorder1px(theme.Color.Base.Surface[3]),
       position: 'relative',
       gap: theme.space['Space.2XS'],
       boxSizing: 'border-box',
     }}>
-      {tabs.map((tab) => (
-        <SegmentedTabButton key={tab.id} tab={tab} isActive={activeTab === tab.id}
-          layoutId={resolvedLayoutId} onTabClick={onTabClick} />
-      ))}
-    </div>
-  );
-};
-
-const SegmentedTabButton: React.FC<{
-  tab: { id: string; title: string; icon?: React.ReactNode };
-  isActive: boolean;
-  layoutId: string;
-  onTabClick: (id: string) => void;
-}> = ({ tab, isActive, layoutId, onTabClick }) => {
-  const { theme } = useTheme();
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const [focused, setFocused] = useState(false);
-  return (
+      {tabs.map((tab) => {
+        const isActive = activeTab === tab.id;
+        return (
           <button
-            ref={buttonRef}
+            key={tab.id}
             type="button"
             aria-pressed={isActive}
             data-segmented-tab={tab.id}
@@ -107,8 +84,6 @@ const SegmentedTabButton: React.FC<{
                 onTabClick(tab.id);
               }
             }}
-            onFocus={(e) => setFocused(e.currentTarget.matches(':focus-visible'))}
-            onBlur={() => setFocused(false)}
             style={{
               flex: 1,
               display: 'flex',
@@ -119,25 +94,25 @@ const SegmentedTabButton: React.FC<{
               minWidth: theme.space['Space.5XL'],
               padding: `${theme.space['Space.S']} ${theme.space['Space.L']}`,
               backgroundColor: 'transparent',
+              border: 'none',
               color: isActive ? theme.Color.Base.Content[1] : theme.Color.Base.Content[2],
               cursor: 'pointer',
               position: 'relative',
               zIndex: 1,
               ...theme.Type.Readable.Label.M,
               transition: `color ${theme.time['Time.3x']} ease-out`,
-              borderRadius: theme.radius['Radius.Full'],
-              ...(focused ? theme.border.getOutline2px(theme.Color.Focus.Content['1']) : { border: 'none', outline: 'none' }),
+              outline: 'none',
               whiteSpace: 'nowrap',
             }}
           >
             {isActive && (
               <motion.div
-                layoutId={layoutId}
+                layoutId={resolvedLayoutId}
                 style={{
                   position: 'absolute',
                   inset: 0,
                   backgroundColor: theme.Color.Base.Surface[1],
-                  borderRadius: theme.radius['Radius.Full'],
+                  borderRadius: `calc(${theme.radius['Radius.M']} - ${theme.space['Space.2XS']})`,
                   border: 'none',
                   boxShadow: `${theme.effects['Effect.Shadow.Drop.1']}, ${theme.border.getBorder1px(theme.Color.Base.Surface[3]).boxShadow}`,
                   zIndex: -1,
@@ -145,15 +120,14 @@ const SegmentedTabButton: React.FC<{
                 transition={STATE_LAYER_GROW_TRANSITION}
               />
             )}
-            <span aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 'inherit', pointerEvents: 'none' }}>
-              <StateLayer color={theme.Color.Base.Content['1']} opacity={theme.opacity['Opacity.Hover']} parentRef={buttonRef} />
-              <RippleLayer color={theme.Color.Base.Content['1']} opacity={theme.opacity['Opacity.Pressed']} parentRef={buttonRef} />
-            </span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: theme.space['Space.S'], fontWeight: isActive ? 600 : 500, position: 'relative' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: theme.space['Space.S'], fontWeight: isActive ? 600 : 500 }}>
               {tab.icon}
               {tab.title}
             </span>
           </button>
+        );
+      })}
+    </div>
   );
 };
 
