@@ -85,17 +85,17 @@ function CheckCard({ check: c, expanded, onToggle, regionId, mode, actionVariant
   return (
     <motion.div ref={cardRef} layout initial={false} transition={grow}
       style={{ position: 'relative', overflow: 'hidden', background: p.Base.Surface[1], borderRadius: R.L, boxSizing: 'border-box', minWidth: 0, ...getBorder1px(diffusedBorderColor(p.Base.Content[1])), ...(headerFocused ? getOutline2px(p.Focus.Content[1]) : {}) }}>
-      <StateLayer color={p.Accent.Surface[1]} opacity={shadeTokens.Opacity.Hover} parentRef={cardRef} />
+      <StateLayer color={p.Base.Content[1]} opacity={shadeTokens.Opacity.Hover} parentRef={cardRef} />
       <motion.div layout="position" transition={grow} style={{ position: 'relative' }}>
-        <Button align="start" fullWidth variant="tertiary" size="M"
+        <Button variant="tertiary" size="M" customColor="transparent" customRadius={R.L}
           aria-expanded={expanded} aria-controls={regionId}
           aria-label={`${c.label}, ${c.ok ? 'ready' : c.waiting ? 'waiting' : 'needs attention'}`}
-         
+          whileHover={{ scale: 1, y: 0 }} whileTap={{ scale: 1, y: 0 }} animate={{ scale: 1, y: 0 }}
           onClick={onToggle} onFocus={() => setHeaderFocused(true)} onBlur={() => setHeaderFocused(false)}
-         >
+          style={{ width: '100%', height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: S.L, fontFamily: shadeFonts.Readable, textAlign: 'left', justifyContent: 'flex-start' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: S.M, minWidth: 0, width: '100%', paddingRight: S.XL, boxSizing: 'border-box' }}>
             {c.ok ? (
-              <span aria-hidden="true" style={{ flex: 'none', width: S.XL + S.XS, height: S.XL + S.XS, borderRadius: '50%', background: p.Success.Surface[1], color: p.Success.Content[1], display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <span aria-hidden="true" style={{ flex: 'none', width: S.XL + S.XS, height: S.XL + S.XS, borderRadius: '50%', background: p.Success.Content[1], color: p.Base.Surface[1], display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Check size={S.L} weight="bold" />
               </span>
             ) : (
@@ -232,10 +232,10 @@ export default function PodShell(props: PodShellProps) {
   // card inset and nearly touch the field above (optical misalignment,
   // 2026-12-29). Standalone = margin 0, pill edge aligns with the card
   // content edge / input edge, glyph inset Space.L inside the pill.
-  const textLink = (text: string, onClick: () => void, state: 'default' | 'error' | 'success' = 'default', a11y?: { ariaLabel?: string; expanded?: boolean; controls?: string; standalone?: boolean }) => (
-    <Button variant="tertiary" state={state} size="S" label={text} onClick={onClick}
+  const textLink = (text: string, onClick: () => void, color: string = p.Focus.Content[1], a11y?: { ariaLabel?: string; expanded?: boolean; controls?: string; standalone?: boolean }) => (
+    <Button layout variant="tertiary" size="S" label={text} customColor={color} onClick={onClick}
       aria-label={a11y?.ariaLabel} aria-expanded={a11y?.expanded} aria-controls={a11y?.controls}
-      />
+      style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: a11y?.standalone ? 0 : `-${S.M}px -${S.L}px`, color, fontFamily: shadeFonts.Readable, fontSize: T.Label.L.fontSize, fontWeight: T.Label.L.fontWeight, lineHeight: T.Label.L.lineHeight, whiteSpace: 'nowrap' }} />
   );
   const toggleRow = (r: PodToggleRow) => (
     <Morph layout="position" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.L, marginTop: S.L }}>
@@ -322,7 +322,7 @@ export default function PodShell(props: PodShellProps) {
             {/* Theme toggle fill = tab container div fill (Base Surface[3],
                 SegmentedTab track): adjacent header controls read as one
                 group, never Surface[2] beside Surface[3] (2026-12-29). */}
-            <div style={{ flex: 'none' }}><Button variant="secondary" size="M" aria-label={mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            <div style={{ flex: 'none' }}><Button variant="secondary" size="M" customFill={p.Base.Surface[3]} style={{ width: S['5XL'], height: S['5XL'], minWidth: S['5XL'], minHeight: S['5XL'], flex: 'none' }} aria-label={mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
               icon={mode === 'dark' ? <Sun size={S.XL - S.XS} weight="bold" /> : <Moon size={S.XL - S.XS} weight="bold" />} onClick={props.onToggleMode} /></div>
             <div style={{ width: `min(${S['9XL'] + S['5XL']}px, calc(100vw - ${S['9XL'] + S['5XL'] + S['5XL'] + S.XL + S.L + S.S}px))`, flex: 'none' }}>
               <SegmentedTab ariaLabel={`${props.name} pages`} layoutId="pod-pages" activeTab={page} onTabClick={props.onPage}
@@ -362,28 +362,28 @@ export default function PodShell(props: PodShellProps) {
               ))}
             </motion.div>
             </LayoutGroup>
-            <Expand open={!!props.setup.tailnetHint}><div style={{ marginTop: S.L }}>{props.setup.tailnetHint && <Button align="start" fullWidth variant="tertiary" size="M" onClick={props.setup.tailnetHint.onClick}
-             >
+            <Expand open={!!props.setup.tailnetHint}><div style={{ marginTop: S.L }}>{props.setup.tailnetHint && <Button variant="tertiary" size="M" customColor={p.Base.Content[2]} onClick={props.setup.tailnetHint.onClick}
+              style={{ width: '100%', height: 'auto', padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, justifyContent: 'flex-start', color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.M.fontSize, lineHeight: T.Body.M.lineHeight, textAlign: 'left', whiteSpace: 'normal' }}>
               <span style={{ display: 'block', flex: 1, minWidth: 0, whiteSpace: 'normal', textAlign: 'left' }}>{props.setup.tailnetHint.text}</span>
             </Button>}</div></Expand>
-            <Expand open={props.setup.canSkip}><div style={{ marginTop: S.M }}>{textLink('Continue without all permissions →', props.setup.onContinue, 'default', { standalone: true })}</div></Expand>
+            <Expand open={props.setup.canSkip}><div style={{ marginTop: S.M }}>{textLink('Continue without all permissions →', props.setup.onContinue, p.Focus.Content[1], { standalone: true })}</div></Expand>
           </MorphSection>
         </> : page === 'home' ? <>
           <MorphSection style={banner(paused ? 'warning' : 'success')} aria-label="Status">
             <div role="status" aria-live="polite">
               <div style={{ display: 'flex', alignItems: 'center', gap: S.S, flexWrap: 'nowrap', whiteSpace: 'nowrap' }}>
-                <span aria-hidden="true" style={{ flex: 'none', width: S.S, height: S.S, borderRadius: '50%', background: paused ? p.Warning.Surface[1] : p.Success.Surface[1], ...getBorder1px(diffusedBorderColor(paused ? p.Warning.Content[1] : p.Success.Content[1])), transition: 'background-color var(--shade-time-3x) ease-out' }} />
+                <span aria-hidden="true" style={{ flex: 'none', width: S.S, height: S.S, borderRadius: '50%', background: paused ? p.Warning.Content[1] : p.Success.Content[1], transition: 'background-color var(--shade-time-3x) ease-out' }} />
                 <span style={{ color: paused ? p.Warning.Content[1] : p.Success.Content[1], fontSize: T.Title.M.fontSize, fontWeight: T.Title.M.fontWeight, transition: 'color var(--shade-time-3x) ease-out' }}>{paused ? 'Paused' : 'Live'}</span>
               </div>
               {body(props.pauseBody)}
             </div>
-            <div style={{ flex: 'none' }}><Button variant="primary" size="L" label={paused ? 'Resume' : 'Pause'} onClick={props.onPauseToggle} /></div>
+            <div style={{ flex: 'none' }}><Button layout variant="primary" size="L" label={paused ? 'Resume' : 'Pause'} onClick={props.onPauseToggle} /></div>
           </MorphSection>
 
           <Expand open={!!props.alert} collapseGap={S.XL}>
             {props.alert && <MorphSection style={banner('warning')} aria-label="Needs attention">
               <span style={{ color: p.Warning.Content[1], fontSize: T.Body.L.fontSize }}>{props.alert.text}</span>
-              <div style={{ flex: 'none' }}><Button variant="secondary" size="L" label={props.alert.actionLabel} onClick={props.alert.onAction} /></div>
+              <div style={{ flex: 'none' }}><Button layout variant="secondary" size="L" label={props.alert.actionLabel} onClick={props.alert.onAction} /></div>
             </MorphSection>}
           </Expand>
 
@@ -391,8 +391,8 @@ export default function PodShell(props: PodShellProps) {
             <Morph layout="position" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L }}>
               {label('Pairing code')}
               <div style={{ display: 'flex', gap: S.L }}>
-                {textLink(props.codeCopied ? 'Copied' : 'Copy', props.onCopyCode, props.codeCopied ? 'success' : 'default', { ariaLabel: props.codeCopied ? 'Pairing code copied' : 'Copy pairing code' })}
-                {textLink(props.newCodeLabel ?? 'New', props.onNewCode, 'default', { ariaLabel: 'New pairing code' })}
+                {textLink(props.codeCopied ? 'Copied' : 'Copy', props.onCopyCode, p.Focus.Content[1], { ariaLabel: props.codeCopied ? 'Pairing code copied' : 'Copy pairing code' })}
+                {textLink(props.newCodeLabel ?? 'New', props.onNewCode, p.Focus.Content[1], { ariaLabel: 'New pairing code' })}
               </div>
             </Morph>
             <Morph layout="position" style={{ fontFamily: shadeFonts.Readable, fontSize: S['3XL'], lineHeight: `${S['5XL']}px`, fontWeight: T.Title.M.fontWeight, letterSpacing: S.S, color: p.Base.Content[1], margin: `${S.M}px 0 0` }}>{props.pairingCode}</Morph>
@@ -401,14 +401,14 @@ export default function PodShell(props: PodShellProps) {
             <Morph layout="position" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L }}>
               {label('MCP URL')}
               <div style={{ display: 'flex', gap: S.L }}>
-                {textLink(props.urlCopied ? 'Copied' : 'Copy', props.onCopyUrl, props.urlCopied ? 'success' : 'default', { ariaLabel: props.urlCopied ? 'MCP URL copied' : 'Copy MCP URL' })}
-                {textLink('Share', props.onShareUrl, 'default', { ariaLabel: 'Share MCP URL' })}
+                {textLink(props.urlCopied ? 'Copied' : 'Copy', props.onCopyUrl, p.Focus.Content[1], { ariaLabel: props.urlCopied ? 'MCP URL copied' : 'Copy MCP URL' })}
+                {textLink('Share', props.onShareUrl, p.Focus.Content[1], { ariaLabel: 'Share MCP URL' })}
               </div>
             </Morph>
             <Morph layout="position" style={{ fontFamily: shadeFonts.Data, fontSize: T.Body.M.fontSize, marginTop: S.S, overflowWrap: 'anywhere' }}>{props.mcpUrl}</Morph>
             <Expand open={!!props.agentPrompt}>
               {props.agentPrompt && <Morph layout="position" style={{ marginTop: S.L }}>
-                <Button variant="secondary" state={props.agentPrompt.copied ? 'success' : 'default'} size="M" label={props.agentPrompt.copied ? 'Copied' : props.agentPrompt.label} onClick={props.agentPrompt.onCopy} />
+                <Button layout variant="secondary" size="M" customFill={p.Base.Surface[1]} label={props.agentPrompt.copied ? 'Copied' : props.agentPrompt.label} onClick={props.agentPrompt.onCopy} />
                 {body(props.agentPrompt.hint)}
               </Morph>}
             </Expand>
@@ -422,7 +422,7 @@ export default function PodShell(props: PodShellProps) {
                 {props.clients.length === 0 && body('No clients connected yet.')}
               </div>
               <ExpandX open={props.clients.length > 0} collapseGap={S.L}>
-                <div style={{ width: 'max-content' }}><Button variant="primary" state="error" size="M" label="Revoke All" onClick={props.onRevokeAll} /></div>
+                <div style={{ width: 'max-content' }}><Button variant="destructive" size="M" label="Revoke All" onClick={props.onRevokeAll} /></div>
               </ExpandX>
             </Morph>
             <Expand open={props.clients.length > 0}>
@@ -437,13 +437,7 @@ export default function PodShell(props: PodShellProps) {
                         <div style={{ fontSize: T.Body.L.fontSize }}>{c.name}</div>
                         <div style={{ color: p.Base.Content[2], fontSize: T.Body.S.fontSize, marginTop: S.XS }}>{c.meta}</div>
                       </div>
-                      {/* Canonical primary+error pill Button exact, same as
-                          Revoke All: Button size M owns Space.M/Space.XL
-                          padding, never a bare text link with negative
-                          margins eating its visible padding. */}
-                      <div style={{ flex: 'none', width: 'max-content' }}>
-                        <Button variant="primary" state="error" size="M" label="Revoke" aria-label={`Revoke ${c.name}`} onClick={() => props.onRevoke(c)} />
-                      </div>
+                      {textLink('Revoke', () => props.onRevoke(c), p.Error.Content[1], { ariaLabel: `Revoke ${c.name}` })}
                     </div>
                   </MorphListItem>
                 ))}
@@ -477,14 +471,14 @@ export default function PodShell(props: PodShellProps) {
               {divider}
               <Morph layout="position" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L }}>
                 {fieldLabel('Diagnostics', 0)}
-                {textLink(diagOpen ? 'Hide' : 'Show', () => setDiagOpen(!diagOpen), 'default', { ariaLabel: diagOpen ? 'Hide diagnostics' : 'Show diagnostics', expanded: diagOpen, controls: diagRegionId })}
+                {textLink(diagOpen ? 'Hide' : 'Show', () => setDiagOpen(!diagOpen), p.Focus.Content[1], { ariaLabel: diagOpen ? 'Hide diagnostics' : 'Show diagnostics', expanded: diagOpen, controls: diagRegionId })}
               </Morph>
               <Expand open={diagOpen}><Morph layout="position" id={diagRegionId} role="region" aria-label="Diagnostics">
               {/* No inner bordered pre box inside the card (Gestalt). */}
               <pre aria-label="Diagnostics log" style={{ margin: 0, padding: `${S.S}px 0`, color: p.Base.Content[2], fontFamily: shadeFonts.Data, fontSize: T.Body.S.fontSize, lineHeight: T.Body.M.lineHeight, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: S['13XL'] + S['3XL'], overflow: 'auto' }}>{props.diagnostics.text}</pre>
               <div style={{ display: 'flex', gap: S.M, flexWrap: 'wrap', marginTop: S.M }}>
-                <Button variant="secondary" state={props.diagnostics.copied ? 'success' : 'default'} size="M" label={props.diagnostics.copied ? 'Copied' : 'Copy diagnostics'} onClick={props.diagnostics.onCopy} />
-                <Button variant="secondary" size="M" label={props.diagnostics.checkLabel} onClick={props.diagnostics.onCheck} />
+                <Button layout variant="secondary" size="M" customFill={p.Base.Surface[1]} label={props.diagnostics.copied ? 'Copied' : 'Copy diagnostics'} onClick={props.diagnostics.onCopy} />
+                <Button layout variant="secondary" size="M" customFill={p.Base.Surface[1]} label={props.diagnostics.checkLabel} onClick={props.diagnostics.onCheck} />
               </div>
               </Morph></Expand>
             </>}
@@ -494,7 +488,7 @@ export default function PodShell(props: PodShellProps) {
           <MorphSection style={card} aria-label="System checks">
             <Morph layout="position" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L }}>
               {title('System checks')}
-              {textLink(`${ready}/${props.checks.length} ready · ${checksOpen ? 'Hide' : 'Show'}`, () => setChecksOpen(!checksOpen), ready === props.checks.length ? 'success' : 'default', { ariaLabel: `System checks, ${ready} of ${props.checks.length} ready, ${checksOpen ? 'hide' : 'show'}`, expanded: checksOpen, controls: checksRegionId })}
+              {textLink(`${ready}/${props.checks.length} ready · ${checksOpen ? 'Hide' : 'Show'}`, () => setChecksOpen(!checksOpen), ready === props.checks.length ? p.Success.Content[1] : p.Warning.Content[1], { ariaLabel: `System checks, ${ready} of ${props.checks.length} ready, ${checksOpen ? 'hide' : 'show'}`, expanded: checksOpen, controls: checksRegionId })}
             </Morph>
             <Expand open={checksOpen}>
                 <LayoutGroup id="pod-settings-checks">
@@ -526,9 +520,9 @@ export default function PodShell(props: PodShellProps) {
             <div style={{ marginTop: S.XS }}>{body('Leave blank to send every app allowed by Sensitive App Guard.')}</div>
             </Accordion></div>
             <Morph layout="position" style={{ display: 'flex', gap: S.M, marginTop: S.L }}>
-              <div style={{ flex: 1, flexBasis: 0, minWidth: 0 }}><Button fullWidth variant="primary" size="L" label="Save" aria-label="Save notification webhook" onClick={props.webhook.onSave} /></div>
+              <div style={{ flex: 1, flexBasis: 0, minWidth: 0 }}><Button variant="primary" size="L" style={{ width: '100%' }} label="Save" aria-label="Save notification webhook" onClick={props.webhook.onSave} /></div>
               <ExpandFlex open={props.webhook.status === 'On'} collapseGap={S.M}>
-                <Button fullWidth variant="secondary" size="L" label="Send Test" onClick={props.webhook.onTest} />
+                <Button variant="outline" size="L" style={{ width: '100%', whiteSpace: 'nowrap' }} label="Send Test" onClick={props.webhook.onTest} />
               </ExpandFlex>
             </Morph>
             <Expand open={!!props.webhook.note}><Morph layout="position" style={{ marginTop: S.S }}>{body(props.webhook.note)}</Morph></Expand>

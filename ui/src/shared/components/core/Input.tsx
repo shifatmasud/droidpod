@@ -14,13 +14,11 @@
  *   white settings surface (upstream Surface[1]/Radius.S defaults kept).
  */
 import React, { useId } from 'react';
-import { motion } from 'framer-motion';
 import { useTheme } from './sub-components/theme-shim';
 import { playSound, playTypingSound } from '../../services/soundService';
 
 interface InputProps {
   label?: string;
-  variant?: 'boxed' | 'row';
   value: string;
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   type?: string;
@@ -31,27 +29,21 @@ interface InputProps {
   autoComplete?: string;
   id?: string;
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
-  onPaste?: (e: React.ClipboardEvent<HTMLInputElement>) => void;
 }
 
-const Input: React.FC<InputProps> = ({ label, variant = 'row', value, onChange, type = 'text', style, wrapperStyle, placeholder, ariaLabel, autoComplete, onKeyDown, onPaste, id }) => {
+const Input: React.FC<InputProps> = ({ label, value, onChange, type = 'text', style, wrapperStyle, placeholder, ariaLabel, autoComplete, onKeyDown, id }) => {
   const { theme } = useTheme();
   const generatedId = useId();
   const inputId = id ?? generatedId;
 
   const baseInputStyle: React.CSSProperties = {
     width: '100%',
-    // Starfall Input row variant exact geometry; fill Surface[1] is
-    // figure-ground on DroidPod Surface[2] cards (Starfall row sits
-    // on Surface[1] page with Surface[2] fill — same separation).
-    ...(variant === 'row'
-      ? { flex: 1, minWidth: 0, minHeight: theme.space['Space.5XL'], height: 'auto' as const }
-      : { height: theme.height['Height.M'] }),
-    padding: `0 ${theme.space['Space.M']}`,
-    borderRadius: variant === 'row' ? theme.radius['Radius.L'] : theme.radius['Radius.S'],
+    height: theme.space['Space.5XL'], minHeight: theme.space['Space.5XL'],
+    padding: `0 ${theme.space['Space.L']}`,
+    borderRadius: theme.radius['Radius.L'],
     /* Shade-DS custom 1px border (getBorder1px), never plain CSS border. */
     ...theme.border.getBorder1px(theme.Color.Base.Surface[3]),
-    backgroundColor: variant === 'row' ? theme.Color.Base.Surface[1] : theme.Color.Base.Surface[1],
+    backgroundColor: theme.Color.Base.Surface[1],
     color: theme.Color.Base.Content[1],
     ...theme.Type.Readable.Body.M,
     outline: 'none',
@@ -59,7 +51,7 @@ const Input: React.FC<InputProps> = ({ label, variant = 'row', value, onChange, 
   };
 
   return (
-    <motion.div layout style={wrapperStyle}>
+    <div style={wrapperStyle}>
       {label && (<label htmlFor={inputId} style={{ 
         ...theme.Type.Readable.Label.S, 
         textTransform: 'uppercase',
@@ -77,7 +69,6 @@ const Input: React.FC<InputProps> = ({ label, variant = 'row', value, onChange, 
         aria-label={ariaLabel ?? label}
         autoComplete={autoComplete}
         onKeyDown={onKeyDown}
-        onPaste={onPaste}
         onChange={(e) => {
           onChange(e);
           playTypingSound();
@@ -98,7 +89,7 @@ const Input: React.FC<InputProps> = ({ label, variant = 'row', value, onChange, 
           e.currentTarget.style.outline = 'none';
         }}
       />
-    </motion.div>
+    </div>
   );
 };
 
