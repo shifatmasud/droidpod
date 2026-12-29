@@ -85,7 +85,7 @@ function CheckCard({ check: c, expanded, onToggle, regionId, mode, actionVariant
   return (
     <motion.div ref={cardRef} layout initial={false} transition={grow}
       style={{ position: 'relative', overflow: 'hidden', background: p.Base.Surface[1], borderRadius: R.L, boxSizing: 'border-box', minWidth: 0, ...getBorder1px(diffusedBorderColor(p.Base.Content[1])), ...(headerFocused ? getOutline2px(p.Focus.Content[1]) : {}) }}>
-      <StateLayer color={p.Base.Content[1]} opacity={shadeTokens.Opacity.Hover} parentRef={cardRef} />
+      <StateLayer color={p.Accent.Surface[1]} opacity={shadeTokens.Opacity.Hover} parentRef={cardRef} />
       <motion.div layout="position" transition={grow} style={{ position: 'relative' }}>
         <Button variant="tertiary" size="M" customRadius={R.L}
           aria-expanded={expanded} aria-controls={regionId}
@@ -95,7 +95,7 @@ function CheckCard({ check: c, expanded, onToggle, regionId, mode, actionVariant
           style={{ width: '100%', height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: S.L, fontFamily: shadeFonts.Readable, textAlign: 'left', justifyContent: 'flex-start' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: S.M, minWidth: 0, width: '100%', paddingRight: S.XL, boxSizing: 'border-box' }}>
             {c.ok ? (
-              <span aria-hidden="true" style={{ flex: 'none', width: S.XL + S.XS, height: S.XL + S.XS, borderRadius: '50%', background: p.Success.Content[1], color: p.Base.Surface[1], display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <span aria-hidden="true" style={{ flex: 'none', width: S.XL + S.XS, height: S.XL + S.XS, borderRadius: '50%', background: p.Success.Surface[1], color: p.Success.Content[1], display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Check size={S.L} weight="bold" />
               </span>
             ) : (
@@ -372,7 +372,7 @@ export default function PodShell(props: PodShellProps) {
           <MorphSection style={banner(paused ? 'warning' : 'success')} aria-label="Status">
             <div role="status" aria-live="polite">
               <div style={{ display: 'flex', alignItems: 'center', gap: S.S, flexWrap: 'nowrap', whiteSpace: 'nowrap' }}>
-                <span aria-hidden="true" style={{ flex: 'none', width: S.S, height: S.S, borderRadius: '50%', background: paused ? p.Warning.Content[1] : p.Success.Content[1], transition: 'background-color var(--shade-time-3x) ease-out' }} />
+                <span aria-hidden="true" style={{ flex: 'none', width: S.S, height: S.S, borderRadius: '50%', background: paused ? p.Warning.Surface[1] : p.Success.Surface[1], ...getBorder1px(diffusedBorderColor(paused ? p.Warning.Content[1] : p.Success.Content[1])), transition: 'background-color var(--shade-time-3x) ease-out' }} />
                 <span style={{ color: paused ? p.Warning.Content[1] : p.Success.Content[1], fontSize: T.Title.M.fontSize, fontWeight: T.Title.M.fontWeight, transition: 'color var(--shade-time-3x) ease-out' }}>{paused ? 'Paused' : 'Live'}</span>
               </div>
               {body(props.pauseBody)}
