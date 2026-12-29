@@ -15,7 +15,6 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.Signature;
 import android.content.pm.SigningInfo;
-import android.os.Looper;
 import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -620,7 +619,7 @@ public class UpdaterTest {
     }
 
     private static void waitFor(Condition c) throws InterruptedException {
-        for (int i = 0; i < 2000 && !c.holds(); i++) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10); }
+        for (int i = 0; i < 2000 && !c.holds(); i++) Thread.sleep(10);
         assertTrue(c.holds());
     }
 }

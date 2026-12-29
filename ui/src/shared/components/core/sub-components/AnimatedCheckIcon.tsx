@@ -88,7 +88,7 @@ export const AnimatedCheckIcon: React.FC<AnimatedCheckIconProps> = ({
             y: 0,
             transition: {
               pathLength: { 
-                duration: (shadeTokens.Time["4x"] + shadeTokens.Time["1x"] / 2) / 1000, 
+                duration: 0.45, 
                 ease: [0.16, 1, 0.3, 1],
                 delay: 0.05
               },
