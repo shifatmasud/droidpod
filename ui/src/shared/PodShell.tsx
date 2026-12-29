@@ -233,9 +233,10 @@ export default function PodShell(props: PodShellProps) {
   // 2026-12-29). Standalone = margin 0, pill edge aligns with the card
   // content edge / input edge, glyph inset Space.L inside the pill.
   const textLink = (text: string, onClick: () => void, state: 'default' | 'error' | 'success' = 'default', a11y?: { ariaLabel?: string; expanded?: boolean; controls?: string; standalone?: boolean }) => (
-    <Button variant="tertiary" state={state} size="S" label={text} onClick={onClick}
-      aria-label={a11y?.ariaLabel} aria-expanded={a11y?.expanded} aria-controls={a11y?.controls}
-      />
+    <span style={{ display: 'inline-flex', margin: a11y?.standalone ? 0 : `-${S.S}px -${S.L}px` }}>
+      <Button variant="tertiary" state={state} size="S" label={text} onClick={onClick}
+        aria-label={a11y?.ariaLabel} aria-expanded={a11y?.expanded} aria-controls={a11y?.controls} />
+    </span>
   );
   const toggleRow = (r: PodToggleRow) => (
     <Morph layout="position" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: S.L, marginTop: S.L }}>
