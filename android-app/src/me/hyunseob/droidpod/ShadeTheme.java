@@ -96,7 +96,7 @@ final class ShadeTheme {
             surface3 = 0xFFEEEEEE;
             content1 = 0xFF111111;
             content2 = 0xFF555555;
-            content3 = 0xFF888888;
+            content3 = 0xFF828282;
             accentSurface = 0xFF0F0F0F;
             accentContent = 0xFFF0F0F0;
             successSurface = 0xFFE6F4EA;
