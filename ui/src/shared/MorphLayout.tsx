@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { shadeTokens } from './theme';
+import { easeOut, easeOutBackSoft, easeInBackSoft } from './motion';
 
 /* Morph layout (Shifat 2026-12-29): EVERY layout size/position
    change morphs, no jumpcuts, zero fade — nested both ways.
@@ -27,21 +28,21 @@ import { shadeTokens } from './theme';
    Byte-identical in DroidPod, WinPod, BrowserPod (src/shared). */
 
 export const morphLayoutTransition = {
-  layout: { duration: shadeTokens.Time['3x'] / 1000, ease: [0.22, 1, 0.36, 1] },
+  layout: { duration: shadeTokens.Time['3x'] / 1000, ease: easeOut },
 } as const;
 const expandOpenTransition = {
-  height: { duration: shadeTokens.Time['3x'] / 1000, ease: [0.34, 1.25, 0.64, 1] },
-  width: { duration: shadeTokens.Time['3x'] / 1000, ease: [0.34, 1.25, 0.64, 1] },
-  marginLeft: { duration: shadeTokens.Time['3x'] / 1000, ease: [0.34, 1.25, 0.64, 1] },
-  marginBottom: { duration: shadeTokens.Time['3x'] / 1000, ease: [0.34, 1.25, 0.64, 1] },
-  flexGrow: { duration: shadeTokens.Time['3x'] / 1000, ease: [0.34, 1.25, 0.64, 1] },
+  height: { duration: shadeTokens.Time['3x'] / 1000, ease: easeOutBackSoft },
+  width: { duration: shadeTokens.Time['3x'] / 1000, ease: easeOutBackSoft },
+  marginLeft: { duration: shadeTokens.Time['3x'] / 1000, ease: easeOutBackSoft },
+  marginBottom: { duration: shadeTokens.Time['3x'] / 1000, ease: easeOutBackSoft },
+  flexGrow: { duration: shadeTokens.Time['3x'] / 1000, ease: easeOutBackSoft },
 } as const;
 const expandCloseTransition = {
-  height: { duration: shadeTokens.Time.Subtle[2] / 1000, ease: [0.36, 0, 0.66, -0.25] },
-  width: { duration: shadeTokens.Time.Subtle[2] / 1000, ease: [0.36, 0, 0.66, -0.25] },
-  marginLeft: { duration: shadeTokens.Time.Subtle[2] / 1000, ease: [0.36, 0, 0.66, -0.25] },
-  marginBottom: { duration: shadeTokens.Time.Subtle[2] / 1000, ease: [0.36, 0, 0.66, -0.25] },
-  flexGrow: { duration: shadeTokens.Time.Subtle[2] / 1000, ease: [0.36, 0, 0.66, -0.25] },
+  height: { duration: shadeTokens.Time.Subtle[2] / 1000, ease: easeInBackSoft },
+  width: { duration: shadeTokens.Time.Subtle[2] / 1000, ease: easeInBackSoft },
+  marginLeft: { duration: shadeTokens.Time.Subtle[2] / 1000, ease: easeInBackSoft },
+  marginBottom: { duration: shadeTokens.Time.Subtle[2] / 1000, ease: easeInBackSoft },
+  flexGrow: { duration: shadeTokens.Time.Subtle[2] / 1000, ease: easeInBackSoft },
 } as const;
 const instant = { duration: 0 } as const;
 

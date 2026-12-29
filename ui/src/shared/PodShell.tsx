@@ -437,7 +437,13 @@ export default function PodShell(props: PodShellProps) {
                         <div style={{ fontSize: T.Body.L.fontSize }}>{c.name}</div>
                         <div style={{ color: p.Base.Content[2], fontSize: T.Body.S.fontSize, marginTop: S.XS }}>{c.meta}</div>
                       </div>
-                      {textLink('Revoke', () => props.onRevoke(c), p.Error.Content[1], { ariaLabel: `Revoke ${c.name}` })}
+                      {/* Canonical destructive pill Button exact, same as
+                          Revoke All: Button size M owns Space.M/Space.XL
+                          padding, never a bare text link with negative
+                          margins eating its visible padding. */}
+                      <div style={{ flex: 'none', width: 'max-content' }}>
+                        <Button variant="destructive" size="M" label="Revoke" aria-label={`Revoke ${c.name}`} onClick={() => props.onRevoke(c)} />
+                      </div>
                     </div>
                   </MorphListItem>
                 ))}
