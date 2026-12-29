@@ -23,7 +23,8 @@ import React from 'react';
 import { motion, type MotionValue, useMotionValue, useReducedMotion } from 'framer-motion';
 import { useTheme } from './sub-components/theme-shim';
 import { playSound } from '../../services/soundService';
-import StateLayer, { STATE_LAYER_GROW_TRANSITION } from './sub-components/StateLayer';
+import StateLayer from './sub-components/StateLayer';
+import { buttonSpring } from '../../motion';
 import RippleLayer from './sub-components/RippleLayer';
 import SuccessLayer from './sub-components/SuccessLayer';
 
@@ -72,7 +73,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
   enableSuccess = false,
   // standard motion attributes can be default or customized
   animate,
-  layout,
+  layout = true,
   whileHover,
   whileTap,
   transition,
@@ -324,7 +325,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
               ...(animate || {})
             }
       }
-      transition={reducedMotion ? { duration: 0 } : (transition || STATE_LAYER_GROW_TRANSITION)}
+      transition={reducedMotion ? { duration: 0 } : (transition || buttonSpring)}
       onClick={handleClick}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
@@ -355,7 +356,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
       {/* width 100% so full-width callers (CheckCard header) can lay
           out label + trailing caret across the button; auto-width
           buttons still size to content (max-content intrinsic). */}
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 0, width: '100%', maxWidth: '100%' }}>
+      <motion.div layout="position" style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 0, width: '100%', maxWidth: '100%' }}>
         {/* Default Content (Always in flow, determines button size) */}
         <div
           style={{
@@ -375,7 +376,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({
           {icon && renderIcon(icon)}
           {children || (label && <span>{label}</span>)}
         </div>
-      </div>
+      </motion.div>
 
       {/* Smart Interaction Layers */}
       {!disabled && (

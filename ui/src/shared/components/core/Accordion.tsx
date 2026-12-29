@@ -22,13 +22,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Plus } from '@phosphor-icons/react';
 import { useTheme } from './sub-components/theme-shim';
 import { playSound } from '../../services/soundService';
-// Exact Starfall motion tokens (src/motion.ts): appear easeOutBack,
-// departure easeInBack, accordion height easeOutBackSoft/easeInBackSoft
-// at Shade Time.3x / Time.Subtle.2 durations.
-const easeOutBack = [0.34, 1.56, 0.64, 1] as const;
-const easeInBack = [0.36, 0, 0.66, -0.56] as const;
-const easeOutBackSoft = [0.34, 1.25, 0.64, 1] as const;
-const easeInBackSoft = [0.36, 0, 0.66, -0.25] as const;
+import { easeOutBack, easeInBack, accordionOpenTransition as sfOpen, accordionCloseTransition as sfClose } from '../../motion';
 
 interface AccordionProps {
   title: string;
@@ -43,8 +37,8 @@ const Accordion: React.FC<AccordionProps> = ({ title, children, defaultOpen = fa
   const [settled, setSettled] = useState(false);
   const bodyId = useId();
   const reducedMotion = useReducedMotion();
-  const accordionOpenTransition = { height: { duration: reducedMotion ? 0 : parseInt(theme.time['Time.3x']) / 1000, ease: easeOutBackSoft } };
-  const accordionCloseTransition = { height: { duration: reducedMotion ? 0 : parseInt(theme.time['Time.Subtle.2']) / 1000, ease: easeInBackSoft } };
+  const accordionOpenTransition = reducedMotion ? { height: { duration: 0 } } : sfOpen;
+  const accordionCloseTransition = reducedMotion ? { height: { duration: 0 } } : sfClose;
 
   const containerStyle: React.CSSProperties = {
     marginBottom: theme.space['Space.S'],

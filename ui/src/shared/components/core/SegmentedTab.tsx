@@ -28,7 +28,7 @@ import React, { useId, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useTheme } from './sub-components/theme-shim';
 import { playSound } from '../../services/soundService';
-import { STATE_LAYER_GROW_TRANSITION } from './sub-components/StateLayer';
+import { buttonSpring } from '../../motion';
 
 interface SegmentedTabProps {
   tabs: { id: string; title: string; icon?: React.ReactNode }[];
@@ -55,7 +55,7 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
   };
 
   return (
-    <div role="group" aria-label={ariaLabel}
+    <motion.div layout role="group" aria-label={ariaLabel}
       onPointerDown={(e) => { if (e.pointerType === 'touch') scrubbingRef.current = true; }}
       onPointerMove={(e) => { if (e.pointerType === 'touch' && scrubbingRef.current) scrubTo(e.clientX, e.clientY); }}
       onPointerUp={() => { scrubbingRef.current = false; }}
@@ -74,7 +74,7 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
       {tabs.map((tab) => {
         const isActive = activeTab === tab.id;
         return (
-          <button
+          <motion.button layout
             key={tab.id}
             type="button"
             aria-pressed={isActive}
@@ -108,11 +108,12 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
               cursor: 'pointer',
               position: 'relative',
               zIndex: 1,
-              ...theme.Type.Readable.Label.M,
-              transition: reducedMotion ? 'none' : `color ${theme.time['Time.3x']} ease-out`,
+              ...theme.Type.Readable.Label.S,
+              transition: reducedMotion ? 'none' : `color ${theme.time['Time.2x']} ease`,
               borderRadius: `calc(${theme.radius['Radius.M']} - ${theme.space['Space.2XS']})`,
               outline: 'none',
               ...(focusedId === tab.id ? theme.border.getOutline2px(theme.Color.Focus.Content['1']) : {}),
+              textAlign: 'center',
               whiteSpace: 'nowrap',
             }}
           >
@@ -128,17 +129,17 @@ const SegmentedTab: React.FC<SegmentedTabProps> = ({ tabs, activeTab, onTabClick
                   boxShadow: `${theme.effects['Effect.Shadow.Drop.1']}, ${theme.border.getBorder1px(theme.Color.Base.Surface[3]).boxShadow}`,
                   zIndex: -1,
                 }}
-                transition={reducedMotion ? { duration: 0 } : STATE_LAYER_GROW_TRANSITION}
+                transition={reducedMotion ? { duration: 0 } : buttonSpring}
               />
             )}
-            <span style={{ display: 'flex', alignItems: 'center', gap: theme.space['Space.S'], fontWeight: isActive ? 600 : 500 }}>
+            <motion.span layout="position" style={{ display: 'flex', alignItems: 'center', gap: theme.space['Space.S'], color: isActive ? theme.Color.Base.Content[1] : theme.Color.Base.Content[2] }}>
               {tab.icon}
               {tab.title}
-            </span>
-          </button>
+            </motion.span>
+          </motion.button>
         );
       })}
-    </div>
+    </motion.div>
   );
 };
 
