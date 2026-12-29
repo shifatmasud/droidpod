@@ -350,7 +350,7 @@ public class MainActivity extends Activity {
 
     private String appVersionName() {
         String v = Updater.currentVersion(this);
-        return v.isEmpty() ? "0.14.21" : v;
+        return v.isEmpty() ? "0.14.22" : v;
     }
 
     private int dp(float v) {
