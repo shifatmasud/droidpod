@@ -274,7 +274,7 @@ export default function App() {
         <p style={sectionBody}>What agents may do with saved scripts.{state.control.effective_script_policy !== state.control.script_policy ? ` Effective now: ${state.control.effective_script_policy.replaceAll('_', ' ')}.` : ''}</p>
         <Morph layout="position" style={actionRow}>
           {['off', 'saved_only', 'run_approve_save', 'full'].map(pol => (
-            <Button layout key={pol} variant={state.control.script_policy === pol ? 'primary' : 'secondary'} size="M" customFill={state.control.script_policy === pol ? undefined : p.Base.Surface[1]}
+            <Button layout key={pol} variant={state.control.script_policy === pol ? 'primary' : 'secondary'} size="M"
               label={pol.replaceAll('_', ' ')} aria-pressed={state.control.script_policy === pol}
               onClick={() => act({ action: 'set_script_policy', script_policy: pol }, `Script policy: ${pol.replaceAll('_', ' ')}.`)} />
           ))}
@@ -282,8 +282,8 @@ export default function App() {
         <Expand open={state.control.pairing.locked_for_ms > 0}>
           <p style={{ ...sectionBody, margin: `${S.L}px 0 0` }}>
             Pairing is locked after wrong codes.{' '}
-            <Button variant="tertiary" size="S" label="Unlock pairing" customColor={p.Focus.Content[1]}
-              style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, color: p.Focus.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
+            <Button variant="tertiary" size="S" label="Unlock pairing"
+              style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
               onClick={() => act({ action: 'pairing_unlock' }, 'Pairing unlocked.')} />
           </p>
         </Expand>
@@ -305,9 +305,9 @@ export default function App() {
         <Morph layout="position" style={{ ...actionRow, marginTop: S.S }}>
           <Button layout variant="primary" size="M" label="Check for update"
             onClick={() => act({ action: nativeBridge() ? 'start_update' : 'open_app' }, 'Update check started on your phone.')} />
-          <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="Black screen"
+          <Button variant="secondary" size="M" label="Black screen"
             onClick={() => act({ action: nativeBridge() ? 'black_screen' : 'open_app' }, 'Black screen started on your phone.')} />
-          <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="End take control"
+          <Button variant="secondary" size="M" label="End take control"
             onClick={() => act({ action: nativeBridge() ? 'end_take_control' : 'open_app' }, 'Take control ended.')} />
         </Morph>
       </MorphSection>
@@ -319,8 +319,8 @@ export default function App() {
           <MorphListItem key={entry}>
             <div style={splitRow}>
               <span style={rowLabel}>{entry}</span>
-              <Button variant="tertiary" size="S" label="Remove" aria-label={`Remove ${entry} from protected apps`} customColor={p.Error.Content[1]}
-                style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, color: p.Error.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
+              <Button variant="tertiary" size="S" label="Remove" aria-label={`Remove ${entry} from protected apps`} state="error"
+                style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
                 onClick={() => act({ action: 'set_guard_app', entry, on: false }, `${entry} unprotected.`)} />
             </div>
           </MorphListItem>
@@ -345,7 +345,7 @@ export default function App() {
             </MorphListItem>
           ))}
           </AnimatePresence>
-          <Button variant="destructive" size="M" label="Stop running scripts"
+          <Button variant="primary" state="error" size="M" label="Stop running scripts"
             onClick={() => act({ action: nativeBridge() ? 'stop_scripts' : 'open_app' }, 'Running scripts stopped.')} />
         </MorphSection>
       </Expand>
@@ -354,8 +354,8 @@ export default function App() {
         <p style={sectionBody}>v{phone?.app_version || state.version || ''} · Service {phone?.service_running ? 'running' : 'stopped'} · RPC {phone?.rpc_listening ? 'listening' : 'off'} · Control {phone?.control_result || 'unknown'}{phone?.last_status && !['Live', 'Paused'].includes(phone.last_status) ? ` · ${phone.last_status}` : ''}</p>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: S.L, margin: `${S.L}px 0 ${S.S}px` }}>
           <h3 style={{ ...sectionTitle, fontSize: T.Title.S.fontSize, lineHeight: T.Title.S.lineHeight, margin: 0 }}>Recent activity</h3>
-          <Button layout variant="tertiary" size="S" label={activityOpen ? 'Hide' : 'Show'} aria-label={activityOpen ? 'Hide recent activity' : 'Show recent activity'} aria-expanded={activityOpen} aria-controls="droidpod-recent-activity" customColor={p.Focus.Content[1]}
-            style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, color: p.Focus.Content[1], fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
+          <Button layout variant="tertiary" size="S" label={activityOpen ? 'Hide' : 'Show'} aria-label={activityOpen ? 'Hide recent activity' : 'Show recent activity'} aria-expanded={activityOpen} aria-controls="droidpod-recent-activity"
+            style={{ height: 'auto', minHeight: S['5XL'], minWidth: S['5XL'], padding: `${S.M}px ${S.L}px`, margin: `-${S.M}px -${S.L}px`, fontSize: T.Label.L.fontSize, lineHeight: T.Label.L.lineHeight }}
             onClick={() => setActivityOpen(!activityOpen)} />
         </div>
         <Expand open={activityOpen}><div id="droidpod-recent-activity" role="region" aria-label="Recent activity">
@@ -370,7 +370,7 @@ export default function App() {
         </AnimatePresence>
         <Expand open={(state.activity ?? []).length === 0}><p style={{ color: p.Base.Content[2], fontFamily: shadeFonts.Readable, fontSize: T.Body.S.fontSize, lineHeight: T.Body.S.lineHeight, margin: `${S.XS}px 0` }}>No activity yet.</p></Expand>
         <div style={{ marginTop: S.L }}>
-          <Button variant="destructive" size="M" label="Clear activity"
+          <Button variant="primary" state="error" size="M" label="Clear activity"
             onClick={() => { if (confirm('Clear recent activity?')) void act({ action: 'clear_activity' }, 'Activity cleared.'); }} />
         </div>
         </div></Expand>
@@ -398,7 +398,7 @@ export default function App() {
             onClick={() => act({ action: 'save_sentry', on: phone?.sentry_enabled ?? false, dsn: sentryDsn }, 'Sentry DSN saved.')} />
           <ExpandX open={!!phone?.sentry_dsn_set} collapseGap={S.S}>
             <div style={{ width: 'max-content' }}>
-              <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="Remove DSN"
+              <Button variant="secondary" size="M" label="Remove DSN"
                 onClick={() => { setSentryDsn(''); void act({ action: 'save_sentry', on: false, dsn: '', clear_dsn: true }, 'Sentry DSN removed. Crash reports off.'); }} />
             </div>
           </ExpandX>
@@ -411,7 +411,7 @@ export default function App() {
       <MorphSection aria-label="Reset Tailscale" style={sectionCard}>
         <h2 style={sectionTitle}>Reset Tailscale node</h2>
         <p style={sectionBody}>Clears node keys and cached certificates, keeps permissions and paired clients, then signs in clean. Use when Tailscale is stuck connecting.</p>
-        <Button variant="destructive" size="M" label="Reset node"
+        <Button variant="primary" state="error" size="M" label="Reset node"
           onClick={() => { if (confirm('Reset the Tailscale node? DroidPod will restart and sign in clean.')) void act({ action: 'reset_tailscale' }, 'Tailscale reset started.'); }} />
       </MorphSection>
     </>}
