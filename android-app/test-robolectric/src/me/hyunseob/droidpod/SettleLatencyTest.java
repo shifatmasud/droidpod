@@ -146,8 +146,12 @@ public class SettleLatencyTest {
         JSONObject normal = a.service.getTree(new JSONObject());
         long normalElapsed = SystemClock.uptimeMillis() - t0;
         assertTrue(normal.has("screen"));
+        // Content-only churn settles inside a 450ms budget in steadyScreen,
+        // so the bound sits above that budget plus capture and scheduler
+        // slack on a loaded runner, while still proving there is no stall
+        // anywhere near the 1600ms this test guards against.
         assertTrue("normal get_tree under content churn should not stall (was " + normalElapsed + "ms)",
-                normalElapsed < 400);
+                normalElapsed < 700);
 
         long t1 = SystemClock.uptimeMillis();
         JSONObject fast = a.service.getTree(new JSONObject("{\"settle\":\"fast\"}"));

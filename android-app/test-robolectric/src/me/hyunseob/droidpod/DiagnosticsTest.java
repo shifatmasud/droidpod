@@ -62,9 +62,14 @@ public class DiagnosticsTest {
             assertTrue(report().contains("Saved sample"));
             assertTrue(report().contains("TLS successes 3"));
         }
+        // A background poll queued before the disconnect may still land after
+        // it, so let it finish first: the failed sync below is then the one
+        // that decides the report, not whichever poll happens to run last.
+        TestApp.settle();
         ControlClient.syncControl(ctx);
-        assertTrue(report().contains("Could not connect"));
-        assertTrue(report().contains("Saved sample"));
+        String disconnected = report();
+        assertTrue(disconnected, disconnected.contains("Could not connect"));
+        assertTrue(disconnected, disconnected.contains("Saved sample"));
         Diagnostics.record(ctx, Diagnostics.Event.CHILD_ERROR);
         BridgeState.update(s -> { s.childStartedAt = 0; s.funnelReady = false; });
         assertTrue(report().contains("nonzero"));
