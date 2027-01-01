@@ -717,10 +717,39 @@ func podSnapshotFromResult(raw json.RawMessage) (pkg string, nodes []podNode, tr
 
 // publishResult feeds one phone result into the core; results without
 // a JSON/blocked screen change nothing.
-func (a *App) publishPodResult(raw json.RawMessage) {
+func (a *App) publishPodResult(raw json.RawMessage) bool {
 	if pkg, nodes, truncated, ok := podSnapshotFromResult(raw); ok {
 		a.podLinkCore().publish(pkg, nodes, truncated)
+		return true
 	}
+	return false
+}
+
+// refreshPodSnapshotSoon keeps PodLink fresh after input actions whose
+// result carried no JSON screen (return_tree:false script steps): the
+// snapshot otherwise froze at its last tree read while the screen moved.
+// Debounced single-flight: a burst of inputs refreshes once, 200ms after
+// the last one, so it never contends with the next step's RPC.
+func (a *App) refreshPodSnapshotSoon() {
+	a.podRefreshAt.Store(a.now().UnixMilli())
+	if !a.podRefreshRunning.CompareAndSwap(false, true) {
+		return
+	}
+	go func() {
+		defer a.podRefreshRunning.Store(false)
+		for {
+			time.Sleep(200 * time.Millisecond)
+			if a.now().UnixMilli()-a.podRefreshAt.Load() < 200 {
+				continue
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			_, _ = a.callPhoneRPC(ctx, "get_tree", map[string]any{"format": "json", "settle": "none"})
+			cancel()
+			if a.now().UnixMilli()-a.podRefreshAt.Load() >= 200 {
+				return
+			}
+		}
+	}()
 }
 
 // podWaitFastPath answers a script wait from the latest snapshot when

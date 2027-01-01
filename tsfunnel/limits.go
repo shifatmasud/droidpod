@@ -29,7 +29,7 @@ const (
 	// publicIdleTimeout closes keep-alive connections nobody is using. It is
 	// longer than the idle timeout of the usual HTTP clients, so it is the
 	// client that closes first and no request is lost to the race.
-	publicIdleTimeout = 2 * time.Minute
+	publicIdleTimeout = 10 * time.Minute
 	// maxPublicHeader bounds the request line and headers together.
 	maxPublicHeader = 32 << 10
 	// maxPublicConns bounds open connections, so that connections alone

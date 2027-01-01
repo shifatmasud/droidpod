@@ -123,6 +123,9 @@ type App struct {
 	// podlink is the realtime state/control core (podlink.go), fed by
 	// every JSON screen a phone result carries.
 	podlink atomic.Pointer[podLink]
+	// podRefresh* debounce the PodLink refresh-on-change (podlink.go).
+	podRefreshAt      atomic.Int64
+	podRefreshRunning atomic.Bool
 	// scripts are the saved scripts (scripts.json next to the state file).
 	scripts *scriptStore
 	// activity is the owner's record of tool calls and access changes

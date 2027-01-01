@@ -863,9 +863,17 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     private void settleLayout(long actionAt, int quietMs, int churnSettleMs, int maxMs, boolean checkLayout,
             long rpcDeadline) {
+        settleLayout(actionAt, quietMs, churnSettleMs, maxMs, checkLayout, rpcDeadline, false);
+    }
+
+    // singleSample: fast settle with no tree to return. Event-quiet plus one
+    // layout sample is enough; the second spaced sample only proves the tree
+    // we are not returning is stable, and cost ~150ms/click on the M02s.
+    private void settleLayout(long actionAt, int quietMs, int churnSettleMs, int maxMs, boolean checkLayout,
+            long rpcDeadline, boolean singleSample) {
         long start = now();
         int pollMs = quietMs > 0 ? Math.min(LAYOUT_POLL_MS, Math.max(40, quietMs / 2)) : LAYOUT_POLL_MS;
-        long minEnd = checkLayout ? start + Math.max(quietMs, pollMs * 2L + 40L) : start;
+        long minEnd = checkLayout && !singleSample ? start + Math.max(quietMs, pollMs * 2L + 40L) : start;
         long end = Math.max(actionAt + maxMs, minEnd);
         if (rpcDeadline < Long.MAX_VALUE) {
             end = Math.min(end, Math.max(start, rpcDeadline));
@@ -894,7 +902,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
                         refreshCache();
                         refreshed = true;
                         String sig = layoutSignature(end);
-                        layoutStable = prevSampleAt != Long.MIN_VALUE && sig != null && sig.equals(prevSig);
+                        layoutStable = sig != null && (singleSample || (prevSampleAt != Long.MIN_VALUE && sig.equals(prevSig)));
                         prevSig = sig;
                         prevSampleAt = now();
                         sleptForLayout = false;
@@ -950,12 +958,18 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     private void settleForAction(long actionAt, SettleMode mode, boolean checkLayout, long rpcDeadline) {
+        settleForAction(actionAt, mode, checkLayout, rpcDeadline, false);
+    }
+
+    private void settleForAction(long actionAt, SettleMode mode, boolean checkLayout, long rpcDeadline,
+            boolean singleSample) {
         if (mode == SettleMode.NONE) {
             if (checkLayout) refreshCache();
             return;
         }
         if (mode == SettleMode.FAST) {
-            settleLayout(actionAt, FAST_SETTLE_QUIET_MS, FAST_SETTLE_CHURN_MS, FAST_SETTLE_MAX_MS, checkLayout, rpcDeadline);
+            settleLayout(actionAt, FAST_SETTLE_QUIET_MS, FAST_SETTLE_CHURN_MS, FAST_SETTLE_MAX_MS, checkLayout,
+                    rpcDeadline, singleSample);
         } else {
             settleLayout(actionAt, SETTLE_QUIET_MS, SETTLE_CHURN_MS, SETTLE_MAX_MS, checkLayout, rpcDeadline);
         }
@@ -2424,7 +2438,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (wantSettle && !alreadySettled) {
             long settleDeadline = deadline == Long.MAX_VALUE ? Long.MAX_VALUE
                     : Math.max(now(), deadline - (tree ? TREE_RESERVE_MS : 100));
-            settleForAction(actionAt, mode, true, settleDeadline);
+            settleForAction(actionAt, mode, true, settleDeadline, !tree && mode == SettleMode.FAST);
         } else if (tree && !alreadySettled) {
             refreshCache();
         }

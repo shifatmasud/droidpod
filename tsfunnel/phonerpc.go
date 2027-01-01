@@ -244,7 +244,9 @@ func (a *App) callPhoneRPCBudget(ctx context.Context, action string, params map[
 		return nil, &phoneError{outcomeNotSent, rpcResp.ErrorCode, rpcResp.Error}
 	}
 	a.updates.set(rpcResp.Update)
-	a.publishPodResult(rpcResp.Result)
+	if !a.publishPodResult(rpcResp.Result) && podInputActions[action] {
+		a.refreshPodSnapshotSoon()
+	}
 	return rpcResp.Result, nil
 }
 
