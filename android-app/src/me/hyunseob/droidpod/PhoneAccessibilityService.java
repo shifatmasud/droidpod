@@ -4128,6 +4128,32 @@ public class PhoneAccessibilityService extends AccessibilityService {
         });
     }
 
+    /** Ctrl+V for editors that refuse set-text and have no input-connection
+     * editor (Samsung Notes on Android 10). Paste only after the caret is
+     * proven at the end (append) or the whole field is selected (replace),
+     * so a paste can never land mid-sentence. */
+    private boolean pasteFallback(AccessibilityNodeInfo target, String text,
+                                  boolean append, String valueBefore) {
+        try {
+            if (!target.refresh() || !target.isFocused() || !target.isEnabled()) return false;
+            int len = valueBefore.length();
+            int from = append ? len : 0;
+            Bundle sel = new Bundle();
+            sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, from);
+            sel.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, len);
+            InputPauseGuard.beforeInput(this);
+            if (!target.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, sel)) return false;
+            if (!target.refresh()
+                    || target.getTextSelectionStart() != from
+                    || target.getTextSelectionEnd() != len) return false;
+            ClipboardActivity.write(this, text);
+            InputPauseGuard.beforeInput(this);
+            return target.performAction(AccessibilityNodeInfo.ACTION_PASTE);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     public JSONObject typeText(JSONObject p, long deadline) throws Exception {
         validateOptions(p, TYPE_KEYS, true, "phone_type", TYPE_SELECTOR_HINT_KEYS);
         SettleMode settleMode = parseSettle(p, true);
@@ -4268,6 +4294,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
                             () -> checkEditor(editor, windowId, target, deadline, false));
                     ok = true;
                     method = "ime_commit";
+                }
+                if (!ok && !password && pasteFallback(target, text, append, valueBefore)) {
+                    ok = true;
+                    method = "clipboard_paste";
                 }
             }
             if (!ok) {

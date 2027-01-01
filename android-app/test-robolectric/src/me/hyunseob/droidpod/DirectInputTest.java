@@ -3,6 +3,7 @@ package me.hyunseob.droidpod;
 import static org.junit.Assert.*;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.content.ClipboardManager;
 import android.graphics.Rect;
 import android.os.SystemClock;
 import android.text.InputType;
@@ -234,6 +235,95 @@ public class DirectInputTest {
         assertEquals("before", result.getString("value_before"));
         assertTrue(result.getBoolean("value_matches"));
         assertEquals(0, connection.reads);
+    }
+
+
+    /** Samsung Notes on Android 10: no input-connection editor (SDK < 33) and
+     * ACTION_SET_TEXT refused. Paste must append at the end, never mid-sentence. */
+    @Test @Config(sdk = 29) public void pasteFallbackAppendsAtEndWhenSetTextRefused() throws Exception {
+        Node field = Node.of(APP, "EditText", 0, 0, 320, 100).edit().focus().text("hello world");
+        field.info.setTextSelection(5, 5); // caret mid-sentence, as the failed paste left it
+        a.clear().app("Notes", field);
+        a.service.captureScreen(new JSONObject());
+        request.remove("ime_fallback").put("node_id", 1001).put("submit", false)
+                .put("append", true).put("text", "\nreply").put("settle", "none");
+        int[] pastes = {0};
+        shadowOf(field.info).setOnPerformActionListener((action, args) -> {
+            if (action == AccessibilityNodeInfo.ACTION_SET_SELECTION) {
+                field.info.setTextSelection(
+                        args.getInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT),
+                        args.getInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT));
+                return true;
+            }
+            if (action == AccessibilityNodeInfo.ACTION_PASTE) {
+                pastes[0]++;
+                String clip = TestApp.app().getSystemService(ClipboardManager.class)
+                        .getPrimaryClip().getItemAt(0).getText().toString();
+                String cur = field.info.getText().toString();
+                int from = Math.min(field.info.getTextSelectionStart(), field.info.getTextSelectionEnd());
+                int to = Math.max(field.info.getTextSelectionStart(), field.info.getTextSelectionEnd());
+                field.text(cur.substring(0, from) + clip + cur.substring(to));
+                field.info.setTextSelection(from + clip.length(), from + clip.length());
+                return true;
+            }
+            return false; // ACTION_SET_TEXT refused, like Samsung Notes
+        });
+        JSONObject result = type();
+        assertEquals(result.toString(), "clipboard_paste", result.optString("method"));
+        assertEquals("hello world\nreply", field.info.getText().toString());
+        assertTrue(result.getBoolean("value_matches"));
+        assertEquals(1, pastes[0]);
+    }
+
+    @Test @Config(sdk = 29) public void pasteFallbackReplacesWholeField() throws Exception {
+        Node field = Node.of(APP, "EditText", 0, 0, 320, 100).edit().focus().text("old text here");
+        field.info.setTextSelection(3, 3);
+        a.clear().app("Notes", field);
+        a.service.captureScreen(new JSONObject());
+        request.remove("ime_fallback").put("node_id", 1001).put("submit", false)
+                .put("append", false).put("text", "new").put("settle", "none");
+        shadowOf(field.info).setOnPerformActionListener((action, args) -> {
+            if (action == AccessibilityNodeInfo.ACTION_SET_SELECTION) {
+                field.info.setTextSelection(
+                        args.getInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT),
+                        args.getInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT));
+                return true;
+            }
+            if (action == AccessibilityNodeInfo.ACTION_PASTE) {
+                String clip = TestApp.app().getSystemService(ClipboardManager.class)
+                        .getPrimaryClip().getItemAt(0).getText().toString();
+                String cur = field.info.getText().toString();
+                int from = Math.min(field.info.getTextSelectionStart(), field.info.getTextSelectionEnd());
+                int to = Math.max(field.info.getTextSelectionStart(), field.info.getTextSelectionEnd());
+                field.text(cur.substring(0, from) + clip + cur.substring(to));
+                return true;
+            }
+            return false;
+        });
+        JSONObject result = type();
+        assertEquals(result.toString(), "clipboard_paste", result.optString("method"));
+        assertEquals("new", field.info.getText().toString());
+    }
+
+    /** If the caret cannot be proven at the end, paste must not run at all:
+     * a mid-sentence paste is worse than a clean refusal. */
+    @Test @Config(sdk = 29) public void pasteFallbackRefusesWhenSelectionUnverified() throws Exception {
+        Node field = Node.of(APP, "EditText", 0, 0, 320, 100).edit().focus().text("hello world");
+        field.info.setTextSelection(5, 5);
+        a.clear().app("Notes", field);
+        a.service.captureScreen(new JSONObject());
+        request.remove("ime_fallback").put("node_id", 1001).put("submit", false)
+                .put("append", true).put("text", " reply").put("settle", "none");
+        int[] pastes = {0};
+        shadowOf(field.info).setOnPerformActionListener((action, args) -> {
+            if (action == AccessibilityNodeInfo.ACTION_PASTE) pastes[0]++;
+            return false; // set-text, set-selection and paste all refused
+        });
+        JSONObject result = type();
+        assertEquals(result.toString(), "set_text_failed", result.optString("error_code"));
+        assertEquals("not_sent", result.getString("outcome"));
+        assertEquals(0, pastes[0]);
+        assertEquals("hello world", field.info.getText().toString());
     }
 
     // Let the service finish its bounded waits for a delayed editor or a mismatching field.
