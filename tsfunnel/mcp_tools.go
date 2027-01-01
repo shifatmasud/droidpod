@@ -551,7 +551,7 @@ var mcpTools = []map[string]any{
 // mcpInstructions names the current network mode first, in plain words.
 func (a *App) mcpInstructions() string {
 	if a.funnelMode {
-		return "Current network mode: Public Funnel. Relay on port 443; direct tailnet/LAN on port 8443 (transport.direct_url in phone_status). " + mcpInstructionsBase
+		return "Mode: Public Funnel (relay 443, direct 8443). " + mcpInstructionsBase
 	}
-	return "Current network mode: Tailnet Only. Direct on port 443 only; no 8443 listener and no Funnel/cloud route. Never add :8443. " + mcpInstructionsBase
+	return "Mode: Tailnet Only (direct 443 only, no 8443/Funnel). " + mcpInstructionsBase
 }

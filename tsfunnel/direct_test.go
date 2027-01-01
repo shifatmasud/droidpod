@@ -118,7 +118,7 @@ func TestTransportInfoTailnetModeHasNoLAN(t *testing.T) {
 	if rule, _ := info["port_rule"].(string); !strings.Contains(rule, "never add :8443") {
 		t.Fatalf("port_rule = %v", info["port_rule"])
 	}
-	if got := app.mcpInstructions(); !strings.HasPrefix(got, "Current network mode: Tailnet Only.") {
+	if got := app.mcpInstructions(); !strings.HasPrefix(got, "Mode: Tailnet Only") {
 		t.Fatalf("instructions do not name the mode first: %.80q", got)
 	}
 }
