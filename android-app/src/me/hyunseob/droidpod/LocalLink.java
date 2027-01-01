@@ -532,6 +532,11 @@ final class LocalLink {
             c.setUseCaches(false);
             for (Map.Entry<String, String> h : headers.entrySet()) c.setRequestProperty(h.getKey(), h.getValue());
             c.setRequestProperty("Content-Type", "application/octet-stream");
+            // Never pool: tsfunnel restarts on the same port, and a pooled
+            // connection would keep talking to the dead process (or, in
+            // tests, to the previous fake). disconnect() alone does not
+            // stop pooling once the answer was read to its end.
+            c.setRequestProperty("Connection", "close");
             c.setDoOutput(true);
             // A fixed length also keeps the connection from resending a request by itself.
             c.setFixedLengthStreamingMode(body.length);
