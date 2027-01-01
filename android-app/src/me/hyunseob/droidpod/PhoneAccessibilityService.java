@@ -1210,6 +1210,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         private final long deadline;
         private final Map<String, String> shared;
         private final Map<AccessibilityWindowInfo, String> packages = new IdentityHashMap<>();
+        private final Set<AccessibilityWindowInfo> seeded = Collections.newSetFromMap(new IdentityHashMap<>());
         private final Set<AccessibilityWindowInfo> slowNulls = Collections.newSetFromMap(new IdentityHashMap<>());
         private boolean deadlineSkipped;
 
@@ -1235,6 +1236,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             for (AccessibilityWindowInfo w : ws) {
                 if (w.getId() == id && !packages.containsKey(w)) {
                     packages.put(w, pkg);
+                    seeded.add(w);
                     slowNulls.remove(w);
                     if (shared != null) shared.put(windowPkgKey(w), pkg);
                 }
@@ -1242,7 +1244,16 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
 
         String of(AccessibilityWindowInfo w) {
-            if (packages.containsKey(w)) return packages.get(w);
+            if (packages.containsKey(w)) {
+                // A seeded package came from the already-fetched active root,
+                // so serving it here avoided a Binder root fetch: count it
+                // like a shared-cache hit, once per window.
+                if (seeded.remove(w)) {
+                    Diagnostics.RpcTrace trace = Diagnostics.currentRpc();
+                    if (trace != null) trace.windowPkgHits++;
+                }
+                return packages.get(w);
+            }
             if (shared != null) {
                 String hit = shared.get(windowPkgKey(w));
                 if (hit != null) {
