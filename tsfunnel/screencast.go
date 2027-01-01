@@ -190,7 +190,7 @@ func (a *App) handleScreencast(ctx context.Context, id any, args map[string]any,
 		st.mu.Lock()
 		st.session = s
 		st.mu.Unlock()
-		params := map[string]any{"max_width": width, "quality": quality}
+		params := screencastParams(width, quality)
 		go a.screencastLoop(runCtx, s, caller, params)
 		out := s.status()
 		out["ok"] = true
@@ -257,6 +257,14 @@ func (a *App) handleScreencast(ctx context.Context, id any, args map[string]any,
 	default:
 		return textResult(id, `{"ok":false,"error_code":"invalid_args","error":"action must be start, frame, status or stop"}`, true)
 	}
+}
+
+// screencastParams marks the capture as a stream frame: on Android 10 the
+// phone keeps one MediaProjection mirror alive across frames instead of
+// recreating a VirtualDisplay per frame, which froze after the first frame
+// on a static screen.
+func screencastParams(width, quality int) map[string]any {
+	return map[string]any{"max_width": width, "quality": quality, "stream": true}
 }
 
 func intArg(args map[string]any, key string, def int) int {

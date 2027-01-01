@@ -64,6 +64,15 @@ func TestScreencastStopAndClientBinding(t *testing.T) {
 	}
 }
 
+func TestScreencastParamsMarkStreamFrame(t *testing.T) {
+	// Android 10 keeps one MediaProjection mirror alive only for stream
+	// frames; without this flag the stream froze after the first frame.
+	p := screencastParams(540, 60)
+	if p["stream"] != true || p["max_width"] != 540 || p["quality"] != 60 {
+		t.Fatalf("params = %v", p)
+	}
+}
+
 func TestScreencastToolRegisteredReadOnly(t *testing.T) {
 	spec, ok := toolActions["phone_screencast"]
 	if !ok || spec.mutating || spec.screen != screenRead || !spec.local {

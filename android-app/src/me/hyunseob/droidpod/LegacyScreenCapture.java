@@ -32,11 +32,16 @@ import java.util.concurrent.TimeUnit;
  * exists, screenshots fail with the structured {@code screenshot_consent}
  * error telling the user to open DroidPod and enable screenshots.
  *
- * <p>Only the MediaProjection token is kept. Each capture creates its own
- * ImageReader + VirtualDisplay and releases both in {@code finally}, so
- * nothing mirrors the screen between screenshots. Guards run before and
- * after the frame is taken; a frame that fails the post-check is recycled
- * and never encoded.
+ * <p>Only the MediaProjection token is kept. A one-shot capture creates its
+ * own ImageReader + VirtualDisplay and releases both in {@code finally}, so
+ * nothing mirrors the screen between screenshots. A stream capture instead
+ * keeps one mirror alive across frames: recreating the VirtualDisplay per
+ * frame stalls on Android 10 (a static screen produces no frame for the new
+ * display, so capture hung to its timeout and the stream froze after the
+ * first frame). The stream mirror closes itself after
+ * {@link #MIRROR_IDLE_MS} without a capture, and on release/pause/revoke.
+ * Guards run before and after every frame; a frame that fails the
+ * post-check is recycled and never encoded.
  *
  * <p>Sessions are generation-tracked: every consent claim and every release
  * bumps the generation, so a cancelled consent result, a late
@@ -75,6 +80,23 @@ final class LegacyScreenCapture {
     private static long consentGeneration;
     private static volatile Backend backend;
     private static volatile long lastAutoAskAt;
+
+    /** Stream mirror idle cap: just past the screencast session idle TTL. */
+    static final long MIRROR_IDLE_MS = 70_000;
+    /** How long a stream frame waits for a newer image before reusing the last. */
+    static final long STREAM_FRESH_WAIT_MS = 250;
+    /** How long the first frame of a mirror may take to appear. */
+    static final long FIRST_FRAME_WAIT_MS = 4000;
+
+    private static final Object MIRROR_LOCK = new Object();
+    private static ImageReader mirrorReader;
+    private static VirtualDisplay mirrorDisplay;
+    private static Bitmap mirrorLastFrame;
+    private static long mirrorGeneration;
+    private static int mirrorWidth;
+    private static int mirrorHeight;
+    private static long mirrorLastUseAt;
+    private static Handler mirrorHandler;
     static final String EXTRA_AUTO_ASK = "auto_screenshot_consent";
 
     private LegacyScreenCapture() {}
@@ -229,6 +251,16 @@ final class LegacyScreenCapture {
      * mid-capture the frame is recycled and the capture refused.
      */
     static Bitmap capture(Context ctx, Guards guards) throws Exception {
+        return capture(ctx, guards, false);
+    }
+
+    /**
+     * As {@link #capture(Context, Guards)}; {@code stream} keeps one
+     * VirtualDisplay mirror alive across frames (see class doc) and reuses
+     * the last frame when the screen is static, so frame sequence keeps
+     * advancing instead of freezing on the first frame.
+     */
+    static Bitmap capture(Context ctx, Guards guards, boolean stream) throws Exception {
         if (!isLegacy()) {
             throw BridgeException.failed("screenshot_failed",
                     "Legacy capture is not used on this Android version.");
@@ -254,7 +286,9 @@ final class LegacyScreenCapture {
                                 + "on the phone and tap Enable screenshots, then retry.")
                         .put("action_required", "enable_screenshots_in_app");
             }
-            frame = captureFrame(ctx, p, t);
+            frame = stream || mirrorAlive(gen)
+                    ? captureStreamFrame(ctx, p, t, gen)
+                    : captureFrame(ctx, p, t);
         }
         try {
             guards.check();
@@ -285,6 +319,178 @@ final class LegacyScreenCapture {
             ctx.startActivity(i);
         } catch (Exception ignored) {
         }
+    }
+
+    /** Wait budget for a stream frame: short once a last frame can be reused. */
+    static long streamWaitMs(boolean hasLastFrame) {
+        return hasLastFrame ? STREAM_FRESH_WAIT_MS : FIRST_FRAME_WAIT_MS;
+    }
+
+    private static boolean mirrorAlive(long gen) {
+        synchronized (MIRROR_LOCK) {
+            return mirrorReader != null && mirrorGeneration == gen;
+        }
+    }
+
+    /** Closes the stream mirror and its last frame. Safe from any thread. */
+    static void closeMirror() {
+        final ImageReader reader;
+        final VirtualDisplay display;
+        final Bitmap last;
+        synchronized (MIRROR_LOCK) {
+            reader = mirrorReader;
+            display = mirrorDisplay;
+            last = mirrorLastFrame;
+            mirrorReader = null;
+            mirrorDisplay = null;
+            mirrorLastFrame = null;
+            mirrorGeneration = 0;
+            mirrorWidth = 0;
+            mirrorHeight = 0;
+            mirrorHandler = null;
+        }
+        if (display != null) {
+            try {
+                display.release();
+            } catch (Exception ignored) {
+            }
+        }
+        if (reader != null) {
+            try {
+                reader.close();
+            } catch (Exception ignored) {
+            }
+        }
+        if (last != null) last.recycle();
+    }
+
+    private static void scheduleMirrorIdleClose(HandlerThread t) {
+        if (t == null) return;
+        Handler handler = new Handler(t.getLooper());
+        synchronized (MIRROR_LOCK) {
+            mirrorHandler = handler;
+        }
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                long idleFor;
+                synchronized (MIRROR_LOCK) {
+                    if (mirrorReader == null) return;
+                    idleFor = System.currentTimeMillis() - mirrorLastUseAt;
+                }
+                if (idleFor < MIRROR_IDLE_MS) {
+                    handler.postDelayed(this, MIRROR_IDLE_MS - idleFor + 1000);
+                    return;
+                }
+                closeMirror();
+            }
+        }, MIRROR_IDLE_MS + 1000);
+    }
+
+    /**
+     * One frame from the persistent stream mirror, creating it on first use
+     * (or after a size/generation change). A static screen yields no new
+     * image; the last frame is then returned again so the stream sequence
+     * keeps advancing. Polling happens outside {@code MIRROR_LOCK} so
+     * release/pause never waits behind a frame.
+     */
+    private static Bitmap captureStreamFrame(Context ctx, MediaProjection p,
+            HandlerThread t, long gen) throws Exception {
+        WindowManager wm = (WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
+        Display display0 = wm == null ? null : wm.getDefaultDisplay();
+        if (display0 == null) {
+            throw BridgeException.failed("screenshot_failed", "No default display");
+        }
+        DisplayMetrics metrics = new DisplayMetrics();
+        display0.getRealMetrics(metrics);
+        int width = metrics.widthPixels;
+        int height = metrics.heightPixels;
+        if (width <= 0 || height <= 0) {
+            throw BridgeException.failed("screenshot_failed", "Display has no size");
+        }
+        for (int attempt = 0; attempt < 2; attempt++) {
+            final ImageReader reader;
+            final Bitmap last;
+            boolean created = false;
+            synchronized (MIRROR_LOCK) {
+                if (mirrorReader == null || mirrorGeneration != gen
+                        || mirrorWidth != width || mirrorHeight != height) {
+                    // Stale mirror (new session or rotation): drop it first.
+                    ImageReader oldReader = mirrorReader;
+                    VirtualDisplay oldDisplay = mirrorDisplay;
+                    Bitmap oldLast = mirrorLastFrame;
+                    mirrorReader = null;
+                    mirrorDisplay = null;
+                    mirrorLastFrame = null;
+                    if (oldDisplay != null) oldDisplay.release();
+                    if (oldReader != null) oldReader.close();
+                    if (oldLast != null) oldLast.recycle();
+                    ImageReader fresh = ImageReader.newInstance(
+                            width, height, PixelFormat.RGBA_8888, 3);
+                    VirtualDisplay display = p.createVirtualDisplay(
+                            "droidpod-screencast", width, height, metrics.densityDpi,
+                            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                            fresh.getSurface(), null,
+                            t == null ? null : new Handler(t.getLooper()));
+                    if (display == null) {
+                        fresh.close();
+                        throw BridgeException.failed("screenshot_failed",
+                                "createVirtualDisplay returned null");
+                    }
+                    mirrorReader = fresh;
+                    mirrorDisplay = display;
+                    mirrorGeneration = gen;
+                    mirrorWidth = width;
+                    mirrorHeight = height;
+                    created = true;
+                }
+                mirrorLastUseAt = System.currentTimeMillis();
+                reader = mirrorReader;
+                last = mirrorLastFrame;
+            }
+            if (created) scheduleMirrorIdleClose(t);
+            try {
+                Image image = null;
+                long deadline = System.currentTimeMillis() + streamWaitMs(last != null);
+                while (image == null && System.currentTimeMillis() < deadline) {
+                    image = reader.acquireLatestImage();
+                    if (image == null) Thread.sleep(20);
+                }
+                if (image == null) {
+                    if (last != null && !last.isRecycled()) {
+                        Bitmap copy = last.copy(Bitmap.Config.ARGB_8888, true);
+                        if (copy != null) return copy;
+                    }
+                    throw BridgeException.failed("screenshot_failed",
+                            "MediaProjection produced no frame");
+                }
+                try {
+                    Bitmap frame = bitmapFrom(image, width, height);
+                    synchronized (MIRROR_LOCK) {
+                        if (mirrorReader == reader && mirrorGeneration == gen) {
+                            Bitmap keep = frame.copy(Bitmap.Config.ARGB_8888, false);
+                            if (keep != null) {
+                                if (mirrorLastFrame != null) mirrorLastFrame.recycle();
+                                mirrorLastFrame = keep;
+                            }
+                            mirrorLastUseAt = System.currentTimeMillis();
+                        }
+                    }
+                    return frame;
+                } finally {
+                    image.close();
+                }
+            } catch (IllegalStateException e) {
+                // Reader/display died under us (projection stopped, surface
+                // abandoned): drop the mirror and rebuild it once.
+                closeMirror();
+                if (attempt == 1) {
+                    throw BridgeException.failed("screenshot_failed",
+                            "MediaProjection mirror was lost");
+                }
+            }
+        }
+        throw BridgeException.failed("screenshot_failed", "MediaProjection produced no frame");
     }
 
     /** One on-demand mirror: reader + display exist only for this frame. */
@@ -426,6 +632,7 @@ final class LegacyScreenCapture {
      * re-checks currency before starting it again.
      */
     private static void stopProjectionAndService(Context ctx, long forGen) {
+        closeMirror();
         final MediaProjection p;
         final HandlerThread t;
         synchronized (LOCK) {

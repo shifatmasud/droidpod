@@ -598,7 +598,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             case "grid": case "only_interactive": case "editable": case "clickable":
             case "long_click": case "double_click": case "return_tree": case "return_screenshot":
             case "append": case "ime_fallback": case "submit": case "exact": case "allow_deep_link":
-            case "only_replyable": case "allow_duplicate":
+            case "only_replyable": case "allow_duplicate": case "stream":
                 strictBool(p, key, input);
                 return;
             case "node_id": case "from_node_id": case "to_node_id":
@@ -1843,7 +1843,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
      */
     public JSONObject takeLegacyScreenshotBase64(JSONObject p) throws Exception {
         Screenshot shot = Screenshot.create(screenContext(), p, lastScreenshotFor(p));
-        JSONObject out = deliver(shot, captureLegacy(shot, p.optInt("quality", 75), false));
+        JSONObject out = deliver(shot, captureLegacy(shot, p.optInt("quality", 75), false,
+                p.optBoolean("stream", false)));
         recordScreenshot(p, shot);
         return out;
     }
@@ -1857,12 +1858,18 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
     }
 
-    private Screenshot.Encoded captureLegacy(Screenshot shot, int quality, boolean owner) throws Exception {
+    private Screenshot.Encoded captureLegacy(Screenshot shot, int quality, boolean owner)
+            throws Exception {
+        return captureLegacy(shot, quality, owner, owner);
+    }
+
+    private Screenshot.Encoded captureLegacy(Screenshot shot, int quality, boolean owner,
+            boolean stream) throws Exception {
         AgentOverlay ov = overlay;
         Bitmap soft;
         if (ov != null) ov.suppressForScreenshot(true);
         try {
-            soft = LegacyScreenCapture.capture(this, () -> checkCapture(owner));
+            soft = LegacyScreenCapture.capture(this, () -> checkCapture(owner), stream);
         } finally {
             if (ov != null) ov.suppressForScreenshot(false);
         }

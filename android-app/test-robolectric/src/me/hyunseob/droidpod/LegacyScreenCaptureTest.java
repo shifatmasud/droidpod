@@ -356,6 +356,39 @@ public class LegacyScreenCaptureTest {
         return null;
     }
 
+    @Test
+    @Config(sdk = 29)
+    public void streamFrameWaitIsShortOnceLastFrameExists() {
+        // First frame may take seconds to appear; after that a static
+        // screen reuses the last frame quickly so seq keeps advancing
+        // instead of hanging to the first-frame timeout every frame.
+        assertEquals(LegacyScreenCapture.FIRST_FRAME_WAIT_MS,
+                LegacyScreenCapture.streamWaitMs(false));
+        assertEquals(LegacyScreenCapture.STREAM_FRESH_WAIT_MS,
+                LegacyScreenCapture.streamWaitMs(true));
+        assertTrue(LegacyScreenCapture.STREAM_FRESH_WAIT_MS
+                < LegacyScreenCapture.FIRST_FRAME_WAIT_MS);
+        // Mirror outlives the 60s screencast idle TTL only briefly.
+        assertTrue(LegacyScreenCapture.MIRROR_IDLE_MS > 60_000);
+        assertTrue(LegacyScreenCapture.MIRROR_IDLE_MS <= 90_000);
+    }
+
+    @Test
+    @Config(sdk = 29)
+    public void streamScreenshotParamIsAccepted() throws Exception {
+        TestApp.reset();
+        A11y.reset();
+        A11y a = new A11y();
+        PhoneAccessibilityService.instance = a.service;
+        a.app("Canvas", Node.of("example.canvas", "View", 0, 0, 320, 470));
+        LegacyScreenCapture.setBackendForTest(ctx ->
+                Bitmap.createBitmap(320, 470, Bitmap.Config.ARGB_8888));
+        JSONObject shot = a.service.takeLegacyScreenshotBase64(new JSONObject()
+                .put(RpcDispatcher.PARAM_CALLER_ID, "caller-a")
+                .put("stream", true));
+        assertTrue(shot.has("base64"));
+    }
+
     // ---- bitmapFrom stride/padding validation ----
     // Image/Plane have package-private constructors, so tests drive the
     // plane-data core bitmapFrom delegates to.
