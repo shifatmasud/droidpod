@@ -38,7 +38,7 @@ func TestScreenLeaseControlBlocksOtherClientAndExpires(t *testing.T) {
 	ctxA := withCaller(context.Background(), rpcCaller{ClientID: "client_a", ClientName: "Bot A"})
 	ctxB := withCaller(context.Background(), rpcCaller{ClientID: "client_b", ClientName: "Bot B"})
 
-	// Bot A acquires the 30s control lease.
+	// Bot A acquires the continuous control session.
 	_, isErr := callTool(t, app, ctxA, "phone_click", map[string]any{"text": "OK"})
 	if isErr {
 		t.Fatal("Bot A phone_click unexpectedly failed")
@@ -60,8 +60,8 @@ func TestScreenLeaseControlBlocksOtherClientAndExpires(t *testing.T) {
 	if m["busy_by"] != "Bot A" {
 		t.Errorf("busy_by = %v, want Bot A", m["busy_by"])
 	}
-	if m["retry_after_ms"] != float64(25000) {
-		t.Errorf("retry_after_ms = %v, want 25000", m["retry_after_ms"])
+	if m["retry_after_ms"] != float64(595000) {
+		t.Errorf("retry_after_ms = %v, want 595000", m["retry_after_ms"])
 	}
 	if m["hint"] == nil || m["hint"] == "" {
 		t.Errorf("busy result missing hint: %s", text)
@@ -122,7 +122,7 @@ func TestScreenLeaseControlBlocksOtherClientAndExpires(t *testing.T) {
 	if !ok {
 		t.Fatalf("phone_status missing screen_lease: %s", stBText)
 	}
-	if leaseB["owner"] != "Bot A" || leaseB["mine"] != false || leaseB["in_flight"] != false || leaseB["expires_in_ms"] != float64(25000) {
+	if leaseB["owner"] != "Bot A" || leaseB["mine"] != false || leaseB["in_flight"] != false || leaseB["expires_in_ms"] != float64(595000) {
 		t.Errorf("unexpected screen_lease for Bot B: %v", leaseB)
 	}
 
@@ -132,24 +132,25 @@ func TestScreenLeaseControlBlocksOtherClientAndExpires(t *testing.T) {
 		t.Errorf("screen_lease.mine for Bot A = %v, want true", leaseA["mine"])
 	}
 
-	// Sliding TTL: Bot A acts again at t=25s, extending the lease to t=55s.
+	// Heartbeat + sliding session: Bot A's status above renewed to t=605s;
+	// acting again at t=25s extends the session to t=625s.
 	clock.t = clock.t.Add(20 * time.Second)
 	if _, isErr := callTool(t, app, ctxA, "phone_type", map[string]any{"text": "hi"}); isErr {
 		t.Fatal("Bot A phone_type failed while holding lease")
 	}
 
-	// At t=35s (past the original 30s expiry), Bot B is still blocked with 20s left.
+	// At t=35s Bot B is still blocked; think time never drops the session.
 	clock.t = clock.t.Add(10 * time.Second)
 	text, isErr = callTool(t, app, ctxB, "phone_click", map[string]any{"text": "Go"})
 	if !isErr {
 		t.Fatalf("Bot B should still be blocked after sliding renewal: %s", text)
 	}
-	if got := decode(t, text)["retry_after_ms"]; got != float64(20000) {
-		t.Errorf("retry_after_ms = %v, want 20000", got)
+	if got := decode(t, text)["retry_after_ms"]; got != float64(590000) {
+		t.Errorf("retry_after_ms = %v, want 590000", got)
 	}
 
-	// At t=55s (30s after Bot A's last call), the lease expires and Bot B takes over.
-	clock.t = clock.t.Add(20 * time.Second)
+	// Only the 10-minute idle cap reclaims a vanished agent's session.
+	clock.t = clock.t.Add(590 * time.Second)
 	stFreeText, _ := callTool(t, app, ctxB, "phone_status", nil)
 	if _, hasLease := decode(t, stFreeText)["screen_lease"]; hasLease {
 		t.Errorf("expired lease should not appear in phone_status: %s", stFreeText)
@@ -189,8 +190,8 @@ func TestScreenLeaseReadShortHoldAndPromotion(t *testing.T) {
 	if text, isErr := callTool(t, app, ctxB, "phone_get_tree", nil); isErr {
 		t.Fatalf("Bot B get_tree should succeed after 10s read hold: %s", text)
 	}
-	// Bot B promotes its read hold to a 30s control lease, then reads the screen again.
-	// The read must NOT shrink the 30s control lease back down to 10s.
+	// Bot B promotes its read hold to a continuous control session, then reads again.
+	// The read must NOT shrink the session back down to 10s.
 	clock.t = clock.t.Add(2 * time.Second)
 	if text, isErr := callTool(t, app, ctxB, "phone_click", map[string]any{"text": "Send"}); isErr {
 		t.Fatalf("Bot B click failed: %s", text)
@@ -203,10 +204,10 @@ func TestScreenLeaseReadShortHoldAndPromotion(t *testing.T) {
 	clock.t = clock.t.Add(15 * time.Second)
 	text, isErr = callTool(t, app, ctxA, "phone_get_tree", nil)
 	if !isErr {
-		t.Fatalf("Bot A should still be blocked (control lease should remain 30s): %s", text)
+		t.Fatalf("Bot A should still be blocked (control session held): %s", text)
 	}
-	if got := decode(t, text)["retry_after_ms"]; got != float64(15000) {
-		t.Errorf("retry_after_ms = %v, want 15000", got)
+	if got := decode(t, text)["retry_after_ms"]; got != float64(585000) {
+		t.Errorf("retry_after_ms = %v, want 585000", got)
 	}
 }
 
@@ -270,14 +271,14 @@ func TestScreenLeaseInFlightDoesNotExpire(t *testing.T) {
 		t.Fatal("Bot A phone_scroll failed")
 	}
 
-	// Idle TTL starts when the call finishes: 29s later still held, 30s later free.
-	advance(29 * time.Second)
+	// Session idle cap starts when the call finishes: held through think time.
+	advance(9 * time.Minute)
 	if _, isErr := callTool(t, app, ctxB, "phone_click", map[string]any{"text": "Next"}); !isErr {
-		t.Fatal("Bot B should still be blocked 29s after Bot A finished")
+		t.Fatal("Bot B should still be blocked during Bot A session")
 	}
-	advance(1 * time.Second)
+	advance(1 * time.Minute)
 	if text, isErr := callTool(t, app, ctxB, "phone_click", map[string]any{"text": "Next"}); isErr {
-		t.Fatalf("Bot B should succeed 30s after Bot A finished: %s", text)
+		t.Fatalf("Bot B should succeed after the idle cap: %s", text)
 	}
 }
 
@@ -402,8 +403,8 @@ func TestHTTPMultiBotScreenLeaseEndToEnd(t *testing.T) {
 		t.Fatalf("Beta Bot notifications failed: %v", m)
 	}
 
-	// After 30s idle, Beta Bot takes over cleanly.
-	clock.t = clock.t.Add(30 * time.Second)
+	// After the session idle cap, Beta Bot takes over cleanly.
+	clock.t = clock.t.Add(screenLeaseControlTTL)
 	if m, isErr := postTool(tokBeta, "phone_open_app", map[string]any{"app": "Calendar"}); isErr {
 		t.Fatalf("Beta Bot open_app should succeed after expiry: %v", m)
 	}
@@ -476,11 +477,11 @@ func TestScreenLeaseForwardsCallerMetaToBridge(t *testing.T) {
 	if seen[0].CallerName != "Muse" || seen[0].LeaseTTLMs != 10000 {
 		t.Errorf("read call meta = (%q, %d), want (Muse, 10000)", seen[0].CallerName, seen[0].LeaseTTLMs)
 	}
-	if seen[1].CallerName != "Muse" || seen[1].LeaseTTLMs != 30000 {
-		t.Errorf("control call meta = (%q, %d), want (Muse, 30000)", seen[1].CallerName, seen[1].LeaseTTLMs)
+	if seen[1].CallerName != "Muse" || seen[1].LeaseTTLMs != 600000 {
+		t.Errorf("control call meta = (%q, %d), want (Muse, 600000)", seen[1].CallerName, seen[1].LeaseTTLMs)
 	}
-	if seen[2].CallerName != "Muse" || seen[2].LeaseTTLMs != 30000 {
-		t.Errorf("post-control read meta = (%q, %d), want (Muse, 30000)", seen[2].CallerName, seen[2].LeaseTTLMs)
+	if seen[2].CallerName != "Muse" || seen[2].LeaseTTLMs != 600000 {
+		t.Errorf("post-control read meta = (%q, %d), want (Muse, 600000)", seen[2].CallerName, seen[2].LeaseTTLMs)
 	}
 	if seen[3].CallerName != "Muse" || seen[3].LeaseTTLMs != 0 {
 		t.Errorf("non-screen call meta = (%q, %d), want (Muse, 0)", seen[3].CallerName, seen[3].LeaseTTLMs)
@@ -606,14 +607,14 @@ func TestReleaseLeavesACallInFlightAlone(t *testing.T) {
 	}
 	end()
 
-	// So does one that has ended again by then: its 30 s have just begun.
+	// So does one that has ended again by then: its session has just begun.
 	finish, _ = lease.beginRelease("client_a", "phone_release")
 	end, _, _ = lease.acquire(a, "phone_click", screenControl)
 	end()
 	if finish(true) {
 		t.Error("the release took the screen from a client that went on using it")
 	}
-	if snap := lease.snapshot("client_a"); snap == nil || snap.InFlight || *snap.ExpiresInMs != 30_000 {
+	if snap := lease.snapshot("client_a"); snap == nil || snap.InFlight || *snap.ExpiresInMs != 600_000 {
 		t.Fatalf("lease after the release = %+v", snap)
 	}
 
@@ -679,5 +680,31 @@ func TestReleaseNeedsThePhoneToAgree(t *testing.T) {
 	clock.t = clock.t.Add(screenLeaseControlTTL)
 	if snap := app.lease.snapshot(""); snap != nil {
 		t.Fatalf("the lease outlived its time: %+v", snap)
+	}
+}
+
+func TestScreenLeaseHeartbeatRenewsControlSessionOnly(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	lease := newScreenLease(func() time.Time { return now })
+	a := rpcCaller{ClientID: "client_a", ClientName: "Bot A"}
+	end, _, _ := lease.acquire(a, "phone_click", screenControl)
+	end()
+	now = now.Add(9 * time.Minute)
+	if got := lease.renew("client_b"); got != 0 {
+		t.Fatalf("non-owner heartbeat = %v, want 0", got)
+	}
+	if got := lease.renew("client_a"); got != screenLeaseControlTTL {
+		t.Fatalf("owner heartbeat = %v, want %v", got, screenLeaseControlTTL)
+	}
+	now = now.Add(9 * time.Minute)
+	if snap := lease.snapshot("client_a"); snap == nil {
+		t.Fatal("session dropped despite heartbeat")
+	}
+	// Read-only hold never becomes a session via heartbeat.
+	lease.clear()
+	end, _, _ = lease.acquire(a, "phone_get_tree", screenRead)
+	end()
+	if got := lease.renew("client_a"); got != 0 {
+		t.Fatalf("read-only heartbeat = %v, want 0", got)
 	}
 }

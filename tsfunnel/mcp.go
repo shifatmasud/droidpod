@@ -343,6 +343,11 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 			_ = a.podLinkCore().acquire(caller.ClientID, ttl)
 			defer release()
 		}
+		if name == "phone_status" && a.lease != nil && hasCaller {
+			// Heartbeat: the control owner checking in renews its
+			// continuous session, glow and wake locks included.
+			leaseTTLMs = a.lease.renew(caller.ClientID).Milliseconds()
+		}
 		supportsReturnShot := name == "phone_click" || name == "phone_drag" || name == "phone_pinch"
 		res, err := a.callPhoneRPCWithMeta(ctx, spec.action, args, caller, leaseTTLMs)
 		if err != nil {

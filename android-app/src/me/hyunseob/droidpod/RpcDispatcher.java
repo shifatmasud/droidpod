@@ -170,6 +170,17 @@ final class RpcDispatcher {
                 result = BridgeException.failed("internal_error", String.valueOf(t)).toJson(mutating);
             }
             if (overlayStarted) finishOverlay(ax, result, leaseTtlMs);
+            else if (leaseTtlMs > 0 && "status".equals(action)) {
+                // Heartbeat: renew glow and wake locks of the continuous
+                // session. overlayActionEnd only extends a visible glow,
+                // so a status check never raises one by itself.
+                PhoneAccessibilityService svc = PhoneAccessibilityService.instance;
+                if (svc != null && svc.sensitiveOnScreen() == null
+                        && !LegacyScreenCapture.consentPending()) {
+                    svc.screenHold.heartbeat(leaseTtlMs);
+                    svc.overlayActionEnd(leaseTtlMs);
+                }
+            }
             return result;
         }
 

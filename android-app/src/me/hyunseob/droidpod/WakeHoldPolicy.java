@@ -12,7 +12,8 @@ package me.hyunseob.droidpod;
  * lease-scoped.
  */
 final class WakeHoldPolicy {
-    static final long MAX_MS = 30_000;
+    /** Matches the continuous control session idle cap in tsfunnel/lease.go. */
+    static final long MAX_MS = 600_000;
 
     private WakeHoldPolicy() {
     }

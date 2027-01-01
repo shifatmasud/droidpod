@@ -9,9 +9,12 @@ import (
 )
 
 const (
-	// screenLeaseControlTTL is how long a client keeps the phone screen after
-	// a screen-mutating tool finishes, covering the think time between steps.
-	screenLeaseControlTTL = 30 * time.Second
+	// screenLeaseControlTTL is the continuous control session: once a client
+	// drives the screen it keeps it (and the glow) through think time between
+	// steps until phone_release, pause or revoke. Every screen tool and an
+	// owner phone_status heartbeat renew it; this idle cap only reclaims the
+	// screen from an agent that vanished without releasing.
+	screenLeaseControlTTL = 10 * time.Minute
 	// screenLeaseReadTTL is a short hold after a screen-reading tool (get_tree,
 	// screenshot, wait) so another client does not invalidate node_ids or
 	// screenshot dimensions before the reader follows up.
@@ -259,6 +262,24 @@ func (l *screenLease) beginRelease(clientID, tool string) (finish func(agreed bo
 		l.resetLocked()
 		return true
 	}, ""
+}
+
+// renew is the heartbeat: the control owner checking in (phone_status)
+// extends its continuous session without touching the screen. It returns
+// the session TTL to hand the phone so glow and wake locks renew too, or
+// 0 when the caller holds no control session.
+func (l *screenLease) renew(clientID string) time.Duration {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.now()
+	l.expireIfIdleLocked(now)
+	if clientID == "" || l.ownerID != clientID || !l.hasControl {
+		return 0
+	}
+	if next := now.Add(screenLeaseControlTTL); next.After(l.expiresAt) {
+		l.expiresAt = next
+	}
+	return screenLeaseControlTTL
 }
 
 // clear drops any active lease (used when all clients are revoked).

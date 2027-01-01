@@ -42,6 +42,11 @@ final class ControlScreenHold {
         acquire(ticket, ttlMs, true);
     }
 
+    /** Heartbeat from the session owner: renew locks without an input. */
+    synchronized void heartbeat(long ttlMs) {
+        acquire(generation, ttlMs, true);
+    }
+
     synchronized void ownerSent(long ticket, long ttlMs) throws BridgeException {
         TakeControl.requireViewer(service);
         if (acquire(ticket, ttlMs, true)) ownerHold = true;

@@ -9,8 +9,10 @@ final class WakeHoldPolicyTest {
     static void run() {
         Check.that(WakeHoldPolicy.holdMs(15_000, false, true, false, true) == 15_000,
                 "lease holds for its ttl");
-        Check.that(WakeHoldPolicy.holdMs(120_000, false, true, false, true) == 30_000,
-                "hold capped at 30s");
+        Check.that(WakeHoldPolicy.holdMs(600_000, false, true, false, true) == 600_000,
+                "continuous session holds for its ttl");
+        Check.that(WakeHoldPolicy.holdMs(900_000, false, true, false, true) == 600_000,
+                "hold capped at the session idle cap");
         Check.that(WakeHoldPolicy.holdMs(0, false, true, false, true) == 0,
                 "no lease, no locks");
         Check.that(WakeHoldPolicy.holdMs(-5, false, true, false, true) == 0,
