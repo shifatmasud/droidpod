@@ -1201,11 +1201,9 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     private static String windowPkgKey(AccessibilityWindowInfo w) {
-        Rect b = new Rect();
-        w.getBoundsInScreen(b);
-        return w.getId() + "|" + w.getType() + "|" + str(w.getTitle()) + "|"
-                + b.left + "," + b.top + "," + b.right + "," + b.bottom + "|"
-                + w.getLayer() + "|" + w.isFocused() + "|" + w.isActive();
+        // One RPC only, so the window id is the identity; title/bounds/focus
+        // in the key only made the same window miss itself between passes.
+        return w.getId() + "|" + w.getType();
     }
 
     private static final class WindowPackages {
