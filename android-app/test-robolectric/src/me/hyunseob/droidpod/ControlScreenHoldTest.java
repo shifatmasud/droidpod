@@ -94,9 +94,21 @@ public class ControlScreenHoldTest {
         call("global_action", Long.MAX_VALUE);
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(15));
         assertTrue(held());
+        // A read never renews; the session cap (600s from the control
+        // call) is the hard limit even for an unbounded lease ttl.
         call("get_tree", 30_000);
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(16));
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(566));
         assertFalse(held());
+    }
+
+    @Test
+    public void statusHeartbeatRenewsTheSessionHold() throws Exception {
+        call("global_action", 30_000);
+        assertTrue(held());
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(20));
+        call("status", 600_000);
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(20));
+        assertTrue(held());
     }
 
     @Test
