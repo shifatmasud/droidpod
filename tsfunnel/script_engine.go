@@ -885,6 +885,7 @@ func (s *scriptRun) install() error {
 				}
 			}
 			res["scripts"] = s.a.scriptsStatus()
+			res["podlink"] = s.a.podLinkCore().status()
 			res["resources"] = mcpResourceURIs()
 			return vm.ToValue(res)
 		}),
@@ -1285,6 +1286,17 @@ func (s *scriptRun) call(name, action string, mutating bool, params map[string]a
 		}
 		s.throw(name, pe.Code, outcome, pe.Msg, m)
 		return nil
+	}
+	// PodLink fast path: a wait whose condition already holds on a
+	// fresh snapshot answers locally, with no RPC and no settle. A
+	// stale or unmatched snapshot falls through to the device wait,
+	// which wakes on accessibility events.
+	if action == "wait" {
+		if res, ok := s.a.podWaitFastPath(params); ok {
+			s.calls++
+			s.lastCall = name
+			return res
+		}
 	}
 	left := s.stepBudget(time.Duration(phoneBudgetFor(action)) * time.Millisecond)
 	if left < 200*time.Millisecond {

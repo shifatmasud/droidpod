@@ -173,6 +173,25 @@ func (a *App) callPhoneRPCBudget(ctx context.Context, action string, params map[
 	if budgetMs <= 0 || budgetMs > phoneBudgetFor(action) {
 		budgetMs = phoneBudgetFor(action)
 	}
+	// PodLink gate: a paused phone or a revoked client sends no input,
+	// checked here so every route (MCP shim, script, viewer) passes it.
+	if caller.ClientID != "" && podInputActions[action] {
+		if err := a.podLinkCore().checkInput(caller.ClientID); err != nil {
+			code := "paused"
+			switch {
+			case errors.Is(err, errPodRevoked):
+				code = "revoked"
+			case errors.Is(err, errPodLeaseBusy):
+				code = "busy"
+			}
+			return nil, &phoneError{outcomeNotSent, code, err.Error()}
+		}
+		if x, xok := params["x"].(float64); xok {
+			if y, yok := params["y"].(float64); yok {
+				_ = a.podLinkCore().setCursor(caller.ClientID, int(x), int(y), action)
+			}
+		}
+	}
 	reqBody := map[string]any{
 		"action":      action,
 		"params":      params,
@@ -225,6 +244,7 @@ func (a *App) callPhoneRPCBudget(ctx context.Context, action string, params map[
 		return nil, &phoneError{outcomeNotSent, rpcResp.ErrorCode, rpcResp.Error}
 	}
 	a.updates.set(rpcResp.Update)
+	a.publishPodResult(rpcResp.Result)
 	return rpcResp.Result, nil
 }
 

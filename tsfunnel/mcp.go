@@ -88,6 +88,7 @@ func (a *App) handleRelease(ctx context.Context, id any, caller rpcCaller) map[s
 	}
 	_ = json.Unmarshal(res, &answer)
 	if finish(answer.Released) {
+		a.podLinkCore().release(caller.ClientID)
 		return textResult(id, marshalResult(map[string]any{"released": true}), false)
 	}
 	if !answer.Released && answer.ErrorCode != "busy" {
@@ -329,6 +330,9 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 				return leaseBusyResult(id, spec.mutating, conflict)
 			}
 			leaseTTLMs = ttl.Milliseconds()
+			// Mirror the lease into PodLink presence; screenLease stays
+			// the authority, PodLink carries cursor/halt/status.
+			_ = a.podLinkCore().acquire(caller.ClientID, ttl)
 			defer release()
 		}
 		supportsReturnShot := name == "phone_click" || name == "phone_drag" || name == "phone_pinch"
@@ -349,6 +353,7 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 				}
 			}
 			res = injectField(res, "scripts", a.scriptsStatus())
+			res = injectField(res, "podlink", a.podLinkCore().status())
 			res = injectField(res, "resources", mcpResourceURIs())
 		}
 		if name == "phone_screenshot" {

@@ -285,6 +285,8 @@ final class Updater {
             BridgeState.update(bs -> {
                 bs.updateChecking = false;
                 bs.updateCheckFailed = true;
+                // Named in phone_status and on the owner's screen, never swallowed.
+                bs.updateError = UpdateRules.CHECK_FAILED;
             });
             return false;
         }
@@ -296,10 +298,8 @@ final class Updater {
             bs.updateChecking = false;
             bs.updateCheckFailed = false;
             bs.updateCheckedAt = now;
-            if (!latest.equals(bs.updateLatest)) {
-                bs.updateLatest = latest;
-                bs.updateError = "";
-            }
+            bs.updateLatest = latest;
+            if (job == null) bs.updateError = "";
         });
         Log.i(TAG, "update check: latest=" + version + " newer=" + !latest.isEmpty());
         if (!latest.isEmpty() && !latest.equals(sp.getString(Prefs.KEY_UPDATE_NOTIFIED, ""))) {
@@ -367,6 +367,33 @@ final class Updater {
                 : UpdateRules.AGENTS_OFF.equals(blocked)
                         ? "The owner does not let clients update DroidPod."
                 : "Android does not let DroidPod install apps yet.");
+    }
+
+    /**
+     * The owner's button: always a fresh check first, then start, ask for
+     * the install permission, or name why not. The result code (one of
+     * UpdateRules) is handed to {@code done} on the update thread.
+     */
+    static void checkThenStart(Context context, java.util.function.Consumer<String> done) {
+        Context ctx = context.getApplicationContext();
+        BridgeState.update(bs -> bs.updateChecking = true);
+        updatePool.execute(() -> {
+            boolean answered = check(ctx);
+            String next = UpdateRules.ownerNext(answered, BridgeState.get().updateLatest,
+                    blocker(ctx, false), job != null);
+            if (UpdateRules.START.equals(next)) {
+                try {
+                    start(ctx, (Asking) null);
+                } catch (BridgeException e) {
+                    next = e.code;
+                }
+            }
+            if (!UpdateRules.START.equals(next) && !UpdateRules.UP_TO_DATE.equals(next)) {
+                String code = next;
+                BridgeState.update(bs -> bs.updateError = code);
+            }
+            done.accept(next);
+        });
     }
 
     /** The owner's "Update": starts the update to the version last found. */

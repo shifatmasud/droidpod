@@ -60,6 +60,8 @@ public class MainActivity extends Activity {
     private long legacyConsentGen;
     private AlertDialog pendingSetupDialog;
     private AlertDialog updatePermissionDialog;
+    /** The owner went to switch on install permission; resume the update on return. */
+    private boolean updateAfterPermission;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -178,6 +180,14 @@ public class MainActivity extends Activity {
         BridgeService.refreshPowerAndDataState(this);
         BridgeService.refreshAlertNotification(this);
         handler.post(refresher);
+        if (updateAfterPermission) {
+            updateAfterPermission = false;
+            if (!UpdateRules.PERMISSION_MISSING.equals(Updater.blocker(this, false))) {
+                startUpdate();
+            } else {
+                Toast.makeText(this, R.string.update_permission_still_off, Toast.LENGTH_LONG).show();
+            }
+        }
     }
 
     @Override
@@ -267,19 +277,41 @@ public class MainActivity extends Activity {
                 new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
     }
 
+    /** Fresh check first; every outcome is named on screen, none is swallowed. */
     private void startUpdate() {
-        if (UpdateRules.PERMISSION_MISSING.equals(Updater.blocker(this, false))) {
-            updatePermissionDialog = new AlertDialog.Builder(this)
-                    .setTitle(R.string.update_permission_title)
-                    .setMessage(R.string.dialog_update_permission_message)
-                    .setNegativeButton(R.string.action_cancel, null)
-                    .setPositiveButton(R.string.action_open_settings, (d, which) ->
-                            open(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri()),
-                                    new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri())))
-                    .show();
-            return;
-        }
-        try { Updater.start(this); } catch (BridgeException ignored) {}
+        Updater.checkThenStart(this, next -> runOnUiThread(() -> {
+            if (isFinishing()) return;
+            switch (next) {
+                case UpdateRules.START:
+                    break; // Downloading/installing shows in the update status.
+                case UpdateRules.UP_TO_DATE:
+                    Toast.makeText(this, getString(R.string.update_up_to_date, appVersionName()),
+                            Toast.LENGTH_LONG).show();
+                    break;
+                case UpdateRules.PERMISSION_MISSING:
+                    updatePermissionDialog = new AlertDialog.Builder(this)
+                            .setTitle(R.string.update_permission_title)
+                            .setMessage(R.string.dialog_update_permission_message)
+                            .setNegativeButton(R.string.action_cancel, null)
+                            .setPositiveButton(R.string.action_open_settings, (d, which) -> {
+                                updateAfterPermission = true;
+                                open(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri()),
+                                        new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri()));
+                            })
+                            .show();
+                    break;
+                case UpdateRules.RUNNING:
+                    Updater.showConfirmation();
+                    Toast.makeText(this, R.string.update_already_running, Toast.LENGTH_LONG).show();
+                    break;
+                case UpdateRules.NOT_OFFICIAL:
+                    Toast.makeText(this, R.string.update_not_official, Toast.LENGTH_LONG).show();
+                    break;
+                default:
+                    Toast.makeText(this, R.string.update_status_failed, Toast.LENGTH_LONG).show();
+                    break;
+            }
+        }));
     }
 
     private void startBlackScreen() {

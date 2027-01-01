@@ -98,6 +98,11 @@ func (a *App) syncPause(paused bool, epoch *int64) bool {
 		clear(a.passkeyFlows)
 		a.mu.Unlock()
 	}
+	if paused {
+		a.podLinkCore().halt("paused")
+	} else if changed {
+		a.podLinkCore().resume()
+	}
 	if !changed {
 		return false
 	}
@@ -203,6 +208,7 @@ func (a *App) revokeAll() (clients, tokens int, err error) {
 	err = a.saveStateLocked()
 	a.mu.Unlock()
 	a.cancelRuns("")
+	a.podLinkCore().revoke("")
 	if a.lease != nil {
 		a.lease.clear()
 	}
@@ -246,6 +252,7 @@ func (a *App) revokeClient(clientID string) (found bool, tokens int, err error) 
 	a.mu.Unlock()
 	// Its scripts and requests in flight stop where they stand.
 	a.cancelRuns(clientID)
+	a.podLinkCore().revoke(clientID)
 	if a.lease != nil {
 		a.lease.clearOwner(clientID)
 	}

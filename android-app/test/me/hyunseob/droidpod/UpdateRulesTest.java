@@ -50,6 +50,20 @@ final class UpdateRulesTest {
         Check.eq("", UpdateRules.sumOf(sums, "x.apk"), "a line without a whole checksum does not count");
         Check.eq("", UpdateRules.sumOf(sums, "v0.8.0.apk"), "the name has to match in full");
         Check.eq("", UpdateRules.sumOf("", "droidpod-v0.8.0.apk"), "an empty list");
+        // The owner's button: a fresh check decides, errors are named, and a
+        // missing install permission is asked for only when there is an update.
+        Check.eq(UpdateRules.CHECK_FAILED, UpdateRules.ownerNext(false, "0.9.0", "", false),
+                "no answer from GitHub is a named failure, never silence");
+        Check.eq(UpdateRules.UP_TO_DATE, UpdateRules.ownerNext(true, "", UpdateRules.PERMISSION_MISSING, false),
+                "up to date needs no permission");
+        Check.eq(UpdateRules.PERMISSION_MISSING, UpdateRules.ownerNext(true, "0.9.0", UpdateRules.PERMISSION_MISSING, false),
+                "a newer version without permission asks for it, then resumes");
+        Check.eq(UpdateRules.START, UpdateRules.ownerNext(true, "0.9.0", "", false),
+                "a newer version with permission starts");
+        Check.eq(UpdateRules.RUNNING, UpdateRules.ownerNext(true, "0.9.0", "", true),
+                "an update already running is named");
+        Check.eq(UpdateRules.NOT_OFFICIAL, UpdateRules.ownerNext(true, "0.9.0", UpdateRules.NOT_OFFICIAL, false),
+                "a blocker other than permission is named, not swallowed");
     }
 
     private static String repeat(char c) {

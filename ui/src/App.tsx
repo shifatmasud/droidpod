@@ -25,7 +25,7 @@ type Phone = {
   setup_completed_once?: boolean; accessibility_unbound?: boolean;
   notification_listener_granted?: boolean; auth_url?: string; setup_error?: string;
   funnel_help_url?: string; ts_start_error?: string; cert_provisioning?: boolean;
-  cert_error?: string; guard_apps?: string[]; hardware_pause?: boolean; diagnostics?: string; app_version?: string; service_running?: boolean; rpc_listening?: boolean; control_result?: string; last_status?: string; update_latest?: string; update_phase?: string; update_checks?: boolean; agent_updates?: boolean; sentry_enabled?: boolean; sentry_dsn_set?: boolean; activity_last_at?: number; activity_last_client?: string;
+  cert_error?: string; guard_apps?: string[]; hardware_pause?: boolean; diagnostics?: string; app_version?: string; service_running?: boolean; rpc_listening?: boolean; control_result?: string; last_status?: string; update_latest?: string; update_phase?: string; update_error?: string; update_checking?: boolean; update_check_failed?: boolean; update_checks?: boolean; agent_updates?: boolean; sentry_enabled?: boolean; sentry_dsn_set?: boolean; activity_last_at?: number; activity_last_client?: string;
 };
 type Control = {
   clients: { client_id: string; client_name: string; created_at: number; scopes?: string }[];
@@ -303,13 +303,26 @@ export default function App() {
             onToggle={() => act({ action: 'set_hardware_pause', on: !phone?.hardware_pause }, phone?.hardware_pause ? 'Volume Down pause off.' : 'Volume Down pause on.')} />
         </Morph>
         <Morph layout="position" style={{ ...actionRow, marginTop: S.S }}>
-          <Button layout variant="primary" size="M" label="Check for update"
-            onClick={() => act({ action: nativeBridge() ? 'start_update' : 'open_app' }, 'Update check started on your phone.')} />
+          <Button layout variant="primary" size="M" label={phone?.update_checking ? 'Checking…' : phone?.update_latest ? `Update to ${phone.update_latest}` : 'Check for update'}
+            onClick={() => act({ action: nativeBridge() ? 'start_update' : 'open_app' }, 'Checking GitHub for a newer DroidPod…')} />
           <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="Black screen"
             onClick={() => act({ action: nativeBridge() ? 'black_screen' : 'open_app' }, 'Black screen started on your phone.')} />
           <Button variant="secondary" size="M" customFill={p.Base.Surface[1]} label="End take control"
             onClick={() => act({ action: nativeBridge() ? 'end_take_control' : 'open_app' }, 'Take control ended.')} />
         </Morph>
+        {(phone?.update_checking || phone?.update_error || phone?.update_latest || (phone?.update_phase && phone.update_phase !== 'idle')) && (
+          <p style={{ ...sectionBody, margin: `${S.S}px 0 0` }} role="status">
+            {phone?.update_checking ? 'Checking GitHub for a newer version…'
+              : phone?.update_phase === 'downloading' ? `Downloading DroidPod ${phone.update_latest ?? ''}…`
+              : phone?.update_phase === 'installing' ? 'Installing… DroidPod restarts by itself.'
+              : phone?.update_phase === 'waiting_for_confirmation' ? 'Android asks you to confirm the installation.'
+              : phone?.update_error === 'update_check_failed' ? 'Could not reach GitHub to check. Tap Check for update to try again.'
+              : phone?.update_error === 'update_permission_missing' ? 'Android has to let DroidPod install apps first. Tap the update button and switch it on; the update then continues by itself.'
+              : phone?.update_error === 'update_not_official' ? 'This copy is not signed like the releases, so it cannot update itself.'
+              : phone?.update_error ? `The update did not finish (${phone.update_error}). Tap Check for update to try again.`
+              : `DroidPod ${phone?.update_latest} is available.`}
+          </p>
+        )}
       </MorphSection>
       <MorphSection aria-label="Protected apps" style={sectionCard}>
         <h2 style={sectionTitle}>Protected apps</h2>

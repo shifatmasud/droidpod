@@ -80,6 +80,9 @@ final class OwnerControl {
         out.put("last_status", st.lastStatus);
         out.put("update_latest", st.updateLatest);
         out.put("update_phase", st.updatePhase);
+        out.put("update_error", st.updateError);
+        out.put("update_checking", st.updateChecking);
+        out.put("update_check_failed", st.updateCheckFailed);
         out.put("update_checks", Prefs.updateChecksEnabled(ctx));
         out.put("agent_updates", Prefs.agentUpdatesEnabled(ctx));
         out.put("sentry_enabled", Prefs.sentryEnabled(ctx));

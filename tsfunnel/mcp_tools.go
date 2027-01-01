@@ -196,7 +196,7 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_status",
-		"description": "During Take Control, only owner_control is reported. Otherwise phone & service state (screen/lock/IME/foreground/windows/issues/guard/lease/scripts/last_actions). Check last_actions after `unknown` before retrying. " + connectionHelp,
+		"description": "During Take Control, only owner_control is reported. Otherwise phone & service state (screen/lock/IME/foreground/windows/issues/guard/lease/scripts/podlink/last_actions). Check last_actions after `unknown` before retrying. " + connectionHelp,
 		"inputSchema": schema(nil, map[string]any{}),
 	},
 	{

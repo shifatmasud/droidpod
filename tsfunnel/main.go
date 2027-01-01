@@ -120,6 +120,9 @@ type App struct {
 
 	webhooks *webhookSender
 	lease    *screenLease
+	// podlink is the realtime state/control core (podlink.go), fed by
+	// every JSON screen a phone result carries.
+	podlink atomic.Pointer[podLink]
 	// scripts are the saved scripts (scripts.json next to the state file).
 	scripts *scriptStore
 	// activity is the owner's record of tool calls and access changes

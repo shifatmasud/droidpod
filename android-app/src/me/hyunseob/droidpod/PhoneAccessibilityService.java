@@ -126,6 +126,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
             | AccessibilityEvent.TYPE_VIEW_SELECTED;
 
     private volatile long lastUiEventAt;
+    /** Condition waits wake on this the moment a UI event lands; no poll/settle tick. */
+    private final UiEventSignal uiEvents = new UiEventSignal();
     private volatile long lastStructuralEventAt;
     // The accessibility thread is the only writer. A window can change
     // and come back between two viewer taps, even with the same package.
@@ -309,6 +311,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if ((type & UI_EVENT_MASK) != 0) {
             long t = SystemClock.uptimeMillis();
             lastUiEventAt = t;
+            uiEvents.signal();
             if ((type & STRUCTURAL_EVENT_MASK) != 0 || isStructuralContentChange(type, event)) {
                 lastStructuralEventAt = t;
             }
@@ -1903,24 +1906,26 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
     }
 
-    /** Polls until pkg is the foreground app. */
+    /** Waits until pkg is the foreground app, waking on UI events. */
     public boolean waitForForeground(String pkg, long maxMs) {
         long end = now() + maxMs;
         while (true) {
+            long mark = uiEvents.mark();
             if (pkg.equals(foregroundPackage())) return true;
             if (now() >= end) return false;
-            sleep(Math.min(60, Math.max(1, end - now())));
+            uiEvents.awaitChange(mark, Math.min(250, Math.max(1, end - now())));
         }
     }
 
-    /** Polls until the active window or foreground app differs from before. */
+    /** Waits until the active window or foreground app differs from before, waking on UI events. */
     public boolean waitForChange(Snapshot before, long maxMs) {
         long end = now() + maxMs;
         while (true) {
+            long mark = uiEvents.mark();
             Snapshot s = snapshot();
             if (!s.sameWindow(before) || !eq(s.fgPkg, before.fgPkg)) return true;
             if (now() >= end) return false;
-            sleep(Math.min(60, Math.max(1, end - now())));
+            uiEvents.awaitChange(mark, Math.min(250, Math.max(1, end - now())));
         }
     }
 
@@ -1965,12 +1970,13 @@ public class PhoneAccessibilityService extends AccessibilityService {
         finishAction(out, before, now(), p, settled, deadline);
     }
 
-    /** Polls until a window of pkg is the app window in front. */
+    /** Waits until a window of pkg is the app window in front, waking on UI events. */
     private boolean waitForWindow(String pkg, long end) {
         while (true) {
+            long mark = uiEvents.mark();
             if (pkg.equals(listedApp(windowsSafe()))) return true;
             if (now() >= end) return false;
-            sleep(Math.min(60, Math.max(1, end - now())));
+            uiEvents.awaitChange(mark, Math.min(250, Math.max(1, end - now())));
         }
     }
 
@@ -6258,6 +6264,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         boolean matched = false;
         Scan hit = null;
         while (true) {
+            long mark = uiEvents.mark();
             refreshCache();
             // A wait can outlast the app it started in; matching text inside a
             // protected app would leak its screen one guess at a time.
@@ -6283,8 +6290,9 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 break;
             }
             if (now() >= end) break;
-            long pollMs = (now() - start) < 800 ? 80 : 150;
-            sleep(Math.min(pollMs, Math.max(1, end - now())));
+            // Wake on the accessibility event that changes the screen;
+            // the cap is only the fallback re-check for silent changes.
+            uiEvents.awaitChange(mark, Math.min(250, Math.max(1, end - now())));
         }
 
         JSONObject out = new JSONObject();

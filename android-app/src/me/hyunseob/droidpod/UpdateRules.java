@@ -51,6 +51,23 @@ final class UpdateRules {
     static final String CANCELLED = "update_cancelled";
     static final String INSTALL_FAILED = "update_install_failed";
 
+    // What the owner's button does next, after a fresh check.
+    static final String UP_TO_DATE = "update_up_to_date";
+    static final String START = "update_start";
+
+    /**
+     * Decides the owner's tap from a fresh check, never from yesterday's:
+     * no answer is a named failure, up to date needs no permission, and the
+     * install permission is asked for only when an update is waiting.
+     */
+    static String ownerNext(boolean answered, String latest, String blocked, boolean running) {
+        if (!answered) return CHECK_FAILED;
+        if (latest == null || latest.isEmpty()) return UP_TO_DATE;
+        if (running) return RUNNING;
+        if (blocked != null && !blocked.isEmpty()) return blocked;
+        return START;
+    }
+
     private static final Pattern VERSION = Pattern.compile("(\\d{1,6})\\.(\\d{1,6})\\.(\\d{1,6})");
     private static final Pattern RELEASE_PAGE =
             Pattern.compile(Pattern.quote(RELEASES + "/tag/v") + "(" + VERSION.pattern() + ")");

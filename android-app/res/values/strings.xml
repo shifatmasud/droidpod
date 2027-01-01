@@ -489,6 +489,9 @@
     <string name="update_error_cancelled">The update an agent had started was stopped, because its access ended.</string>
     <string name="update_error_install">Android did not install the update. The current version keeps working.</string>
     <string name="update_status_checking">Checking for a new version…</string>
+    <string name="update_up_to_date">DroidPod %1$s is the latest version.</string>
+    <string name="update_already_running">An update is already in progress.</string>
+    <string name="update_permission_still_off">Install permission is still off, so the update did not start. Tap Check for update to try again.</string>
     <string name="update_status_failed">Could not reach GitHub to check for a new version.</string>
     <string name="update_status_current">%1$s is the latest version. Checked %2$s.</string>
     <string name="update_status_never">This phone has %1$s. No check yet.</string>
@@ -505,7 +508,7 @@
     <string name="update_agents_desc">An agent that may control the phone hears about a new version and can install it. It always gets the latest official release and cannot pick another file.</string>
     <string name="update_permission_title">Permission to install updates</string>
     <string name="update_permission_desc">Android has to let DroidPod install apps. DroidPod installs only its own updates.</string>
-    <string name="dialog_update_permission_message">Android has to let DroidPod install apps once. DroidPod installs only its own updates. Switch it on in the next screen, come back and tap Update again.</string>
+    <string name="dialog_update_permission_message">Android has to let DroidPod install apps once. DroidPod installs only its own updates. Switch it on in the next screen and come back; the update then continues by itself.</string>
     <string name="channel_updates_name">DroidPod Updates</string>
     <string name="channel_updates_desc">New versions of DroidPod and finished updates</string>
     <string name="update_available_body">Open DroidPod to update it.</string>
