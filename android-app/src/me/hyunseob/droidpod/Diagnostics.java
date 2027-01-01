@@ -49,6 +49,8 @@ final class Diagnostics {
         long steadyMs;
         long captureMs;
         long statusMs;
+        long guardMs;
+        int treeCacheHits;
         int rootCalls;
         int rootNulls;
         int slowRootNulls;
@@ -81,6 +83,7 @@ final class Diagnostics {
             Log.w(TAG, "slow_rpc action=" + action + " total_ms=" + totalMs + " budget_ms=" + budgetMs
                     + " over_budget=" + overBudget + " phase=" + phase
                     + " steady_ms=" + steadyMs + " capture_ms=" + captureMs + " status_ms=" + statusMs
+                    + " guard_ms=" + guardMs + " tree_cache_hits=" + treeCacheHits
                     + " root_calls=" + rootCalls + " root_nulls=" + rootNulls
                     + " slow_root_nulls=" + slowRootNulls
                     + " layout_inspected=" + layoutInspected + " layout_capped=" + layoutCapped

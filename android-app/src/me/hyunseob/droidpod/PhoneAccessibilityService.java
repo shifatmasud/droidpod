@@ -1163,8 +1163,39 @@ public class PhoneAccessibilityService extends AccessibilityService {
      * ({@link #SLOW_ROOT_NULL_MS}), so transient nulls during app transitions are
      * retried by guard checks while hung windows never repeat a 5 s stall.
      */
+    /**
+     * Window packages proven in a recent pass, shared by the guard, capture
+     * and status passes of one read so each window's root is fetched over
+     * Binder once, not once per pass. A window removed or added fires a UI
+     * event, so the event mark changing (or 2.5s passing) drops every entry;
+     * the key also carries the window's type, title, bounds, layer and
+     * focus, so a reused id with a different face never hits.
+     */
+    private final Map<String, String> windowPkgCache = new java.util.HashMap<>();
+    private long windowPkgMark = -1;
+    private long windowPkgAt;
+
+    private WindowPackages sharedWindowPackages(long deadline) {
+        long mark = uiEvents.mark();
+        if (mark != windowPkgMark || now() - windowPkgAt >= 2500) {
+            windowPkgCache.clear();
+            windowPkgMark = mark;
+            windowPkgAt = now();
+        }
+        return new WindowPackages(deadline, windowPkgCache);
+    }
+
+    private static String windowPkgKey(AccessibilityWindowInfo w) {
+        Rect b = new Rect();
+        w.getBoundsInScreen(b);
+        return w.getId() + "|" + w.getType() + "|" + str(w.getTitle()) + "|"
+                + b.left + "," + b.top + "," + b.right + "," + b.bottom + "|"
+                + w.getLayer() + "|" + w.isFocused() + "|" + w.isActive();
+    }
+
     private static final class WindowPackages {
         private final long deadline;
+        private final Map<String, String> shared;
         private final Map<AccessibilityWindowInfo, String> packages = new IdentityHashMap<>();
         private final Set<AccessibilityWindowInfo> slowNulls = Collections.newSetFromMap(new IdentityHashMap<>());
         private boolean deadlineSkipped;
@@ -1174,7 +1205,12 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
 
         WindowPackages(long deadline) {
+            this(deadline, null);
+        }
+
+        WindowPackages(long deadline, Map<String, String> shared) {
             this.deadline = deadline;
+            this.shared = shared;
         }
 
         void seed(List<AccessibilityWindowInfo> ws, AccessibilityNodeInfo root) {
@@ -1187,12 +1223,20 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 if (w.getId() == id && !packages.containsKey(w)) {
                     packages.put(w, pkg);
                     slowNulls.remove(w);
+                    if (shared != null) shared.put(windowPkgKey(w), pkg);
                 }
             }
         }
 
         String of(AccessibilityWindowInfo w) {
             if (packages.containsKey(w)) return packages.get(w);
+            if (shared != null) {
+                String hit = shared.get(windowPkgKey(w));
+                if (hit != null) {
+                    packages.put(w, hit);
+                    return hit;
+                }
+            }
             if (now() >= deadline) {
                 deadlineSkipped = true;
                 return null;
@@ -1203,6 +1247,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 String pkg = r.getPackageName().toString();
                 if (!pkg.isEmpty()) {
                     packages.put(w, pkg);
+                    if (shared != null) shared.put(windowPkgKey(w), pkg);
                     return pkg;
                 }
             }
@@ -1461,6 +1506,16 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     public void guardScreen(boolean alsoOwnUi, long deadline) throws BridgeException {
+        long guardStart = now();
+        try {
+            guardScreenInner(alsoOwnUi, deadline);
+        } finally {
+            Diagnostics.RpcTrace trace = Diagnostics.currentRpc();
+            if (trace != null) trace.guardMs += Math.max(0L, now() - guardStart);
+        }
+    }
+
+    private void guardScreenInner(boolean alsoOwnUi, long deadline) throws BridgeException {
         // The legacy consent dialog is DroidPod's own permission flow: no
         // remote read or input may reach it, whatever started earlier.
         if (LegacyScreenCapture.consentPending()) {
@@ -1475,7 +1530,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
                             "The request ran out of time before checking the screen.");
         }
         List<AccessibilityWindowInfo> ws = windowsSafe(deadline);
-        WindowPackages pkgs = new WindowPackages(deadline);
+        WindowPackages pkgs = sharedWindowPackages(deadline);
         String blocked = sensitiveOnScreen(ws, pkgs);
         if (blocked != null) throw BridgeException.blockedApp(blocked);
         if (!alsoOwnUi && !guardOn) return;
@@ -1877,7 +1932,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         long start = now();
         try {
             List<AccessibilityWindowInfo> ws = windowsSafe();
-            WindowPackages pkgs = new WindowPackages();
+            WindowPackages pkgs = sharedWindowPackages(Long.MAX_VALUE);
             // Run the guard pass before serializing windows so any protected package
             // resolved after a transient null is cached and its window title is omitted.
             String blocked = sensitiveOnScreen(ws, pkgs);
@@ -2207,7 +2262,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
     // read time against a cheap signature of everything the tree depends on
     // besides the nodes themselves (guard state, protected texts, windows,
     // root, screen state), plus no UI event and no input since the capture,
-    // under 500ms old, and its generation still the latest one. A capture
+    // under 2.5s old (an agent loop's next read lands ~700ms later, so 500ms
+    // never hit), and its generation still the latest one. A capture
     // that hid protected content is never cached.
     private volatile Capture cachedCapture;
     private volatile long cachedMark = -1;
@@ -2264,22 +2320,24 @@ public class PhoneAccessibilityService extends AccessibilityService {
             long inputBefore = inputSeq.get();
 
             List<AccessibilityWindowInfo> ws = windowsSafe(deadline);
-            WindowPackages pkgs = new WindowPackages(deadline);
+            WindowPackages pkgs = sharedWindowPackages(deadline);
             AccessibilityNodeInfo root = getActiveRoot(deadline);
             pkgs.seed(ws, root);
             String sig = captureSignature(ws, root);
-            Capture cached = cachedCapture;
-            if (!forceFresh && cached != null && cached.gen != null && cached.gen == current
-                    && cacheKey.equals(cachedKey) && sig.equals(cachedSig)
-                    && cachedMark == markBefore && cachedInput == inputBefore
-                    && now() - cachedAt < 500
-                    && sensitiveOnScreen(ws, pkgs) == null) {
-                return cached;
-            }
             // Every tree a client ever receives is built here, so run the guard check
             // before serializing windows: any protected package resolved after a
-            // transient null is cached so windowsJson() omits its title too.
+            // transient null is cached so windowsJson() omits its title too. One
+            // pass answers both the cache proof and the build below.
             String blocked = sensitiveOnScreen(ws, pkgs);
+            Capture cached = cachedCapture;
+            if (!forceFresh && blocked == null && cached != null && cached.gen != null && cached.gen == current
+                    && cacheKey.equals(cachedKey) && sig.equals(cachedSig)
+                    && cachedMark == markBefore && cachedInput == inputBefore
+                    && now() - cachedAt < 2500) {
+                Diagnostics.RpcTrace trace = Diagnostics.currentRpc();
+                if (trace != null) trace.treeCacheHits++;
+                return cached;
+            }
             Capture cap = new Capture();
             cap.snap = snapshot(ws, root, pkgs);
 
