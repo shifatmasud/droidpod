@@ -313,6 +313,12 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 			}
 			return a.handleObserve(ctx, id, args, caller, leaseTTLms)
 		}
+		if name == "phone_screencast" {
+			if err := validateToolArgsErr(name, args); err != nil {
+				return errorResult(id, spec.mutating, err)
+			}
+			return a.handleScreencast(ctx, id, args, caller)
+		}
 		if spec.local {
 			return a.handleScriptTool(ctx, id, name, args, caller, hasCaller)
 		}

@@ -342,6 +342,60 @@
         "name": "phone_screenshot"
       },
       {
+        "description": "Live screen stream (PodLink video plane, M02s budget <=540 wide, <=15 fps, drop-old). action:start begins capture (MediaProjection on Android 10-, accessibility capture newer; protected apps stay black), frame returns the newest JPEG after your ack seq (stale frames dropped, never queued), status reports captured/dropped, stop ends it. Pause, revoke or owner takeover stops the stream; idle 60s expires it. Prefer tree/diffs for agent steps; stream only while a human watches or for canvas motion.",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {
+            "ack": {
+              "description": "Frame only: last seq received; waits for a newer frame.",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "action": {
+              "description": "Default frame.",
+              "enum": [
+                "start",
+                "frame",
+                "status",
+                "stop"
+              ],
+              "type": "string"
+            },
+            "fps": {
+              "default": 10,
+              "description": "Start only. Capture budget, capped at 15.",
+              "maximum": 15,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "max_width": {
+              "default": 540,
+              "description": "Start only. Capped at 540 (M02s budget).",
+              "maximum": 540,
+              "minimum": 240,
+              "type": "integer"
+            },
+            "quality": {
+              "default": 60,
+              "description": "Start only.",
+              "maximum": 95,
+              "minimum": 30,
+              "type": "integer"
+            },
+            "wait_ms": {
+              "default": 1000,
+              "description": "Frame only: max wait for a newer frame.",
+              "maximum": 5000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "name": "phone_screencast"
+      },
+      {
         "description": "Click once by one mode only: node_id (preferred), top-level selector, target selector alias (same shape as phone_type.target; do not mix with top-level selector keys), or x/y. Multiple matches without index return ambiguous_selector with candidates[].node_id.",
         "inputSchema": {
           "additionalProperties": false,

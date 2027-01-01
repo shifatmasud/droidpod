@@ -31,6 +31,7 @@ var toolActions = map[string]toolSpec{
 	"phone_observe":             {"", false, screenRead, true},
 	"phone_get_tree":            {"get_tree", false, screenRead, false},
 	"phone_screenshot":          {"screenshot", false, screenRead, false},
+	"phone_screencast":          {"", false, screenRead, true},
 	"phone_wait":                {"wait", false, screenRead, false},
 	"phone_list_apps":           {"list_apps", false, screenNone, false},
 	"phone_notifications":       {"get_notifications", false, screenNone, false},
@@ -252,6 +253,18 @@ var mcpTools = []map[string]any{
 					"screenshot_id": screenshotIDProp,
 				},
 			},
+		}),
+	},
+	{
+		"name":        "phone_screencast",
+		"description": "Live screen stream (PodLink video plane, M02s budget <=540 wide, <=15 fps, drop-old). action:start begins capture (MediaProjection on Android 10-, accessibility capture newer; protected apps stay black), frame returns the newest JPEG after your ack seq (stale frames dropped, never queued), status reports captured/dropped, stop ends it. Pause, revoke or owner takeover stops the stream; idle 60s expires it. Prefer tree/diffs for agent steps; stream only while a human watches or for canvas motion.",
+		"inputSchema": schema(nil, map[string]any{
+			"action":    enumProp("Default frame.", "start", "frame", "status", "stop"),
+			"fps":       bounded(1, 15, 10, "Start only. Capture budget, capped at 15."),
+			"max_width": bounded(240, 540, 540, "Start only. Capped at 540 (M02s budget)."),
+			"quality":   bounded(30, 95, 60, "Start only."),
+			"ack":       integer(0, math.MaxInt32, "Frame only: last seq received; waits for a newer frame."),
+			"wait_ms":   bounded(0, 5000, 1000, "Frame only: max wait for a newer frame."),
 		}),
 	},
 	{

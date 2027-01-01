@@ -123,6 +123,9 @@ type App struct {
 	// podlink is the realtime state/control core (podlink.go), fed by
 	// every JSON screen a phone result carries.
 	podlink atomic.Pointer[podLink]
+	// cast is the agent live-screen session (screencast.go), lazy.
+	cast     *screencastState
+	castOnce sync.Once
 	// podRefresh* debounce the PodLink refresh-on-change (podlink.go).
 	podRefreshAt      atomic.Int64
 	podRefreshRunning atomic.Bool

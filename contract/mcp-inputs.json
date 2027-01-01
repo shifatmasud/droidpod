@@ -10,6 +10,7 @@
       {"grid":true,"grid_step":10,"quality":75,"max_width":720,"center_x":0,"center_y":0,"zoom":1.5,"coord_space":"screenshot","screenshot_id":"s"},
       {"grid":false,"crop":{"x":0,"y":0,"width":1,"height":1,"coord_space":"screenshot","screenshot_id":"s"}}
     ],
+    "phone_screencast": [{"action":"start","fps":10,"max_width":540,"quality":60},{"action":"frame","ack":3,"wait_ms":1000}],
     "phone_click": [
       {"node_id":1,"double_click":true,"long_click":false,"return_screenshot":false,"return_tree":false,"settle":"none"},
       {"x":0,"y":0,"coord_space":"screenshot","screenshot_id":"s"},
