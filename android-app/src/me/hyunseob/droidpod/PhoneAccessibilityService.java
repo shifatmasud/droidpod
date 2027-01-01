@@ -93,6 +93,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
     private static final long SLOW_ROOT_NULL_MS = 500;
     /** A performAction() that fails only after this long may still have been delivered. */
     private static final int SLOW_ACTION_MS = 2000;
+    /** Fields proven to refuse ACTION_SET_TEXT but accept paste (Samsung Notes):
+     * skip the doomed set-text attempt on later writes. Key pkg/class. */
+    private static final java.util.Set<String> SET_TEXT_REFUSERS =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<>());
     static final int MAX_VISIT = 2000;
     static final long CAPTURE_BUDGET_MS = 2500;
     /** Loops (wait, scroll-until) stop this long before the RPC deadline so a tree still fits. */
@@ -4421,19 +4425,25 @@ public class PhoneAccessibilityService extends AccessibilityService {
         boolean password = isPasswordNode(target) || (fieldEditor != null && fieldEditor.password);
         String valueBefore = password ? "" : realText(target);
         boolean matches = true;
+        long writeMs = 0, verifyMs = 0;
         if (text != null) {
             if (append && password) {
                 throw BridgeException.notSent("append_unsupported",
                         "append is not available on password fields, whose content cannot be read.");
             }
             String finalText = append ? valueBefore + text : text;
+            String refuserKey = str(target.getPackageName()) + "/" + str(target.getClassName());
             Bundle args = new Bundle();
             args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, finalText);
             at = now();
-            InputPauseGuard.beforeInput(this);
-            boolean ok = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
-            long took = now() - at;
+            boolean ok = false;
+            long took = 0;
             String method = "set_text";
+            if (!SET_TEXT_REFUSERS.contains(refuserKey)) {
+                InputPauseGuard.beforeInput(this);
+                ok = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+                took = now() - at;
+            }
             if (!ok) {
                 if (took > SLOW_ACTION_MS) {
                     throw BridgeException.unknown("action_timeout",
@@ -4452,6 +4462,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 if (!ok && !password && pasteFallback(target, text, append, valueBefore)) {
                     ok = true;
                     method = "clipboard_paste";
+                    SET_TEXT_REFUSERS.add(refuserKey);
                 }
             }
             if (!ok) {
@@ -4460,6 +4471,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
                         .withScreen();
             }
             out.put("method", method);
+            writeMs = now() - at;
+            long verifyAt = now();
 
             // The field updates asynchronously; give it a moment before judging.
             String expected = normalize(finalText);
@@ -4502,6 +4515,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 out.put("value_before", clip(valueBefore, 2000));
             }
             out.put("outcome", BridgeException.SENT);
+            verifyMs = now() - verifyAt;
         }
 
         boolean settled = false;
@@ -4595,7 +4609,15 @@ public class PhoneAccessibilityService extends AccessibilityService {
             }
         }
 
+        // A verified write is already proof the field settled; a second
+        // normal settle (220-450ms) only repeats that proof. Tree capture
+        // still runs when requested.
+        if (text != null && matches && !submit) settled = true;
+        long finishAt = now();
         finishAction(out, before, at, p, settled, deadline);
+        out.put("write_ms", new JSONObject()
+                .put("write", writeMs).put("verify", verifyMs)
+                .put("finish", now() - finishAt));
         return out;
     }
 
