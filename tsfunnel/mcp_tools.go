@@ -551,7 +551,7 @@ var mcpTools = []map[string]any{
 // mcpInstructions names the current network mode first, in plain words.
 func (a *App) mcpInstructions() string {
 	if a.funnelMode {
-		return Mode: Public Funnel (443/8443). " + mcpInstructionsBase
+		return "Mode: Public Funnel (443/8443). " + mcpInstructionsBase
 	}
-	return Mode: Tailnet Only (443 only). " + mcpInstructionsBase
+	return "Mode: Tailnet Only (443 only). " + mcpInstructionsBase
 }
