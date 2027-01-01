@@ -758,15 +758,18 @@ public class SettleLatencyTest {
         assertFalse(st.getBoolean("sensitive_app_active"));
         assertEquals("status must query each window root at most once per pass", 1, trace.rootCalls);
 
-        // A repeat pass with no UI event since reuses the proven window
-        // packages: no window root is fetched over Binder again.
-        Diagnostics.RpcTrace repeatTrace = Diagnostics.beginRpc("status", 15_000);
+        // One read's guard and capture passes share proven window packages:
+        // the window root is fetched in the guard pass and as the active
+        // root, never a third time for capture's own guard check.
+        Diagnostics.RpcTrace readTrace = Diagnostics.beginRpc("get_tree", 15_000);
         try {
-            rpc.dispatch("status", new JSONObject(), SystemClock.uptimeMillis() + 15_000, "test", 0);
+            rpc.dispatch("get_tree", new JSONObject("{\"settle\":\"none\"}"),
+                    SystemClock.uptimeMillis() + 15_000, "test", 0);
         } finally {
-            repeatTrace.finish(TestApp.app());
+            readTrace.finish(TestApp.app());
         }
-        assertEquals("repeat status must reuse proven window packages", 0, repeatTrace.rootCalls);
+        assertTrue("guard+capture must share window packages (rootCalls=" + readTrace.rootCalls + ")",
+                readTrace.rootCalls <= 2);
 
         // Protected app is still detected accurately in the same single pass.
         A11y b = new A11y();

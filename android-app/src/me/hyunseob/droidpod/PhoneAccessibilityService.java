@@ -1166,23 +1166,26 @@ public class PhoneAccessibilityService extends AccessibilityService {
     /**
      * Window packages proven in a recent pass, shared by the guard, capture
      * and status passes of one read so each window's root is fetched over
-     * Binder once, not once per pass. A window removed or added fires a UI
-     * event, so the event mark changing (or 2.5s passing) drops every entry;
-     * the key also carries the window's type, title, bounds, layer and
+     * Binder once, not once per pass. The cache lives for one RPC and drops
+     * on any UI event; the key also carries the window's type, title, bounds, layer and
      * focus, so a reused id with a different face never hits.
      */
     private final Map<String, String> windowPkgCache = new java.util.HashMap<>();
     private long windowPkgMark = -1;
-    private long windowPkgAt;
+    private Diagnostics.RpcTrace windowPkgRpc;
 
     private WindowPackages sharedWindowPackages(long deadline) {
+        // One RPC only: the guard and capture passes of a single read share,
+        // the next call re-proves every window. A missed event can then
+        // never carry a package into a later guard decision.
         long mark = uiEvents.mark();
-        if (mark != windowPkgMark || now() - windowPkgAt >= 2500) {
+        Diagnostics.RpcTrace rpc = Diagnostics.currentRpc();
+        if (rpc == null || rpc != windowPkgRpc || mark != windowPkgMark) {
             windowPkgCache.clear();
+            windowPkgRpc = rpc;
             windowPkgMark = mark;
-            windowPkgAt = now();
         }
-        return new WindowPackages(deadline, windowPkgCache);
+        return new WindowPackages(deadline, rpc == null ? null : windowPkgCache);
     }
 
     private static String windowPkgKey(AccessibilityWindowInfo w) {
