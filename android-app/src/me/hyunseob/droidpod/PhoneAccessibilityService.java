@@ -2199,6 +2199,16 @@ public class PhoneAccessibilityService extends AccessibilityService {
         Snapshot snap;
     }
 
+    // Borrowed SOTA pattern (scrcpy/CDP state plane): snapshot once, reuse
+    // while nothing changed. A capture is reused only when no UI event and
+    // no input landed since it was taken and it is under 500ms old, so node
+    // ids keep their generation and a changed screen always recaptures.
+    private volatile Capture cachedCapture;
+    private volatile long cachedMark = -1;
+    private volatile long cachedInput = -1;
+    private volatile long cachedAt;
+    private volatile String cachedKey = "";
+
     public JSONObject captureScreen(JSONObject p) throws Exception {
         return capture(p, Long.MAX_VALUE).screen;
     }
@@ -2217,6 +2227,15 @@ public class PhoneAccessibilityService extends AccessibilityService {
             boolean compact = !"json".equals(p.optString("format", "compact"));
             boolean onlyInteractive = p.optBoolean("only_interactive", true);
             int limit = Math.max(10, Math.min(p.optInt("max_nodes", 120), 300));
+            String cacheKey = compact + "|" + onlyInteractive + "|" + limit;
+            Capture cached = cachedCapture;
+            if (cached != null && cacheKey.equals(cachedKey)
+                    && cachedMark == uiEvents.mark() && cachedInput == inputSeq.get()
+                    && now() - cachedAt < 500) {
+                return cached;
+            }
+            long markBefore = uiEvents.mark();
+            long inputBefore = inputSeq.get();
 
             List<AccessibilityWindowInfo> ws = windowsSafe(deadline);
             WindowPackages pkgs = new WindowPackages(deadline);
@@ -2325,6 +2344,13 @@ public class PhoneAccessibilityService extends AccessibilityService {
             if (hidden[0] > 0) screen.put("hidden_protected", hidden[0]);
             if (compact) screen.put("tree", lines.toString());
             else screen.put("nodes", nodes);
+            if (markBefore == uiEvents.mark() && inputBefore == inputSeq.get()) {
+                cachedCapture = cap;
+                cachedKey = cacheKey;
+                cachedMark = markBefore;
+                cachedInput = inputBefore;
+                cachedAt = now();
+            }
             return cap;
         } finally {
             Diagnostics.RpcTrace trace = Diagnostics.currentRpc();
