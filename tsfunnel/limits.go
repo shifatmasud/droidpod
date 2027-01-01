@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -9,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"strings"
 	"sync"
 	"time"
 )
@@ -64,9 +67,18 @@ func newPublicServer(h http.Handler) *http.Server {
 				http.Error(w, "server busy", http.StatusServiceUnavailable)
 				return
 			}
+			if r.Method == http.MethodPost && r.URL.Path == "/mcp" && acceptsGzip(r) {
+				gw := &gzipResponseWriter{ResponseWriter: w}
+				h.ServeHTTP(gw, r)
+				gw.finish()
+				return
+			}
 			h.ServeHTTP(w, r)
 		}),
-		HTTP2:             &http.HTTP2Config{MaxConcurrentStreams: 8},
+		// H2 PING after 20s idle keeps the persistent connection warm
+		// through NAT and phone power-save (same period as TCP
+		// keepalive in direct.go) instead of a cold wake per request.
+		HTTP2: &http.HTTP2Config{MaxConcurrentStreams: 8, SendPingTimeout: keepalivePeriod},
 		ErrorLog:          log.New(publicErrorLog{}, "", 0),
 		ReadHeaderTimeout: publicHeaderTimeout,
 		IdleTimeout:       publicIdleTimeout,
@@ -221,4 +233,70 @@ func (c *limitedConn) Close() error {
 	err := c.Conn.Close()
 	c.once.Do(c.release)
 	return err
+}
+
+// gzipMinBytes is where compression pays: below it the CPU on a weak
+// phone costs more than the bytes saved on a ~300ms path. Tree and
+// screenshot JSON are far above it and shrink several-fold, which is
+// whole round trips saved (the CDP/Appium lesson: payload size is
+// latency when RTT is high). BestSpeed keeps M02s-class CPU cheap.
+const gzipMinBytes = 4096
+
+func acceptsGzip(r *http.Request) bool {
+	for _, part := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
+		if strings.TrimSpace(strings.Split(part, ";")[0]) == "gzip" {
+			return true
+		}
+	}
+	return false
+}
+
+// gzipResponseWriter buffers one MCP POST answer so finish can choose
+// gzip only when the body is large JSON. Streaming (GET /mcp) never
+// goes through it. Unwrap keeps ResponseController deadlines working.
+type gzipResponseWriter struct {
+	http.ResponseWriter
+	status int
+	body   bytes.Buffer
+}
+
+func (g *gzipResponseWriter) WriteHeader(status int) {
+	if g.status == 0 {
+		g.status = status
+	}
+}
+
+func (g *gzipResponseWriter) Write(p []byte) (int, error) {
+	if g.status == 0 {
+		g.status = http.StatusOK
+	}
+	return g.body.Write(p)
+}
+
+func (g *gzipResponseWriter) Unwrap() http.ResponseWriter { return g.ResponseWriter }
+
+func (g *gzipResponseWriter) finish() {
+	if g.status == 0 {
+		g.status = http.StatusOK
+	}
+	body := g.body.Bytes()
+	h := g.Header()
+	if len(body) >= gzipMinBytes && strings.HasPrefix(h.Get("Content-Type"), "application/json") &&
+		h.Get("Content-Encoding") == "" {
+		var buf bytes.Buffer
+		zw, err := gzip.NewWriterLevel(&buf, gzip.BestSpeed)
+		if err == nil {
+			_, _ = zw.Write(body)
+			if zw.Close() == nil && buf.Len() < len(body) {
+				h.Set("Content-Encoding", "gzip")
+				h.Add("Vary", "Accept-Encoding")
+				h.Del("Content-Length")
+				g.ResponseWriter.WriteHeader(g.status)
+				_, _ = g.ResponseWriter.Write(buf.Bytes())
+				return
+			}
+		}
+	}
+	g.ResponseWriter.WriteHeader(g.status)
+	_, _ = g.ResponseWriter.Write(body)
 }

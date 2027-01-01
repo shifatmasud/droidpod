@@ -311,3 +311,49 @@ func TestRestoredPairingStateIsBounded(t *testing.T) {
 		t.Errorf("a stored count below one was restored: %d, until %s", app.pairFailures, app.pairLockedUntil)
 	}
 }
+
+// Large MCP JSON answers gzip when the client accepts it; small ones
+// and non-JSON stay plain. Payload size is latency on a high-RTT path.
+func TestMCPGzipLargeJSONOnly(t *testing.T) {
+	big := `{"result":"` + strings.Repeat("node ", 2000) + `"}`
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("small") == "1" {
+			_, _ = io.WriteString(w, `{"ok":true}`)
+			return
+		}
+		_, _ = io.WriteString(w, big)
+	})
+	srv := httptest.NewServer(newPublicServer(h).Handler)
+	defer srv.Close()
+	// Disable auto-decompression so the wire encoding is visible.
+	tr := &http.Transport{DisableCompression: true}
+	client := &http.Client{Transport: tr}
+
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/mcp", strings.NewReader("{}"))
+	req.Header.Set("Accept-Encoding", "gzip")
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wire, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.Header.Get("Content-Encoding") != "gzip" {
+		t.Fatalf("large JSON not gzipped: %q", resp.Header.Get("Content-Encoding"))
+	}
+	if len(wire) >= len(big)/2 {
+		t.Fatalf("gzip wire %d bytes, want < half of %d", len(wire), len(big))
+	}
+
+	req, _ = http.NewRequest(http.MethodPost, srv.URL+"/mcp?small=1", strings.NewReader("{}"))
+	req.Header.Set("Accept-Encoding", "gzip")
+	resp, err = client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	if resp.Header.Get("Content-Encoding") != "" {
+		t.Fatalf("small JSON gzipped: %q", resp.Header.Get("Content-Encoding"))
+	}
+}

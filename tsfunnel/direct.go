@@ -124,11 +124,12 @@ type peerPingResult struct {
 }
 
 type pingCache struct {
-	mu     sync.Mutex
-	ip     netip.Addr
-	at     time.Time
-	result peerPingResult
-	ok     bool
+	mu      sync.Mutex
+	ip      netip.Addr
+	at      time.Time
+	result  peerPingResult
+	ok      bool
+	pending bool
 }
 
 // transportInfo is the transport block of phone_status. It names the
@@ -194,34 +195,44 @@ func (a *App) transportInfo(ctx context.Context) map[string]any {
 	return info
 }
 
+// cachedPeerPing never blocks the request on a probe: control traffic
+// must not wait for diagnostics (scrcpy/CDP keep control and telemetry
+// on separate planes). A stale or missing result starts one background
+// disco ping; the next status call reports it. Before this, a cache
+// miss added the full ping RTT (or a 3s timeout) to phone_status, and
+// tailnet-only mode never set peerPing at all, so rtt_ms/peer_path
+// were always missing exactly where the direct path matters most.
 func (a *App) cachedPeerPing(ctx context.Context, ip netip.Addr) (peerPingResult, bool) {
 	if a.peerPing == nil {
 		return peerPingResult{}, false
 	}
 	a.pingCache.mu.Lock()
-	if a.pingCache.ok && a.pingCache.ip == ip && time.Since(a.pingCache.at) < peerPingCacheTTL {
-		res := a.pingCache.result
-		a.pingCache.mu.Unlock()
-		return res, true
+	fresh := a.pingCache.ok && a.pingCache.ip == ip && time.Since(a.pingCache.at) < peerPingCacheTTL
+	res, ok := a.pingCache.result, a.pingCache.ok && a.pingCache.ip == ip
+	if !fresh && !a.pingCache.pending {
+		a.pingCache.pending = true
+		go a.refreshPeerPing(ip)
 	}
 	a.pingCache.mu.Unlock()
-	pctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	res, err := a.peerPing(pctx, ip)
-	if err != nil {
-		return peerPingResult{}, false
-	}
-	a.pingCache.mu.Lock()
-	a.pingCache.ip, a.pingCache.at, a.pingCache.result, a.pingCache.ok = ip, time.Now(), res, true
-	a.pingCache.mu.Unlock()
-	return res, true
+	return res, ok
 }
 
-// startDirectListeners brings up the tailnet + LAN direct listeners in
-// Funnel mode. Best-effort by design: a failure here must never break
-// the Funnel connect/auth path, it only leaves clients on the relay,
-// and transport.direct_listening/lan_listening say so honestly.
-func (a *App) startDirectListeners(srv *tsnet.Server, lc *local.Client, stats *transportStats) {
+func (a *App) refreshPeerPing(ip netip.Addr) {
+	pctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	res, err := a.peerPing(pctx, ip)
+	a.pingCache.mu.Lock()
+	a.pingCache.pending = false
+	if err == nil {
+		a.pingCache.ip, a.pingCache.at, a.pingCache.result, a.pingCache.ok = ip, time.Now(), res, true
+	}
+	a.pingCache.mu.Unlock()
+}
+
+// setPeerPing wires the disco ping used for rtt_ms/peer_path proof.
+// It runs in every mode: tailnet-only is already direct, and its
+// status must still prove direct-vs-DERP instead of staying silent.
+func (a *App) setPeerPing(lc *local.Client) {
 	a.peerPing = func(ctx context.Context, ip netip.Addr) (peerPingResult, error) {
 		res, err := lc.Ping(ctx, ip, tailcfg.PingDisco)
 		if err != nil {
@@ -236,6 +247,14 @@ func (a *App) startDirectListeners(srv *tsnet.Server, lc *local.Client, stats *t
 			derp:     res.DERPRegionCode,
 		}, nil
 	}
+}
+
+// startDirectListeners brings up the tailnet + LAN direct listeners in
+// Funnel mode. Best-effort by design: a failure here must never break
+// the Funnel connect/auth path, it only leaves clients on the relay,
+// and transport.direct_listening/lan_listening say so honestly.
+func (a *App) startDirectListeners(srv *tsnet.Server, lc *local.Client, stats *transportStats) {
+	a.setPeerPing(lc)
 	cfg := publicTLSConfig(lc.GetCertificate)
 	if ln, err := srv.Listen("tcp", fmt.Sprintf(":%d", directPort)); err != nil {
 		log.Printf("[Transport] direct tailnet listener unavailable, relay only")

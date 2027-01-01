@@ -660,6 +660,8 @@ func main() {
 		primaryPath = pathRelay
 	}
 	sharedStats := &transportStats{}
+	// RTT/peer_path proof in every mode, not only Funnel (direct.go).
+	app.setPeerPing(lc)
 	public := limitListenerPath(ln, maxPublicConns, primaryPath, sharedStats)
 	// Publish only once the listener and publicBase are both set.
 	app.transport.Store(sharedStats)
