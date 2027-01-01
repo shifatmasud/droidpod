@@ -241,6 +241,8 @@ keep their tokens. In Tailnet Only mode DroidPod opens no Funnel listener and cl
 on its node, so the public side is closed, not merely unused. A cloud connector cannot reach a phone in
 Tailnet Only mode: it is not a device of your tailnet.
 
+Port rule, do not guess: Tailnet Only serves `https://<host>/mcp` on port 443 only. Port 8443 exists only in Public Funnel mode as the extra tailnet/LAN direct door beside the Funnel relay on 443, so agents must use `transport.direct_url` exactly as returned and never add `:8443` in Tailnet Only mode.
+
 The hostname still appears in public Certificate Transparency logs in both modes, because the certificate
 is a public one.
 
