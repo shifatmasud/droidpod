@@ -320,6 +320,13 @@ type podLink struct {
 	resyncs   uint64
 	coalesced uint64
 
+	// specIndex is speculative prep, reversible only: a read-only
+	// selector index over the latest snapshot so wait/find resolve in
+	// O(1). It sends no input, is rebuilt on every publish, and is
+	// dropped on halt/revoke/blocked screens so no text outlives it.
+	specIndex      map[string][]podNode
+	specIndexNodes int
+
 	leaseOwner  string
 	leaseExpiry time.Time
 	revoked     map[string]bool
@@ -405,8 +412,16 @@ func (l *podLink) publish(pkg string, nodes []podNode, truncated bool) *podDiff 
 		latest = *l.pending
 	}
 	if l.hasState && latest.Package == next.Package && podNodesEqual(latest.Nodes, next.Nodes) {
+		// Freshness: a confirming capture refreshes the snapshot age
+		// even though nothing changed and no diff is emitted.
+		if l.pending != nil {
+			l.pending.At = next.At
+		} else {
+			l.emitted.At = next.At
+		}
 		return nil
 	}
+	l.rebuildSpecIndexLocked(next.Nodes)
 	next.Seq = l.seq + 1
 	if l.hasState && l.now().Sub(l.lastEmit) < l.budgets.Coalesce {
 		l.pending = &next
@@ -580,6 +595,7 @@ func (l *podLink) halt(reason string) {
 	}
 	l.halted, l.haltReason = true, reason
 	l.cursorState = nil
+	l.specIndex, l.specIndexNodes = nil, 0
 	l.broadcastLocked(podEvent{Kind: "halt", Reason: reason})
 }
 
@@ -656,10 +672,17 @@ func (l *podLink) status() map[string]any {
 		},
 	}
 	if ok {
+		age := l.now().Sub(snap.At)
 		st["package"] = snap.Package
 		st["node_count"] = len(snap.Nodes)
-		st["snapshot_age_ms"] = l.now().Sub(snap.At).Milliseconds()
+		st["snapshot_age_ms"] = age.Milliseconds()
+		// Tree-diff freshness: fresh means a capture verified this
+		// exact screen within the fast-path window.
+		st["fresh"] = age <= podFreshWindow
+		st["stale_after_ms"] = podFreshWindow.Milliseconds()
+		st["pending"] = l.pending != nil
 	}
+	st["speculative_index_nodes"] = l.specIndexNodes
 	if l.leaseOwner != "" && l.now().Before(l.leaseExpiry) {
 		st["lease_held"] = true
 	}
@@ -731,6 +754,10 @@ func (a *App) publishPodResult(raw json.RawMessage) bool {
 // Debounced single-flight: a burst of inputs refreshes once, 200ms after
 // the last one, so it never contends with the next step's RPC.
 func (a *App) refreshPodSnapshotSoon() {
+	a.refreshPodSnapshotAfter(200 * time.Millisecond)
+}
+
+func (a *App) refreshPodSnapshotAfter(debounce time.Duration) {
 	a.podRefreshAt.Store(a.now().UnixMilli())
 	if !a.podRefreshRunning.CompareAndSwap(false, true) {
 		return
@@ -738,18 +765,94 @@ func (a *App) refreshPodSnapshotSoon() {
 	go func() {
 		defer a.podRefreshRunning.Store(false)
 		for {
-			time.Sleep(200 * time.Millisecond)
-			if a.now().UnixMilli()-a.podRefreshAt.Load() < 200 {
+			time.Sleep(debounce)
+			if a.now().UnixMilli()-a.podRefreshAt.Load() < debounce.Milliseconds() {
 				continue
+			}
+			if a.isPaused() {
+				return
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			_, _ = a.callPhoneRPC(ctx, "get_tree", map[string]any{"format": "json", "settle": "none"})
 			cancel()
-			if a.now().UnixMilli()-a.podRefreshAt.Load() >= 200 {
+			if a.now().UnixMilli()-a.podRefreshAt.Load() >= debounce.Milliseconds() {
 				return
 			}
 		}
 	}()
+}
+
+// podFreshWindow is how long a verified snapshot counts as fresh for
+// condition fast paths and status.
+const podFreshWindow = 300 * time.Millisecond
+
+// rebuildSpecIndexLocked indexes the latest snapshot by text, desc and
+// resource id (all lower-cased) for speculative O(1) resolution.
+func (l *podLink) rebuildSpecIndexLocked(nodes []podNode) {
+	if len(nodes) == 0 {
+		l.specIndex, l.specIndexNodes = nil, 0
+		return
+	}
+	index := make(map[string][]podNode, len(nodes)*2)
+	count := 0
+	for _, n := range nodes {
+		keys := map[string]bool{}
+		for _, k := range []string{n.Text, n.Desc, n.ResID} {
+			if k = strings.ToLower(strings.TrimSpace(k)); k != "" {
+				keys[k] = true
+			}
+		}
+		if len(keys) == 0 {
+			continue
+		}
+		count++
+		for k := range keys {
+			index[k] = append(index[k], n)
+		}
+	}
+	l.specIndex, l.specIndexNodes = index, count
+}
+
+// speculativeLookup resolves a label/resource id from the speculative
+// index. Read-only and reversible: a miss costs nothing, a hit is only
+// a hint the caller still verifies against the live screen.
+func (l *podLink) speculativeLookup(key string) []podNode {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.halted {
+		return nil
+	}
+	return append([]podNode(nil), l.specIndex[strings.ToLower(strings.TrimSpace(key))]...)
+}
+
+// speculativePrefetchDue reports whether a reversible read-only tree
+// prefetch is worth it: no snapshot or a stale one, never while paused
+// or halted. The prefetch only reads (get_tree settle:none); discarding
+// it changes nothing on the phone.
+func (a *App) speculativePrefetchDue() bool {
+	if a.isPaused() {
+		return false
+	}
+	link := a.podLinkCore()
+	link.mu.Lock()
+	halted := link.halted
+	link.mu.Unlock()
+	if halted {
+		return false
+	}
+	snap, ok := link.current()
+	return !ok || a.now().Sub(snap.At) > time.Second
+}
+
+// speculativePrep warms the tree diffs before the first step of a lease
+// so its wait/find hits a fresh snapshot instead of paying a cold read.
+// Single-flight with the input refresh; debounced briefly so a burst of
+// lease acquires prefetches once.
+func (a *App) speculativePrep() {
+	if !a.speculativePrefetchDue() {
+		return
+	}
+	a.refreshPodSnapshotAfter(50 * time.Millisecond)
 }
 
 // podWaitFastPath answers a script wait from the latest snapshot when

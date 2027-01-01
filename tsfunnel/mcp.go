@@ -309,6 +309,7 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 					return leaseBusyResult(id, false, conflict)
 				}
 				leaseTTLms = ttl.Milliseconds()
+				a.speculativePrep()
 				defer release()
 			}
 			return a.handleObserve(ctx, id, args, caller, leaseTTLms)
@@ -336,6 +337,7 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 				return leaseBusyResult(id, spec.mutating, conflict)
 			}
 			leaseTTLMs = ttl.Milliseconds()
+			a.speculativePrep()
 			// Mirror the lease into PodLink presence; screenLease stays
 			// the authority, PodLink carries cursor/halt/status.
 			_ = a.podLinkCore().acquire(caller.ClientID, ttl)

@@ -21,6 +21,7 @@ public final class Tests {
         SentryScrubTest.run();
         UiEventSignalTest.run();
         SettleWaitTest.run();
+        WakeHoldPolicyTest.run();
         System.out.println(Check.checks + " checks, " + Check.failures + " failed");
         if (Check.failures > 0) System.exit(1);
     }
