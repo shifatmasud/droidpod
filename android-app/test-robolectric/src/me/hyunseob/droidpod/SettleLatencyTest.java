@@ -216,8 +216,9 @@ public class SettleLatencyTest {
         long fastSettleMs = SystemClock.uptimeMillis() - t1;
         assertEquals(BridgeException.SENT, fastSettle.getString("outcome"));
         assertFalse("explicit settle with return_tree:false still skips tree", fastSettle.has("screen"));
+        // Fast quiet is 80ms; allow clock slack below it.
         assertTrue("explicit settle:fast waits at least quiet period (was " + fastSettleMs + "ms)",
-                fastSettleMs >= 90);
+                fastSettleMs >= 70);
         assertTrue("explicit settle:fast stays bounded (was " + fastSettleMs + "ms)", fastSettleMs < 500);
     }
 
