@@ -554,12 +554,13 @@ final class LocalLink {
                 }
             }
             raw.body = buf.toByteArray();
-            // No disconnect(): the answer was read to its end, so the
-            // connection returns to the pool for the next call.
             return raw;
-        } catch (IOException e) {
+        } finally {
+            // Control calls are rare and tsfunnel restarts on the same
+            // port: a pooled connection would talk to the dead process.
+            // Keep-alive is for the hot direction, tsfunnel calling the
+            // app's RPC server (serve above).
             c.disconnect();
-            throw e;
         }
     }
 }
