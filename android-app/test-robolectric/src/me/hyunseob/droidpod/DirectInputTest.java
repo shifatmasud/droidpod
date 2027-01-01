@@ -245,7 +245,8 @@ public class DirectInputTest {
         field.info.setTextSelection(5, 5); // caret mid-sentence, as the failed paste left it
         a.clear().app("Notes", field);
         a.service.captureScreen(new JSONObject());
-        request.remove("ime_fallback").put("node_id", 1001).put("submit", false)
+        request.remove("ime_fallback");
+        request.put("node_id", 1001).put("submit", false)
                 .put("append", true).put("text", "\nreply").put("settle", "none");
         int[] pastes = {0};
         shadowOf(field.info).setOnPerformActionListener((action, args) -> {
@@ -280,7 +281,8 @@ public class DirectInputTest {
         field.info.setTextSelection(3, 3);
         a.clear().app("Notes", field);
         a.service.captureScreen(new JSONObject());
-        request.remove("ime_fallback").put("node_id", 1001).put("submit", false)
+        request.remove("ime_fallback");
+        request.put("node_id", 1001).put("submit", false)
                 .put("append", false).put("text", "new").put("settle", "none");
         shadowOf(field.info).setOnPerformActionListener((action, args) -> {
             if (action == AccessibilityNodeInfo.ACTION_SET_SELECTION) {
@@ -312,7 +314,8 @@ public class DirectInputTest {
         field.info.setTextSelection(5, 5);
         a.clear().app("Notes", field);
         a.service.captureScreen(new JSONObject());
-        request.remove("ime_fallback").put("node_id", 1001).put("submit", false)
+        request.remove("ime_fallback");
+        request.put("node_id", 1001).put("submit", false)
                 .put("append", true).put("text", " reply").put("settle", "none");
         int[] pastes = {0};
         shadowOf(field.info).setOnPerformActionListener((action, args) -> {
