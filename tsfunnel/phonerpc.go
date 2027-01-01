@@ -244,6 +244,10 @@ func (a *App) callPhoneRPCBudget(ctx context.Context, action string, params map[
 		return nil, &phoneError{outcomeNotSent, rpcResp.ErrorCode, rpcResp.Error}
 	}
 	a.updates.set(rpcResp.Update)
+	// Segment timing for speed work: phone_ms is the sealed loopback link
+	// plus everything the phone did. Wall time minus phone_ms is the
+	// network path to the phone, so the two are never confused.
+	rpcResp.Result = injectField(rpcResp.Result, "phone_ms", time.Since(trace.start).Milliseconds())
 	if !a.publishPodResult(rpcResp.Result) && podInputActions[action] {
 		a.refreshPodSnapshotSoon()
 	}

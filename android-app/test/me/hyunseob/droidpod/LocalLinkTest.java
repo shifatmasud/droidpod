@@ -164,6 +164,28 @@ final class LocalLinkTest {
             Check.eq(401, rawWithLength(recv, huge, Integer.MAX_VALUE), "an oversized Content-Length is refused unread");
             Check.eq(3, recv.ran.get(), "no forged request may run");
 
+            // Keep-alive: two sealed requests on one connection both run,
+            // so a warm caller pays no fresh connection per tool call.
+            try (Socket s = new Socket(InetAddress.getByName("127.0.0.1"), recv.server.getLocalPort())) {
+                s.setSoTimeout(3000);
+                for (int i = 0; i < 2; i++) {
+                    String rid = LocalLink.randomHex(16);
+                    String rts = String.valueOf(System.currentTimeMillis());
+                    byte[] sealedReq = good.seal(LocalLink.requestAad(instance, rid, rts, "POST", "/rpc"), payload);
+                    StringBuilder req = new StringBuilder("POST /rpc HTTP/1.1\r\nHost: 127.0.0.1\r\n");
+                    for (Map.Entry<String, String> h : headers(rid, rts, "POST").entrySet()) {
+                        req.append(h.getKey()).append(": ").append(h.getValue()).append("\r\n");
+                    }
+                    req.append("Content-Length: ").append(sealedReq.length).append("\r\n\r\n");
+                    OutputStream out = s.getOutputStream();
+                    out.write(req.toString().getBytes(StandardCharsets.US_ASCII));
+                    out.write(sealedReq);
+                    out.flush();
+                    Check.eq(200, readStatus(s.getInputStream()), "keep-alive request " + i);
+                }
+            }
+            Check.eq(5, recv.ran.get(), "both keep-alive requests run");
+
             // A receiver without a secret accepts nothing.
             try (Receiver open = new Receiver("")) {
                 Map<String, String> hello = new LinkedHashMap<>();
@@ -181,6 +203,33 @@ final class LocalLinkTest {
         Check.that(l.markSeen("new", later, later), "a fresh id after the old ones aged out");
         for (int i = 0; i < LocalLink.MAX_SEEN; i++) l.markSeen("live" + i, later, later);
         Check.that(!l.markSeen("one-more", later, later), "the link never forgets a live id to make room");
+    }
+
+    /** Reads one HTTP answer (headers plus Content-Length body) and returns its status. */
+    private static int readStatus(InputStream in) throws Exception {
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        int state = 0;
+        int b;
+        while ((b = in.read()) != -1) {
+            buf.write(b);
+            if (state == 0 && b == '\r') state = 1;
+            else if (state == 1 && b == '\n') state = 2;
+            else if (state == 2 && b == '\r') state = 3;
+            else if (state == 3 && b == '\n') break;
+            else state = b == '\r' ? 1 : 0;
+        }
+        String head = buf.toString("US-ASCII");
+        int length = 0;
+        for (String line : head.split("\r\n")) {
+            if (line.toLowerCase(java.util.Locale.ROOT).startsWith("content-length:")) {
+                length = Integer.parseInt(line.substring(line.indexOf(':') + 1).trim());
+            }
+        }
+        for (int i = 0; i < length; i++) {
+            if (in.read() == -1) break;
+        }
+        String[] status = head.split("\r\n")[0].split(" ");
+        return status.length > 1 ? Integer.parseInt(status[1]) : 0;
     }
 
     /** Claims a body of the given length without sending one. */

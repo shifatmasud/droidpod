@@ -245,94 +245,119 @@ final class LocalLink {
 
     // ---- receiving -------------------------------------------------------------
 
+    /** Requests one connection may carry before it is recycled. */
+    static final int MAX_REQUESTS_PER_CONNECTION = 1000;
+
     /**
-     * Serves one connection: answers a hello, or checks a sealed request,
-     * runs it through handler and seals the answer. Closes the socket.
+     * Serves one connection: answers hellos and sealed requests, running
+     * each through handler and sealing the answer. The connection stays
+     * open for the next request (HTTP keep-alive) unless the client asked
+     * to close it, a request was refused, or the per-connection cap is
+     * reached: a fresh TCP connection and thread per tool call was a fixed
+     * tax on every call. Every request still proves the key on its own;
+     * keeping the socket changes nothing about who is trusted. The socket
+     * is closed when this returns; its read timeout bounds an idle one.
      */
     void serve(Socket sock, Handler handler) throws IOException {
         try (Socket s = sock) {
+            s.setTcpNoDelay(true);
             InputStream in = new BufferedInputStream(s.getInputStream());
             OutputStream out = s.getOutputStream();
-
-            String headerBlock = readHeaderBlock(in);
-            if (headerBlock == null || headerBlock.isEmpty()) return;
-            String[] lines = headerBlock.split("\r\n");
-            String[] requestLine = lines[0].split(" ");
-            Map<String, String> headers = new HashMap<>();
-            for (int i = 1; i < lines.length; i++) {
-                int idx = lines[i].indexOf(':');
-                if (idx > 0) {
-                    headers.put(lines[i].substring(0, idx).trim().toLowerCase(java.util.Locale.ROOT),
-                            lines[i].substring(idx + 1).trim());
-                }
+            for (int served = 0; served < MAX_REQUESTS_PER_CONNECTION; served++) {
+                if (!serveOne(in, out, handler)) return;
             }
-            if (key == null || requestLine.length < 2 || !"POST".equals(requestLine[0])) {
-                writeAnswer(out, 401, null, null);
-                return;
-            }
-            String path = requestLine[1];
-
-            if (HELLO_PATH.equals(path)) {
-                String nonce = headers.get("x-link-nonce");
-                if (!isToken(nonce)) {
-                    writeAnswer(out, 401, null, null);
-                    return;
-                }
-                writeAnswer(out, 200, null, sealOrNull("v1|hello|" + nonce, instance.getBytes(StandardCharsets.UTF_8)));
-                return;
-            }
-
-            String id = headers.get("x-link-id");
-            String ts = headers.get("x-link-ts");
-            String method = headers.get("x-link-method");
-            long length = -1;
-            try {
-                length = Long.parseLong(headers.getOrDefault("content-length", "-1"));
-            } catch (NumberFormatException ignored) {
-            }
-            int maxReq = maxRequestBytesFor(path);
-            // The size is checked before a byte of the body is read or stored.
-            if (!isToken(id) || ts == null || !("GET".equals(method) || "POST".equals(method))
-                    || length < NONCE_BYTES + TAG_BYTES || length > maxReq + NONCE_BYTES + TAG_BYTES) {
-                writeAnswer(out, 401, null, null);
-                return;
-            }
-            long tsMs;
-            try {
-                tsMs = Long.parseLong(ts);
-            } catch (NumberFormatException e) {
-                writeAnswer(out, 401, null, null);
-                return;
-            }
-            long nowMs = System.currentTimeMillis();
-            if (Math.abs(nowMs - tsMs) > CLOCK_WINDOW_MS) {
-                writeAnswer(out, 401, null, null);
-                return;
-            }
-            byte[] sealed = readExact(in, (int) length);
-            byte[] body;
-            try {
-                body = open(requestAad(instance, id, ts, method, path), sealed);
-            } catch (GeneralSecurityException e) {
-                writeAnswer(out, 401, null, null);
-                return;
-            }
-            // Only a request that proved the key gets to use up an id.
-            if (!markSeen(id, tsMs, nowMs)) {
-                writeAnswer(out, 401, null, null);
-                return;
-            }
-
-            Answer answer;
-            try {
-                answer = handler.handle(method, path, body);
-            } catch (Exception e) {
-                answer = new Answer(500, null);
-            }
-            if (answer == null) answer = new Answer(500, null);
-            byte[] sealedAnswer = sealOrNull(answerAad(instance, id, answer.status), answer.body);
-            writeAnswer(out, 200, String.valueOf(answer.status), sealedAnswer);
         }
+    }
+
+    /** One request on an open connection; false when the connection ends. */
+    private boolean serveOne(InputStream in, OutputStream out, Handler handler) throws IOException {
+        String headerBlock = readHeaderBlock(in);
+        if (headerBlock == null || headerBlock.isEmpty()) return false;
+        String[] lines = headerBlock.split("\r\n");
+        String[] requestLine = lines[0].split(" ");
+        Map<String, String> headers = new HashMap<>();
+        for (int i = 1; i < lines.length; i++) {
+            int idx = lines[i].indexOf(':');
+            if (idx > 0) {
+                headers.put(lines[i].substring(0, idx).trim().toLowerCase(java.util.Locale.ROOT),
+                        lines[i].substring(idx + 1).trim());
+            }
+        }
+        if (key == null || requestLine.length < 2 || !"POST".equals(requestLine[0])) {
+            writeAnswer(out, 401, null, null, false);
+            return false;
+        }
+        String path = requestLine[1];
+
+        if (HELLO_PATH.equals(path)) {
+            String nonce = headers.get("x-link-nonce");
+            if (!isToken(nonce)) {
+                writeAnswer(out, 401, null, null, false);
+                return false;
+            }
+            boolean keepAlive = wantsKeepAlive(headers)
+                    && "0".equals(headers.getOrDefault("content-length", "0"));
+            writeAnswer(out, 200, null, sealOrNull("v1|hello|" + nonce, instance.getBytes(StandardCharsets.UTF_8)), keepAlive);
+            return keepAlive;
+        }
+
+        String id = headers.get("x-link-id");
+        String ts = headers.get("x-link-ts");
+        String method = headers.get("x-link-method");
+        long length = -1;
+        try {
+            length = Long.parseLong(headers.getOrDefault("content-length", "-1"));
+        } catch (NumberFormatException ignored) {
+        }
+        int maxReq = maxRequestBytesFor(path);
+        // The size is checked before a byte of the body is read or stored.
+        if (!isToken(id) || ts == null || !("GET".equals(method) || "POST".equals(method))
+                || length < NONCE_BYTES + TAG_BYTES || length > maxReq + NONCE_BYTES + TAG_BYTES) {
+            writeAnswer(out, 401, null, null, false);
+            return false;
+        }
+        long tsMs;
+        try {
+            tsMs = Long.parseLong(ts);
+        } catch (NumberFormatException e) {
+            writeAnswer(out, 401, null, null, false);
+            return false;
+        }
+        long nowMs = System.currentTimeMillis();
+        if (Math.abs(nowMs - tsMs) > CLOCK_WINDOW_MS) {
+            writeAnswer(out, 401, null, null, false);
+            return false;
+        }
+        byte[] sealed = readExact(in, (int) length);
+        byte[] body;
+        try {
+            body = open(requestAad(instance, id, ts, method, path), sealed);
+        } catch (GeneralSecurityException e) {
+            writeAnswer(out, 401, null, null, false);
+            return false;
+        }
+        // Only a request that proved the key gets to use up an id.
+        if (!markSeen(id, tsMs, nowMs)) {
+            writeAnswer(out, 401, null, null, false);
+            return false;
+        }
+
+        Answer answer;
+        try {
+            answer = handler.handle(method, path, body);
+        } catch (Exception e) {
+            answer = new Answer(500, null);
+        }
+        if (answer == null) answer = new Answer(500, null);
+        byte[] sealedAnswer = sealOrNull(answerAad(instance, id, answer.status), answer.body);
+        boolean keepAlive = wantsKeepAlive(headers) && sealedAnswer != null;
+        writeAnswer(out, 200, String.valueOf(answer.status), sealedAnswer, keepAlive);
+        return keepAlive;
+}
+
+    private static boolean wantsKeepAlive(Map<String, String> headers) {
+        String connection = headers.get("connection");
+        return connection == null || !connection.toLowerCase(java.util.Locale.ROOT).contains("close");
     }
 
     private byte[] sealOrNull(String aad, byte[] plaintext) {
@@ -388,8 +413,8 @@ final class LocalLink {
         return buf;
     }
 
-    private static void writeAnswer(OutputStream out, int httpStatus, String linkStatus, byte[] body)
-            throws IOException {
+    private static void writeAnswer(OutputStream out, int httpStatus, String linkStatus, byte[] body,
+            boolean keepAlive) throws IOException {
         if (body == null) {
             body = new byte[0];
             if (httpStatus == 200) httpStatus = 500;
@@ -399,9 +424,14 @@ final class LocalLink {
         hdr.append("Content-Type: application/octet-stream\r\n");
         if (linkStatus != null) hdr.append("X-Link-Status: ").append(linkStatus).append("\r\n");
         hdr.append("Content-Length: ").append(body.length).append("\r\n");
-        hdr.append("Connection: close\r\n\r\n");
-        out.write(hdr.toString().getBytes(StandardCharsets.US_ASCII));
-        out.write(body);
+        hdr.append(keepAlive ? "Connection: keep-alive\r\n\r\n" : "Connection: close\r\n\r\n");
+        // One write: header and body in separate segments invite a
+        // Nagle/delayed-ACK stall on a small answer.
+        byte[] head = hdr.toString().getBytes(StandardCharsets.US_ASCII);
+        byte[] all = new byte[head.length + body.length];
+        System.arraycopy(head, 0, all, 0, head.length);
+        System.arraycopy(body, 0, all, head.length, body.length);
+        out.write(all);
         out.flush();
     }
 
@@ -524,9 +554,12 @@ final class LocalLink {
                 }
             }
             raw.body = buf.toByteArray();
+            // No disconnect(): the answer was read to its end, so the
+            // connection returns to the pool for the next call.
             return raw;
-        } finally {
+        } catch (IOException e) {
             c.disconnect();
+            throw e;
         }
     }
 }

@@ -312,6 +312,10 @@ type activityLog struct {
 	lines   int
 	rewrite bool
 	failing bool
+	// file is the append handle kept open between entries: opening and
+	// closing the log on every tool call was a fixed tax on each one.
+	// A rewrite or clear closes it first.
+	file *os.File
 }
 
 func newActivityLog(path string, now func() time.Time) *activityLog {
@@ -483,19 +487,22 @@ func (l *activityLog) storeLocked(e activityEntry) error {
 	}
 	// Until the whole line is in, the file may end in half of one.
 	l.rewrite = true
-	f, err := os.OpenFile(l.path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0600)
-	if err != nil {
-		return err
+	if l.file == nil {
+		f, err := os.OpenFile(l.path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0600)
+		if err != nil {
+			return err
+		}
+		l.file = f
 	}
-	_, err = f.Write(append(line, '\n'))
+	_, err = l.file.Write(append(line, '\n'))
 	if err == nil && e.Kind != activityCall {
 		// An access change is rare and worth a sync; a tool call is not.
-		err = f.Sync()
-	}
-	if cerr := f.Close(); err == nil {
-		err = cerr
+		err = l.file.Sync()
 	}
 	if err != nil {
+		// The handle may be the problem (the file was replaced under it):
+		// drop it so the next entry opens the current file.
+		l.closeFileLocked()
 		return err
 	}
 	l.rewrite = false
@@ -503,7 +510,17 @@ func (l *activityLog) storeLocked(e activityEntry) error {
 	return nil
 }
 
+// closeFileLocked drops the append handle before the file is replaced
+// (rewrite, clear), so later appends land in the new file, not the old one.
+func (l *activityLog) closeFileLocked() {
+	if l.file != nil {
+		_ = l.file.Close()
+		l.file = nil
+	}
+}
+
 func (l *activityLog) rewriteLocked() error {
+	l.closeFileLocked()
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
 	entries := l.allLocked()
@@ -577,6 +594,7 @@ func (l *activityLog) clear() error {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.closeFileLocked()
 	if err := writeFileAtomic(l.path, nil); err != nil {
 		return err
 	}

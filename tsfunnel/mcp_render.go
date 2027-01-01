@@ -210,6 +210,9 @@ func renderScreen(sc map[string]any) string {
 	if om, ok := sc["omitted"]; ok {
 		fmt.Fprintf(&b, " omitted=%s", field(om))
 	}
+	if ms, ok := sc["phone_ms"]; ok {
+		fmt.Fprintf(&b, " phone_ms=%s", field(ms))
+	}
 	hidden, hasHidden := sc["hidden_protected"]
 	if hasHidden {
 		fmt.Fprintf(&b, " hidden_protected=%s", field(hidden))
@@ -284,6 +287,12 @@ func renderResultMap(m map[string]any) (string, bool) {
 		if f, _ := sc["format"].(string); f == "json" {
 			delete(sc, "format")
 		} else {
+			// phone_ms rides on the screen header line, so a bare tree
+			// read stays one line per node with no JSON line before it.
+			if ms, has := m["phone_ms"]; has && len(m) == 2 {
+				sc["phone_ms"] = ms
+				delete(m, "phone_ms")
+			}
 			screenText = renderScreen(sc)
 			delete(m, "screen")
 		}

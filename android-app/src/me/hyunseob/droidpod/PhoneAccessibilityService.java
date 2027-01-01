@@ -71,14 +71,14 @@ public class PhoneAccessibilityService extends AccessibilityService {
     private static final int SETTLE_QUIET_MS = 220;
     private static final int SETTLE_CHURN_MS = 450;
     private static final int SETTLE_MAX_MS = 1800;
-    private static final int FAST_SETTLE_QUIET_MS = 80;
-    private static final int FAST_SETTLE_CHURN_MS = 160;
-    private static final int FAST_SETTLE_MAX_MS = 700;
+    private static final int FAST_SETTLE_QUIET_MS = 40;
+    private static final int FAST_SETTLE_CHURN_MS = 100;
+    private static final int FAST_SETTLE_MAX_MS = 500;
     private static final int SCROLL_SETTLE_QUIET_MS = 150;
     private static final int SCROLL_SETTLE_CHURN_MS = 320;
     private static final int SCROLL_SETTLE_MAX_MS = 700;
-    private static final int FAST_SCROLL_SETTLE_QUIET_MS = 80;
-    private static final int FAST_SCROLL_SETTLE_CHURN_MS = 160;
+    private static final int FAST_SCROLL_SETTLE_QUIET_MS = 40;
+    private static final int FAST_SCROLL_SETTLE_CHURN_MS = 100;
     private static final int FAST_SCROLL_SETTLE_MAX_MS = 400;
     private static final int MIN_LOOP_SETTLE_QUIET_MS = 60;
     private static final int MIN_LOOP_SETTLE_CHURN_MS = 120;
@@ -2370,14 +2370,14 @@ public class PhoneAccessibilityService extends AccessibilityService {
         long t = now();
         long settleDeadline = deadline == Long.MAX_VALUE ? Long.MAX_VALUE : Math.max(t, deadline - TREE_RESERVE_MS);
         if (t >= settleDeadline) return;
-        int windowMs = mode == SettleMode.FAST ? 80 : 150;
+        int windowMs = mode == SettleMode.FAST ? 40 : 150;
         boolean structuralBusy = lastStructuralEventAt > 0 && t - lastStructuralEventAt < windowMs;
         boolean contentBusy = mode == SettleMode.NORMAL && lastUiEventAt > 0 && t - lastUiEventAt < 150;
         String winSig = windowsSignature(settleDeadline);
         if (!structuralBusy && !contentBusy && winSig != null) return;
         if (mode == SettleMode.FAST) {
-            int quiet = structuralBusy ? 80 : 0;
-            int churn = structuralBusy ? 150 : 0;
+            int quiet = structuralBusy ? 40 : 0;
+            int churn = structuralBusy ? 100 : 0;
             settleLayout(t, quiet, churn, 350, true, settleDeadline);
         } else if (structuralBusy || winSig == null) {
             int quiet = structuralBusy ? 150 : 0;
@@ -2463,7 +2463,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (mode == SettleMode.NONE) {
             refreshCache();
         } else if (mode == SettleMode.FAST) {
-            settleLayout(now(), 80, 150, 350, true, settleDeadline);
+            settleLayout(now(), 40, 100, 350, true, settleDeadline);
         } else {
             settleLayout(now(), 120, 250, 700, true, settleDeadline);
         }
@@ -3199,7 +3199,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     /** How long a dispatched tap, double tap, and long press keep the finger down. */
-    private static final long TAP_MS = 80;
+    private static final long TAP_MS = 45;
     private static final long OWNER_TAP_MS = 32;
     private static final long LONG_PRESS_MS = 700;
     private static final long DOUBLE_TAP_STROKE_MS = 60;
@@ -4313,6 +4313,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             boolean gone = false;
             long end = now() + 500;
             while (true) {
+                long mark = uiEvents.mark();
                 if (!target.refresh()) {
                     gone = true;
                     break;
@@ -4331,7 +4332,9 @@ public class PhoneAccessibilityService extends AccessibilityService {
                     matches = normalize(value).equals(expected);
                 }
                 if (matches || now() >= end) break;
-                sleep(50);
+                // Wake the moment the field reports its change instead of
+                // sleeping a fixed tick past it.
+                uiEvents.awaitChange(mark, Math.min(50, Math.max(1, end - now())));
             }
             if (gone) {
                 matches = false;

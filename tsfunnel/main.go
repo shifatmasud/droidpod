@@ -272,15 +272,34 @@ func setupAndroidNetworkEnv() {
 	}
 }
 
+// localRPCTransport is the pool for the sealed loopback link to the app,
+// shared by the normal and long-budget clients of one App. One warm
+// connection is reused across calls instead of a fresh TCP connection
+// (and a fresh thread on the phone) per tool call.
+func localRPCTransport() *http.Transport {
+	return &http.Transport{
+		DialContext: (&net.Dialer{
+			Timeout:   5 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
+		MaxIdleConns:        8,
+		MaxIdleConnsPerHost: 4,
+		// Under the phone's 15s socket timeout, so a pooled connection is
+		// never reused after the phone has already closed its end.
+		IdleConnTimeout: 10 * time.Second,
+	}
+}
+
 func newApp(stateDir, localRPCURL, localSecret string) *App {
+	transport := localRPCTransport()
 	a := &App{
 		statePath:      filepath.Join(stateDir, "mcp-state.json"),
 		devices:        make(map[string]*deviceGrant),
 		authCodes:      make(map[string]AuthCodeRecord),
 		localRPCURL:    localRPCURL,
 		link:           newLocalLink(localSecret),
-		httpClient:     &http.Client{Timeout: phoneRPCTimeout},
-		longHTTPClient: &http.Client{Timeout: longPhoneRPCTimeout},
+		httpClient:     &http.Client{Timeout: phoneRPCTimeout, Transport: transport},
+		longHTTPClient: &http.Client{Timeout: longPhoneRPCTimeout, Transport: transport},
 		now:            time.Now,
 		bodyTimeout:    publicBodyTimeout,
 		approvals:      make(map[string]*approvalRequest),

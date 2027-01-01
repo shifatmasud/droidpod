@@ -242,8 +242,16 @@ public class BridgeService extends Service {
      * Battery Saver's network restriction off DroidPod (verified on device), so
      * neither one raises an alert. A missing battery exemption has its own.
      */
+    private static volatile long powerStateAt;
+
     public static void refreshPowerAndDataState(Context ctx) {
         if (ctx == null) return;
+        // phone_status calls this every time; the flags change rarely and
+        // each read is a binder round trip, so a burst of status calls
+        // reuses a reading up to two seconds old.
+        long now = SystemClock.uptimeMillis();
+        if (now - powerStateAt < 2000) return;
+        powerStateAt = now;
         try {
             PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
             boolean saving = pm != null && pm.isPowerSaveMode();
@@ -305,6 +313,7 @@ public class BridgeService extends Service {
                         PhoneAccessibilityService.clearScreenshotsNow();
                         return;
                     }
+                    powerStateAt = 0; // the change itself: never throttled
                     refreshPowerAndDataState(context);
                     refreshAlertNotification(context);
                 }

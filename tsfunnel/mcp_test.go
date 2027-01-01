@@ -446,9 +446,11 @@ func TestCompactScreenIsLinePerNode(t *testing.T) {
 	})
 
 	tree, _ := callTool(t, app, context.Background(), "phone_get_tree", nil)
+	// phone_ms is measured, so its value varies; the shape must not.
+	tree = regexp.MustCompile(` phone_ms=\d+`).ReplaceAllString(tree, " phone_ms=N")
 	lines := strings.Split(tree, "\n")
 	want := []string{
-		"screen: package=com.android.settings screen_on=true is_locked=false ime_visible=false truncated=false nodes=2",
+		"screen: package=com.android.settings screen_on=true is_locked=false ime_visible=false truncated=false nodes=2 phone_ms=N",
 		`windows: app com.android.settings "Settings" [0,0,1080,2400] active | system com.android.systemui [0,0,1080,90]`,
 		`[7001] LinearLayout "Wi-Fi | Home" click [0,300,1080,450]`,
 		"[7002] RecyclerView #list scroll [0,200,1080,2400]",
@@ -465,10 +467,12 @@ func TestCompactScreenIsLinePerNode(t *testing.T) {
 	// An input tool leads with its verdict, then the same screen block.
 	click, _ := callTool(t, app, context.Background(), "phone_click", map[string]any{"text": "Wi-Fi"})
 	clickLines := strings.Split(click, "\n")
-	if clickLines[0] != `{"outcome":"sent","app_changed":false,"window_changed":true}` {
+	if !regexp.MustCompile(`^\{"outcome":"sent","app_changed":false,"phone_ms":\d+,"window_changed":true\}$`).MatchString(clickLines[0]) {
 		t.Errorf("verdict line = %s", clickLines[0])
 	}
-	if strings.Join(clickLines[1:], "\n") != tree {
+	// The click carries phone_ms in its verdict line, the tree read on
+	// its screen header; the screen block itself is otherwise identical.
+	if strings.Join(clickLines[1:], "\n") != strings.Replace(tree, " phone_ms=N", "", 1) {
 		t.Errorf("screen block differs from phone_get_tree:\n%s", click)
 	}
 }

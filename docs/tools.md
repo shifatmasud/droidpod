@@ -153,6 +153,8 @@ Every tool that changes something on the phone returns one of three outcomes:
 
 Only one input runs at a time; a concurrent one gets `not_sent` / `busy` at once instead of queueing behind it.
 
+Every result that reached the phone carries `phone_ms`: the sealed loopback link plus everything the phone did for that call. Wall time minus `phone_ms` is the network path to the phone. For the fastest warm path use one persistent connection, `settle: "none"` or `"fast"`, and `return_tree: false` when the screen is not needed; a script (`phone_script`) runs many steps in one round trip.
+
 ## Opening apps and links
 
 `phone_open_app` and `phone_open_url` return the screen they led to, so neither `phone_wait` nor
