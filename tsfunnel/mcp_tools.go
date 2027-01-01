@@ -7,8 +7,9 @@ import "math"
 const connectionHelp = "If reconnection keeps failing, ask the user to open Settings → Network → Connection diagnostics in DroidPod before restarting. " +
 	"Suggest “Check Public Funnel” if available. They can review the report, tap “Copy diagnostics” and paste what they choose."
 
-// mcpInstructions is sent once at initialize; keep it within 150 words.
-const mcpInstructions = "DroidPod drives a real Android phone. " +
+// mcpInstructionsBase is sent once at initialize with the current
+// network mode appended, so agents see the mode without any skill.
+const mcpInstructionsBase = "DroidPod drives a real Android phone. " +
 	"Inputs return `outcome`: `sent` (once), `not_sent` (fix `error_code`/`hint`, retry) or `unknown` (check screen or `phone_status.last_actions`, never blindly resend). " +
 	"Trees list `[node_id] Class \"text\" #res_id flags [l,t,r,b]`; inputs already return the settled tree (`return_tree:false` skips it; `settle:\"fast\"|\"none\"` speeds up rapid steps). " +
 	"`node_id` is valid only for the latest tree (`stale_node` otherwise). " +
@@ -545,4 +546,12 @@ var mcpTools = []map[string]any{
 			"approval_id": nonblank(""),
 		}),
 	},
+}
+
+// mcpInstructions names the current network mode first, in plain words.
+func (a *App) mcpInstructions() string {
+	if a.funnelMode {
+		return "Current network mode: Public Funnel. Relay on port 443; direct tailnet/LAN on port 8443 (transport.direct_url in phone_status). " + mcpInstructionsBase
+	}
+	return "Current network mode: Tailnet Only. Direct on port 443 only; no 8443 listener and no Funnel/cloud route. Never add :8443. " + mcpInstructionsBase
 }

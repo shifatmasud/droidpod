@@ -136,6 +136,8 @@ type pingCache struct {
 // direct persistent connection, and (tailnet peers) the measured RTT.
 func (a *App) transportInfo(ctx context.Context) map[string]any {
 	info := map[string]any{
+		"mode":           a.networkMode(),
+		"port_rule":      a.portRule(),
 		"persistent":     true,
 		"keepalive_s":    int(keepalivePeriod / time.Second),
 		"idle_timeout_s": int(publicIdleTimeout / time.Second),
@@ -251,4 +253,22 @@ func (a *App) startDirectListeners(srv *tsnet.Server, lc *local.Client, stats *t
 			_ = newPublicServer(a).Serve(limitListenerPath(tls.NewListener(ln, cfg), maxPublicConns, pathLAN, stats))
 		}()
 	}
+}
+
+// networkMode names the current network mode in the words agents see in
+// Settings, so no client has to guess it from ports or URLs.
+func (a *App) networkMode() string {
+	if a.funnelMode {
+		return "public_funnel"
+	}
+	return "tailnet_only"
+}
+
+// portRule states which ports exist in the current mode, plainly enough
+// that an agent never invents a :8443 URL in Tailnet Only mode.
+func (a *App) portRule() string {
+	if a.funnelMode {
+		return "Public Funnel mode: relay on port 443, direct tailnet/LAN on port 8443. Use transport.direct_url exactly."
+	}
+	return "Tailnet Only mode: direct on port 443 only. No 8443 listener, no Funnel/cloud route. Use transport.direct_url exactly; never add :8443."
 }

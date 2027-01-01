@@ -217,7 +217,7 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 					"websiteUrl":  serverWebsiteURL,
 					"icons":       a.serverIcons(ctx),
 				},
-				"instructions": mcpInstructions,
+				"instructions": a.mcpInstructions(),
 			},
 		}
 	case "resources/list":

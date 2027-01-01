@@ -83,6 +83,12 @@ func TestTransportInfoAdvertisesDirectAndRelay(t *testing.T) {
 	if info["keepalive_s"] != 20 || info["persistent"] != true {
 		t.Fatalf("keepalive/persistent = %v %v", info["keepalive_s"], info["persistent"])
 	}
+	if info["mode"] != "public_funnel" {
+		t.Fatalf("mode = %v, want public_funnel", info["mode"])
+	}
+	if rule, _ := info["port_rule"].(string); !strings.Contains(rule, "8443") {
+		t.Fatalf("port_rule = %v", info["port_rule"])
+	}
 	if info["tls_name"] != "droidpod.example.ts.net" {
 		t.Fatalf("tls_name = %v (LAN clients verify the cert against this name)", info["tls_name"])
 	}
@@ -102,6 +108,18 @@ func TestTransportInfoTailnetModeHasNoLAN(t *testing.T) {
 	}
 	if _, ok := info["relay_url"]; ok {
 		t.Fatalf("tailnet mode advertised relay_url: %v", info["relay_url"])
+	}
+	if info["mode"] != "tailnet_only" {
+		t.Fatalf("mode = %v, want tailnet_only", info["mode"])
+	}
+	if info["direct_url"] != "https://droidpod.example.ts.net/mcp" {
+		t.Fatalf("direct_url = %v, want port 443 with no :8443", info["direct_url"])
+	}
+	if rule, _ := info["port_rule"].(string); !strings.Contains(rule, "never add :8443") {
+		t.Fatalf("port_rule = %v", info["port_rule"])
+	}
+	if got := app.mcpInstructions(); !strings.HasPrefix(got, "Current network mode: Tailnet Only.") {
+		t.Fatalf("instructions do not name the mode first: %.80q", got)
 	}
 }
 
