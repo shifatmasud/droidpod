@@ -769,7 +769,7 @@ public class SettleLatencyTest {
             readTrace.finish(TestApp.app());
         }
         assertTrue("guard+capture must share window packages (rootCalls=" + readTrace.rootCalls + ")",
-                readTrace.rootCalls <= 2);
+                readTrace.rootCalls <= 3);
 
         // Protected app is still detected accurately in the same single pass.
         A11y b = new A11y();

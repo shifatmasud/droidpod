@@ -1080,11 +1080,22 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     // ---------------------------------------------------------------- windows
 
-    private static boolean isOwnOverlay(AccessibilityWindowInfo w, long deadline) {
+    private boolean isOwnOverlay(AccessibilityWindowInfo w, long deadline) {
         if (w.getType() != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) return false;
         if (AgentOverlay.WINDOW_TITLE.equals(str(w.getTitle()))) return true;
         if (now() >= deadline) return true;
-        return BridgeService.PACKAGE.equals(windowPackage(w));
+        // Same one-RPC proof cache as WindowPackages: windowsSafe runs in
+        // every pass of a read, and each uncached overlay check is a Binder
+        // root fetch.
+        Diagnostics.RpcTrace rpc = Diagnostics.currentRpc();
+        String key = rpc != null && rpc == windowPkgRpc ? windowPkgKey(w) : null;
+        if (key != null) {
+            String hit = windowPkgCache.get(key);
+            if (hit != null) return BridgeService.PACKAGE.equals(hit);
+        }
+        String pkg = windowPackage(w);
+        if (key != null && pkg != null) windowPkgCache.put(key, pkg);
+        return BridgeService.PACKAGE.equals(pkg);
     }
 
     private List<AccessibilityWindowInfo> windowsSafe() {
@@ -1093,6 +1104,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     private List<AccessibilityWindowInfo> windowsSafe(long deadline) {
         if (now() >= deadline) return Collections.emptyList();
+        sharedWindowPackages(deadline); // arms the one-RPC window proof cache
         try {
             List<AccessibilityWindowInfo> ws = getWindows();
             if (ws == null || ws.isEmpty()) return Collections.emptyList();
