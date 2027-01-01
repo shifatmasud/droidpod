@@ -196,7 +196,7 @@ DroidPod can replace itself with a newer release, started by you in the app or b
 - **The endpoint is public in the default mode.** Funnel exposes the hostname to the internet, and the
   certificate puts `droidpod.<your-tailnet>.ts.net` in public Certificate Transparency logs. Authentication
   is what protects it, not obscurity. Without a token, `/health` reveals only
-  `{"ok":true,"service":"droidpod"}`. Tailnet Only mode removes the public listener.
+  `{"ok":true,"service":"droidpod"}`. Tailnet Only mode removes the public listener. In Public Funnel mode the same authenticated, TLS-terminated handler also listens on port 8443 on the tailnet and the local network, so a paired client can move its data plane off the Funnel relay; it grants nothing without the same OAuth token, and Tailnet Only mode never opens the LAN listener.
 - **TLS ends on the phone.** Tailscale's Funnel servers relay the encrypted stream and do not hold the
   certificate key. No DroidPod server exists; nothing is sent to the author.
   New versions are looked up on GitHub (see [updates](#updates)).

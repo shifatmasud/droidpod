@@ -886,6 +886,7 @@ func (s *scriptRun) install() error {
 			}
 			res["scripts"] = s.a.scriptsStatus()
 			res["podlink"] = s.a.podLinkCore().status()
+			res["transport"] = s.a.transportInfo(s.ctx)
 			res["resources"] = mcpResourceURIs()
 			return vm.ToValue(res)
 		}),

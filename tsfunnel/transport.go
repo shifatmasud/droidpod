@@ -61,6 +61,7 @@ type limitedTLSConn struct {
 	stats    *transportStats
 	accepted time.Time
 	used     atomic.Bool
+	info     *connInfo
 }
 
 func (c *limitedTLSConn) ConnectionState() tls.ConnectionState {

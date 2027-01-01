@@ -360,6 +360,7 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) (answer map[str
 			}
 			res = injectField(res, "scripts", a.scriptsStatus())
 			res = injectField(res, "podlink", a.podLinkCore().status())
+			res = injectField(res, "transport", a.transportInfo(ctx))
 			res = injectField(res, "resources", mcpResourceURIs())
 		}
 		if name == "phone_screenshot" {

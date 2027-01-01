@@ -119,6 +119,7 @@ func (a *App) handleObserve(ctx context.Context, id any, args map[string]any, ca
 			}
 			raw = injectField(raw, "scripts", a.scriptsStatus())
 			raw = injectField(raw, "podlink", a.podLinkCore().status())
+			raw = injectField(raw, "transport", a.transportInfo(ctx))
 			out["status"] = json.RawMessage(raw)
 		case "tree":
 			if format, _ := args["format"].(string); format == "json" {

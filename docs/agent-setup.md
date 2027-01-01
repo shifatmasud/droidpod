@@ -18,6 +18,10 @@ Never ask for the six-digit pairing code, credentials, or a screenshot of the pa
 4. If permitted, test reachability from the environment that will make the calls (for example, `curl` or Python in your shell or sandbox). On the confirmed HTTPS origin, GET `/.well-known/oauth-authorization-server` without credentials or redirects. Expect HTTP 200 and JSON with the same issuer origin. This checks discovery only. Private token storage means either a dedicated connector store or a restricted file (for example `chmod 600`) in your own private workspace that persists across calls and is never printed to chat, logs or command output. Only if discovery succeeds and the session supports both private token storage and authenticated HTTPS POST calls to `/mcp`, follow Device Flow below. A web search or link preview alone cannot do this.
 5. If neither route works, report where setup stopped. Respect access restrictions and user denials. Never claim a request failed if you could not send it.
 
+## Direct connection after pairing
+
+Public Funnel is the rendezvous: connect and authorize through it, then move the data plane off the relay. `phone_status.transport` names the path the current request arrived on (`relay`, `direct` or `lan`), the `direct_url` (tailnet, port 8443) and `lan_urls` a paired client can reconnect to with the same token, whether those listeners are up, and the tailnet peer `rtt_ms`/`peer_path` when measurable. Prefer direct, then LAN, and keep Funnel as the fallback; hold one persistent HTTP/2 connection (20s keepalive) instead of a new TLS handshake per request. LAN URLs present the certificate for `transport.tls_name`, so verify TLS against that name (for example `curl --resolve <tls_name>:8443:<lan-ip>`). Tailnet Only mode is already direct and exposes no LAN listener.
+
 ## When setup stops
 
 Give the last successful step, the failed step, a safe HTTP status or standard error code if available, and one next action. Omit credentials, full URLs, raw responses and private logs.

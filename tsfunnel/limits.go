@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"sync"
 	"time"
 )
@@ -52,6 +53,9 @@ func newPublicServer(h http.Handler) *http.Server {
 			if c, ok := r.Context().Value(tlsConnKey{}).(*limitedTLSConn); ok {
 				probe := r.URL.Path == "/health" && r.Header.Get(probeHeader) == "1"
 				c.stats.request(c.used.Swap(true), r.ProtoMajor, r.URL.Path == "/mcp", probe)
+				if c.info != nil {
+					c.info.requests.Add(1)
+				}
 			}
 			select {
 			case active <- struct{}{}:
@@ -76,9 +80,15 @@ type tlsConnKey struct{}
 // Keep the connection identity across requests (including concurrent HTTP/2
 // streams). Only a TLS listener can supply the marker used by owner cookies.
 func markTLSConn(ctx context.Context, c net.Conn) context.Context {
-	switch c.(type) {
-	case *tls.Conn, *limitedTLSConn:
+	switch conn := c.(type) {
+	case *tls.Conn:
 		return context.WithValue(ctx, tlsConnKey{}, c)
+	case *limitedTLSConn:
+		ctx = context.WithValue(ctx, tlsConnKey{}, c)
+		if conn.info != nil {
+			ctx = context.WithValue(ctx, connInfoKey{}, conn.info)
+		}
+		return ctx
 	}
 	return ctx
 }
@@ -139,7 +149,15 @@ func bodyErrorStatus(err error) int {
 // limitListener lets at most n accepted connections be open at once. Further
 // connections wait in the listen queue until one closes.
 func limitListener(ln net.Listener, n int) *limitedListener {
-	return &limitedListener{Listener: ln, slots: make(chan struct{}, n), done: make(chan struct{})}
+	return limitListenerPath(ln, n, "", nil)
+}
+
+// limitListenerPath is limitListener for one named data path
+// (relay|direct|lan, see direct.go). A non-nil stats is shared across
+// listeners so the control snapshot counts every path together.
+func limitListenerPath(ln net.Listener, n int, path string, stats *transportStats) *limitedListener {
+	return &limitedListener{Listener: ln, slots: make(chan struct{}, n), done: make(chan struct{}),
+		path: path, shared: stats}
 }
 
 type limitedListener struct {
@@ -148,6 +166,15 @@ type limitedListener struct {
 	done      chan struct{}
 	closeOnce sync.Once
 	stats     transportStats
+	shared    *transportStats
+	path      string
+}
+
+func (l *limitedListener) effectiveStats() *transportStats {
+	if l.shared != nil {
+		return l.shared
+	}
+	return &l.stats
 }
 
 func (l *limitedListener) Accept() (net.Conn, error) {
@@ -163,10 +190,19 @@ func (l *limitedListener) Accept() (net.Conn, error) {
 	}
 	lc := &limitedConn{Conn: c, release: func() { <-l.slots }}
 	if tc, ok := c.(*tls.Conn); ok {
+		tuneConn(tc.NetConn())
 		at := time.Now()
-		l.stats.accept(at)
-		return &limitedTLSConn{limitedConn: lc, conn: tc, stats: &l.stats, accepted: at}, nil
+		stats := l.effectiveStats()
+		stats.accept(at)
+		info := &connInfo{path: l.path, accepted: at}
+		if addr, ok := c.RemoteAddr().(*net.TCPAddr); ok {
+			if ip, ok := netip.AddrFromSlice(addr.IP); ok {
+				info.remoteIP = ip.Unmap()
+			}
+		}
+		return &limitedTLSConn{limitedConn: lc, conn: tc, stats: stats, accepted: at, info: info}, nil
 	}
+	tuneConn(c)
 	return lc, nil
 }
 

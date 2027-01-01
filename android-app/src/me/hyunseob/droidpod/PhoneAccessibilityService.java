@@ -71,8 +71,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
     private static final int SETTLE_QUIET_MS = 220;
     private static final int SETTLE_CHURN_MS = 450;
     private static final int SETTLE_MAX_MS = 1800;
-    private static final int FAST_SETTLE_QUIET_MS = 100;
-    private static final int FAST_SETTLE_CHURN_MS = 200;
+    private static final int FAST_SETTLE_QUIET_MS = 80;
+    private static final int FAST_SETTLE_CHURN_MS = 160;
     private static final int FAST_SETTLE_MAX_MS = 700;
     private static final int SCROLL_SETTLE_QUIET_MS = 150;
     private static final int SCROLL_SETTLE_CHURN_MS = 320;
@@ -886,6 +886,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
         try {
             while (true) {
+                long mark = uiEvents.mark();
                 long t = now();
                 long quietFor = t - Math.max(lastUiEventAt, actionAt);
                 long structuralQuietFor = t - Math.max(lastStructuralEventAt, actionAt);
@@ -928,24 +929,15 @@ public class PhoneAccessibilityService extends AccessibilityService {
                     return;
                 }
 
-                long sleepMs;
-                if (allQuiet || churnSettled) {
-                    long sinceSample = prevSampleAt == Long.MIN_VALUE ? 0 : Math.max(0, after - prevSampleAt);
-                    sleepMs = Math.max(15, pollMs - sinceSample);
-                    sleptForLayout = true;
-                } else {
-                    long untilQuiet = quietMs - quietFor;
-                    long untilChurn = Math.max(quietMs - structuralQuietFor, churnSettleMs - (after - actionAt));
-                    long nextEventGoal = Math.min(untilQuiet, untilChurn);
-                    long untilSampleStart = checkLayout && prevSampleAt == Long.MIN_VALUE
-                            ? Math.max(0, quietMs - pollMs) - (after - actionAt)
-                            : Long.MAX_VALUE;
-                    long nextGoal = untilSampleStart > 0 ? Math.min(nextEventGoal, untilSampleStart) : nextEventGoal;
-                    sleepMs = Math.min(45, Math.max(15, nextGoal));
-                }
-                sleepMs = Math.min(sleepMs, Math.max(1, end - after));
+                // Condition wait, not a poll tick: sleep to the next
+                // deadline that could change the verdict, waking the
+                // moment a UI event lands (SettleWait + UiEventSignal).
+                long waitMs = SettleWait.nextWaitMs(after, actionAt, lastUiEventAt,
+                        lastStructuralEventAt, quietMs, churnSettleMs, end, prevSampleAt,
+                        pollMs, layoutStable, checkLayout);
                 refreshed = false;
-                sleep(sleepMs);
+                boolean woke = uiEvents.awaitChange(mark, Math.max(1, waitMs));
+                sleptForLayout = !woke && (allQuiet || churnSettled);
             }
         } finally {
             Diagnostics.RpcTrace trace = Diagnostics.currentRpc();
@@ -1995,9 +1987,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     /**
-     * For a link that another app opens while pkg is in front: polls until pkg
-     * has made way, so that it being in front afterwards means it came back.
-     * That other app can be gone again between two polls; pkg then counts as
+     * For a link that another app opens while pkg is in front: waits on
+     * window events until pkg has made way, so that it being in front
+     * afterwards means it came back. That other app can be gone again
+     * between two checks; pkg then counts as
      * back once it has stayed for a moment after it was gone, or in another
      * window. False when pkg never moved.
      */
@@ -2005,6 +1998,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         boolean gone = false;
         long backAt = 0;
         while (true) {
+            long mark = uiEvents.mark();
             List<AccessibilityWindowInfo> ws = windowsSafe();
             Snapshot s = snapshot(ws, getActiveRoot());
             String app = listedApp(ws);
@@ -2018,7 +2012,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 if (now() - backAt >= GIVE_WAY_MS) return true;
             }
             if (now() >= end) return false;
-            sleep(Math.min(60, Math.max(1, end - now())));
+            // Wake on the window event; the cap only re-checks the
+            // give-way stay timer and silent changes.
+            long cap = backAt == 0 ? 250 : Math.max(1, GIVE_WAY_MS - (now() - backAt));
+            uiEvents.awaitChange(mark, Math.min(cap, Math.max(1, end - now())));
         }
     }
 
@@ -3868,11 +3865,12 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (Build.VERSION.SDK_INT < 33 || target.getPackageName() == null) return null;
         long end = now() + waitMs;
         while (true) {
+            long mark = uiEvents.mark();
             ImeEditor e = currentEditor;
             if (e != null && e != previous && e.pkg != null && !e.pkg.isEmpty()
                     && e.pkg.contentEquals(target.getPackageName())) return e;
             if (now() >= end) return null;
-            sleep(50);
+            uiEvents.awaitChange(mark, Math.min(50, Math.max(1, end - now())));
         }
     }
 
@@ -4087,12 +4085,14 @@ public class PhoneAccessibilityService extends AccessibilityService {
         return complete && count[0] == 1 ? found[0] : null;
     }
 
-    private static boolean waitFocused(AccessibilityNodeInfo n, long maxMs) {
+    private boolean waitFocused(AccessibilityNodeInfo n, long maxMs) {
         long end = now() + maxMs;
         while (true) {
+            long mark = uiEvents.mark();
             if (n.refresh() && n.isFocused()) return true;
             if (now() >= end) return false;
-            sleep(40);
+            // TYPE_VIEW_FOCUSED wakes this; the cap covers silent focus.
+            uiEvents.awaitChange(mark, Math.min(40, Math.max(1, end - now())));
         }
     }
 

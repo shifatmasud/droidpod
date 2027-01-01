@@ -20,6 +20,7 @@ public final class Tests {
         ShadeThemeTest.run();
         SentryScrubTest.run();
         UiEventSignalTest.run();
+        SettleWaitTest.run();
         System.out.println(Check.checks + " checks, " + Check.failures + " failed");
         if (Check.failures > 0) System.exit(1);
     }

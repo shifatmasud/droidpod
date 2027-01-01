@@ -150,17 +150,24 @@ type App struct {
 	authGen atomic.Uint64
 	// runs are the in-flight MCP requests and scripts, by client, so Revoke
 	// All and Revoke stop them where they stand.
-	runsMu         sync.Mutex
-	runs           map[uint64]activeRun
-	runSeq         uint64
-	net            *networkManager
-	watchdog       atomic.Pointer[tsWatchdog]
-	transport      atomic.Pointer[transportStats]
+	runsMu    sync.Mutex
+	runs      map[uint64]activeRun
+	runSeq    uint64
+	net       *networkManager
+	watchdog  atomic.Pointer[tsWatchdog]
+	transport atomic.Pointer[transportStats]
 	// sentry is opt-in crash/MCP-error reporting (sentry.go); off unless
 	// the owner saved a DSN and turned it on.
-	sentry *sentryReporter
+	sentry         *sentryReporter
 	funnelMode     bool
 	checkingFunnel atomic.Bool
+	// Direct persistent listeners (direct.go). lanAddrs/peerPing are
+	// seams for tests; directUp/lanUp report honestly in status.
+	lanAddrs  func() []netip.Addr
+	peerPing  func(context.Context, netip.Addr) (peerPingResult, error)
+	pingCache pingCache
+	directUp  atomic.Bool
+	lanUp     atomic.Bool
 }
 
 func randomB64(n int) string {
@@ -628,17 +635,29 @@ func main() {
 	defer ln.Close()
 
 	serveErr := make(chan error, 2)
-	public := limitListener(ln, maxPublicConns)
+	// Funnel is the relay/rendezvous path; tailnet-only is already direct.
+	primaryPath := pathDirect
+	if mode == modeFunnel {
+		primaryPath = pathRelay
+	}
+	sharedStats := &transportStats{}
+	public := limitListenerPath(ln, maxPublicConns, primaryPath, sharedStats)
 	// Publish only once the listener and publicBase are both set.
-	app.transport.Store(&public.stats)
+	app.transport.Store(sharedStats)
 	go func() { serveErr <- newPublicServer(app).Serve(public) }()
+	if mode == modeFunnel {
+		// Kill Funnel from the data plane: direct tailnet + LAN
+		// listeners for paired clients, Funnel stays for connect/auth
+		// and as the relay fallback. Best-effort, never fatal.
+		app.startDirectListeners(srv, lc, sharedStats)
+	}
 
 	// Monitor runtime Tailscale health: detect key expiry / NeedsLogin,
 	// trigger a rebind if stuck offline, and recycle the process if recovery
 	// still fails so BridgeService brings up a clean session.
 	watchdogCtx, watchdogCancel := context.WithCancel(context.Background())
 	defer watchdogCancel()
-	go public.stats.report(watchdogCtx)
+	go sharedStats.report(watchdogCtx)
 	wd := newTSWatchdog(
 		app.now,
 		app.net.isOnline,
