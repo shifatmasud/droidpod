@@ -1249,6 +1249,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 String hit = shared.get(windowPkgKey(w));
                 if (hit != null) {
                     packages.put(w, hit);
+                    Diagnostics.RpcTrace trace = Diagnostics.currentRpc();
+                    if (trace != null) trace.windowPkgHits++;
                     return hit;
                 }
             }

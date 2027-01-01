@@ -51,6 +51,7 @@ final class Diagnostics {
         long statusMs;
         long guardMs;
         int treeCacheHits;
+        int windowPkgHits;
         int rootCalls;
         int rootNulls;
         int slowRootNulls;
