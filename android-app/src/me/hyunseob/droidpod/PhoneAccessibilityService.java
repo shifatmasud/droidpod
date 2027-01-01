@@ -2197,17 +2197,45 @@ public class PhoneAccessibilityService extends AccessibilityService {
     private static final class Capture {
         JSONObject screen;
         Snapshot snap;
+        /** The generation this capture's node ids belong to; null when it has none. */
+        Generation gen;
     }
 
     // Borrowed SOTA pattern (scrcpy/CDP state plane): snapshot once, reuse
-    // while nothing changed. A capture is reused only when no UI event and
-    // no input landed since it was taken and it is under 500ms old, so node
-    // ids keep their generation and a changed screen always recaptures.
+    // while nothing changed. Events alone cannot prove that: the guard list,
+    // the windows and their focus change without one, so reuse is proven at
+    // read time against a cheap signature of everything the tree depends on
+    // besides the nodes themselves (guard state, protected texts, windows,
+    // root, screen state), plus no UI event and no input since the capture,
+    // under 500ms old, and its generation still the latest one. A capture
+    // that hid protected content is never cached.
     private volatile Capture cachedCapture;
     private volatile long cachedMark = -1;
     private volatile long cachedInput = -1;
     private volatile long cachedAt;
     private volatile String cachedKey = "";
+    private volatile String cachedSig = "";
+
+    /** Everything a tree depends on besides the nodes, cheap to re-read. Internal only, never returned. */
+    private String captureSignature(List<AccessibilityWindowInfo> ws, AccessibilityNodeInfo root) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(Prefs.sensitiveGuardEnabled(this)).append('|')
+                .append(Prefs.sensitiveApps(this).saved).append('|')
+                .append(System.identityHashCode(NotificationBridgeService.protectedTexts())).append('|')
+                .append(isScreenOn()).append('|').append(isLocked()).append('|')
+                .append(lastPackage).append('|')
+                .append(root == null ? -1 : root.getWindowId()).append('|')
+                .append(root == null ? "" : str(root.getPackageName()));
+        Rect b = new Rect();
+        for (AccessibilityWindowInfo w : ws) {
+            w.getBoundsInScreen(b);
+            sb.append('\n').append(w.getId()).append('|').append(w.getType()).append('|')
+                    .append(str(w.getTitle())).append('|').append(b.left).append(',').append(b.top)
+                    .append(',').append(b.right).append(',').append(b.bottom).append('|')
+                    .append(w.getLayer()).append('|').append(w.isFocused()).append('|').append(w.isActive());
+        }
+        return sb.toString();
+    }
 
     public JSONObject captureScreen(JSONObject p) throws Exception {
         return capture(p, Long.MAX_VALUE).screen;
@@ -2218,6 +2246,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
     }
 
     private Capture capture(JSONObject p, long deadline) throws Exception {
+        return capture(p, deadline, false);
+    }
+
+    private Capture capture(JSONObject p, long deadline, boolean forceFresh) throws Exception {
         long start = now();
         try {
             if (LegacyScreenCapture.consentPending()) {
@@ -2228,12 +2260,6 @@ public class PhoneAccessibilityService extends AccessibilityService {
             boolean onlyInteractive = p.optBoolean("only_interactive", true);
             int limit = Math.max(10, Math.min(p.optInt("max_nodes", 120), 300));
             String cacheKey = compact + "|" + onlyInteractive + "|" + limit;
-            Capture cached = cachedCapture;
-            if (cached != null && cacheKey.equals(cachedKey)
-                    && cachedMark == uiEvents.mark() && cachedInput == inputSeq.get()
-                    && now() - cachedAt < 500) {
-                return cached;
-            }
             long markBefore = uiEvents.mark();
             long inputBefore = inputSeq.get();
 
@@ -2241,6 +2267,15 @@ public class PhoneAccessibilityService extends AccessibilityService {
             WindowPackages pkgs = new WindowPackages(deadline);
             AccessibilityNodeInfo root = getActiveRoot(deadline);
             pkgs.seed(ws, root);
+            String sig = captureSignature(ws, root);
+            Capture cached = cachedCapture;
+            if (!forceFresh && cached != null && cached.gen != null && cached.gen == current
+                    && cacheKey.equals(cachedKey) && sig.equals(cachedSig)
+                    && cachedMark == markBefore && cachedInput == inputBefore
+                    && now() - cachedAt < 500
+                    && sensitiveOnScreen(ws, pkgs) == null) {
+                return cached;
+            }
             // Every tree a client ever receives is built here, so run the guard check
             // before serializing windows: any protected package resolved after a
             // transient null is cached so windowsJson() omits its title too.
@@ -2336,6 +2371,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 }
             }
             current = g;
+            cap.gen = g;
 
             screen.put("truncated", truncated[0]);
             screen.put("node_count", count);
@@ -2344,12 +2380,18 @@ public class PhoneAccessibilityService extends AccessibilityService {
             if (hidden[0] > 0) screen.put("hidden_protected", hidden[0]);
             if (compact) screen.put("tree", lines.toString());
             else screen.put("nodes", nodes);
-            if (markBefore == uiEvents.mark() && inputBefore == inputSeq.get()) {
+            // Protected content is never cached: a tree that hid any, or was
+            // taken while the guard saw a protected app, is rebuilt each read.
+            if (blocked == null && hidden[0] == 0
+                    && markBefore == uiEvents.mark() && inputBefore == inputSeq.get()) {
                 cachedCapture = cap;
                 cachedKey = cacheKey;
+                cachedSig = sig;
                 cachedMark = markBefore;
                 cachedInput = inputBefore;
                 cachedAt = now();
+            } else {
+                cachedCapture = null;
             }
             return cap;
         } finally {
@@ -3044,15 +3086,17 @@ public class PhoneAccessibilityService extends AccessibilityService {
         List<AccessibilityWindowInfo> ws = windowsSafe(deadline);
         Generation g = reusableGeneration(ws, root, deadline);
         // A tree with too few ids left for this answer is not added to: the
-        // matches start a fresh one instead of coming back without ids.
-        if (g != null && g.free() < max) g = null;
+        // matches start a fresh one instead of coming back without ids. The
+        // cached capture belongs to that same tree, so it must not answer.
+        boolean forceFresh = g != null && g.free() < max;
+        if (forceFresh) g = null;
         if (g != null) {
             // The screen is the one the latest tree showed: the matches join
             // that tree, and the ids it (or an earlier find) gave stay valid.
             out.put("package", g.snap.fgPkg);
         } else {
             JSONObject treeParams = new JSONObject().put("format", "json").put("max_nodes", 300);
-            Capture cap = capture(treeParams, deadline);
+            Capture cap = capture(treeParams, deadline, forceFresh);
             String err = cap.screen.optString("error", "");
             if ("blocked_app".equals(err)) {
                 throw BridgeException.blockedApp(cap.screen.optString("blocked_package", ""));

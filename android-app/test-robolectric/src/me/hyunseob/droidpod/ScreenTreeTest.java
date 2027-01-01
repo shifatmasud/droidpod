@@ -385,6 +385,29 @@ public class ScreenTreeTest {
         Golden.check("tree-windows", log.text());
     }
 
+    /** A repeat read of an unchanged screen may reuse the capture, but a new
+     * window or a guard-list change must recapture at once, event or not. */
+    @Test
+    public void cachedTreeNeverOutlivesItsScreenOrGuardList() throws Exception {
+        A11y a = new A11y();
+        a.app("Chat", view(CHAT, "FrameLayout", 0, 0, 320, 470).add(
+                view(CHAT, "Button", 0, 0, 100, 40).click().text("Send")));
+        String first = a.capture("{}");
+        org.junit.Assert.assertTrue(first.contains("Send"));
+        org.junit.Assert.assertEquals("unchanged screen, same tree and ids", first, a.capture("{}"));
+
+        a.clear().app("Chat", view(CHAT, "FrameLayout", 0, 0, 320, 470).add(
+                view(CHAT, "Button", 0, 0, 100, 40).click().text("Payroll")));
+        String second = a.capture("{}");
+        org.junit.Assert.assertTrue("new window recaptures", second.contains("Payroll"));
+        org.junit.Assert.assertFalse(second.contains("Send"));
+
+        Prefs.saveSensitiveApps(TestApp.app(), Prefs.sensitiveApps(TestApp.app()).protect(CHAT));
+        String guarded = a.capture("{}");
+        org.junit.Assert.assertFalse("guard change recaptures, protected text never served from cache",
+                guarded.contains("Payroll"));
+    }
+
     @Test
     public void nodeIds() throws Exception {
         Transcript log = new Transcript();
