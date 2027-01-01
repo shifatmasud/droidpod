@@ -205,6 +205,12 @@ public class MainActivity extends Activity {
     /** Tailscale settings by intent (adb provisioning): confirm first. */
     private void handleIncomingIntent(Intent intent) {
         if (intent == null) return;
+        if (intent.getBooleanExtra(LegacyScreenCapture.EXTRA_AUTO_ASK, false)) {
+            intent.removeExtra(LegacyScreenCapture.EXTRA_AUTO_ASK);
+            if (Prefs.screenshotAutoAsk(this) && !Prefs.isPaused(this)) {
+                handler.post(this::requestLegacyScreenshotConsent);
+            }
+        }
         String rawHost = intent.getStringExtra(Prefs.KEY_HOSTNAME);
         String rawKey = intent.getStringExtra(Prefs.KEY_AUTHKEY);
         if (rawHost == null && rawKey == null) return;

@@ -74,6 +74,8 @@ final class LegacyScreenCapture {
      *  session generation but must not orphan a dialog still on screen. */
     private static long consentGeneration;
     private static volatile Backend backend;
+    private static volatile long lastAutoAskAt;
+    static final String EXTRA_AUTO_ASK = "auto_screenshot_consent";
 
     private LegacyScreenCapture() {}
 
@@ -144,9 +146,11 @@ final class LegacyScreenCapture {
             BridgeState.update(bs -> bs.legacyConsentPending = false);
         }
         if (resultCode != Activity.RESULT_OK || data == null || Prefs.isPaused(app)) {
+            Prefs.setScreenshotAutoAsk(app, false);
             release(app);
             return false;
         }
+        Prefs.setScreenshotAutoAsk(app, true);
         final long gen;
         synchronized (LOCK) {
             gen = ++generation;
@@ -244,6 +248,7 @@ final class LegacyScreenCapture {
             frame = b.captureOnce(ctx);
         } else {
             if (p == null) {
+                maybeAutoAsk(ctx);
                 throw BridgeException.failed("screenshot_consent",
                         "Screenshots are not enabled on this phone yet. Open DroidPod "
                                 + "on the phone and tap Enable screenshots, then retry.")
@@ -264,6 +269,22 @@ final class LegacyScreenCapture {
             throw e;
         }
         return frame;
+    }
+
+    /** Owner granted once: bring consent dialog back automatically, rate-limited. */
+    static void maybeAutoAsk(Context ctx) {
+        if (ctx == null || consentPending() || Prefs.isPaused(ctx)
+                || !Prefs.screenshotAutoAsk(ctx)) return;
+        long now = System.currentTimeMillis();
+        if (now - lastAutoAskAt < 60000) return;
+        lastAutoAskAt = now;
+        try {
+            Intent i = new Intent(ctx, MainActivity.class)
+                    .putExtra(EXTRA_AUTO_ASK, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            ctx.startActivity(i);
+        } catch (Exception ignored) {
+        }
     }
 
     /** One on-demand mirror: reader + display exist only for this frame. */

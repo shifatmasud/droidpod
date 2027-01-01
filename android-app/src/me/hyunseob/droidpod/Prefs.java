@@ -53,6 +53,8 @@ final class Prefs {
     static final String KEY_UPDATE_CHECKS = "update_checks";
     /** Whether a paired client with control access may start an update, on by default. */
     static final String KEY_AGENT_UPDATES = "agent_updates";
+    /** Owner granted screenshot consent once: auto-ask again after update/restart. */
+    static final String KEY_SCREENSHOT_AUTO_ASK = "screenshot_auto_ask";
     /** What the last check found: a version newer than the app had then, or empty. */
     static final String KEY_UPDATE_LATEST = "update_latest";
     static final String KEY_UPDATE_CHECKED_AT = "update_checked_at";
@@ -231,6 +233,16 @@ final class Prefs {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_AGENT_UPDATES, enabled).commit();
         Log.i(TAG, "agent_updates=" + enabled);
         if (!enabled) Updater.cancelAgentUpdate(null);
+    }
+
+    static boolean screenshotAutoAsk(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_SCREENSHOT_AUTO_ASK, false);
+    }
+
+    static void setScreenshotAutoAsk(Context ctx, boolean enabled) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_SCREENSHOT_AUTO_ASK, enabled).apply();
     }
 
     static boolean sentryEnabled(Context ctx) {
